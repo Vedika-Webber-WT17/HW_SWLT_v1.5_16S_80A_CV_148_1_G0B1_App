@@ -1,0 +1,526 @@
+/************************************************
+*	Developer	:Jyoti Ranjan Swain				*
+*	Project		:BMS with BQ769XX				*
+*	Start		:03-12-2020						*
+*												*
+*		 										*
+*		##WEBBER ELECTRO CORP##					*
+*												*
+*												*
+************************************************/
+
+#ifndef BQ_769XX_DATA_MEMORY_ADDRESSES_H_
+#define BQ_769XX_DATA_MEMORY_ADDRESSES_H_
+
+
+/*****************************************************
+*					CLASS:CALIBRATION				 *
+*****************************************************/
+
+/******SUBCLASS:VOLTAGE*****/
+
+#define CALIBRATION_VOLTAGE_CELL_1_GAIN 			0x9180 		/*TYPE:I2, Cell 1 Gain*/
+#define CALIBRATION_VOLTAGE_CELL_2_GAIN 			0x9182 		/*TYPE:I2, Cell 2 Gain*/
+#define CALIBRATION_VOLTAGE_CELL_3_GAIN 			0x9184 		/*TYPE:I2, Cell 3 Gain*/
+#define CALIBRATION_VOLTAGE_CELL_4_GAIN 			0x9186 		/*TYPE:I2, Cell 4 Gain*/
+#define CALIBRATION_VOLTAGE_CELL_5_GAIN 			0x9188 		/*TYPE:I2, Cell 5 Gain*/
+#define CALIBRATION_VOLTAGE_CELL_6_GAIN 			0x918A 		/*TYPE:I2, Cell 6 Gain*/
+#define CALIBRATION_VOLTAGE_CELL_7_GAIN 			0x918C 		/*TYPE:I2, Cell 7 Gain*/
+#define CALIBRATION_VOLTAGE_CELL_8_GAIN 			0x918E 		/*TYPE:I2, Cell 8 Gain*/
+#define CALIBRATION_VOLTAGE_CELL_9_GAIN 			0x9190 		/*TYPE:I2, Cell 9 Gain*/
+#define CALIBRATION_VOLTAGE_CELL_10_GAIN 			0x9192 		/*TYPE:I2, Cell 10 Gain*/
+#define CALIBRATION_VOLTAGE_CELL_11_GAIN 			0x9194 		/*TYPE:I2, Cell 11 Gain*/
+#define CALIBRATION_VOLTAGE_CELL_12_GAIN 			0x9196 		/*TYPE:I2, Cell 12 Gain*/
+#define CALIBRATION_VOLTAGE_CELL_13_GAIN 			0x9198 		/*TYPE:I2, Cell 13 Gain*/
+#define CALIBRATION_VOLTAGE_CELL_14_GAIN 			0x919A 		/*TYPE:I2, Cell 14 Gain*/
+#define CALIBRATION_VOLTAGE_CELL_15_GAIN 			0x919C 		/*TYPE:I2, Cell 15 Gain*/
+#define CALIBRATION_VOLTAGE_CELL_16_GAIN 			0x919E 		/*TYPE:I2, Cell 16 Gain*/
+#define CALIBRATION_PACK_GAIN						0x91A0		/*TYPE:U2, Pack Gain*/
+#define CALIBRATION_TOS_GAIN						0x91A2		/*TYPE:U2, TOS Gain*/
+#define CALIBRATION_LD_GAIN							0x91A4		/*TYPE:U2, LD Gain*/
+#define CALIBRATION_ADC_GAIN						0x91A6		/*TYPE:I2, ADC Gain*/
+
+
+/***SUBCLASS:CURRENT***/
+
+#define	CALIBRATION_CURRENT_CC_GAIN					0x91A8		/*TYPE:F4, CC Gain*/
+#define	CALIBRATION_CURRENT_CAPACITY_GAIN			0x91AC		/*TYPE:F4, Capacity Gain*/
+
+/***SUBCLASS:VCELL_OFFSET***/
+
+#define	CALIBRATION_VCELL_OFFSET					0x91B0		/*TYPE:I2, Vcell Offset*/
+
+/***SUBCLASS:V_DIVIDER_OFFSET***/
+
+#define	CALIBRATION_V_DIVIDER_OFFSET				0x91B2		/*TYPE:I2, Vdiv Offset*/
+
+/***SUBCLASS:CURRENT_OFFSET***/
+
+#define	CALIBRATION_CURRENT_OFFSET_CC_OFST_SAPMLE	0x91C6		/*TYPE:U2, Coulomb Counter Offset Samples*/
+#define	CALIBRATION_CURRENT_OFFSET_BOARD_OFST		0x91C8		/*TYPE:I2, Board Offset*/
+
+/***SUBCLASS:TEMPERATURE***/
+
+#define	CALIBRATION_TEMPERATURE_INT_TEMP_OFST		0x91CA		/*TYPE:I1, Internal Temp Offset*/
+#define	CALIBRATION_TEMPERATURE_CFETOFF_TEMP_OFST	0x91CB		/*TYPE:I1, CFETOFF Temp Offset*/
+#define	CALIBRATION_TEMPERATURE_DFETOFF_TEMP_OFST	0x91CC		/*TYPE:I1, DFETOFF Temp Offset*/
+#define	CALIBRATION_TEMPERATURE_ALERT_TEMP_OFST		0x91CD		/*TYPE:I1, ALERT Temp Offset*/
+#define	CALIBRATION_TEMPERATURE_TS_1_TEMP_OFST		0x91CE		/*TYPE:I1, TS1 Temp Offset*/
+#define	CALIBRATION_TEMPERATURE_TS_2_TEMP_OFST		0x91CF		/*TYPE:I1, TS2 Temp Offset*/
+#define	CALIBRATION_TEMPERATURE_TS_3_TEMP_OFST		0x91D0		/*TYPE:I1, TS3 Temp Offset*/
+#define	CALIBRATION_TEMPERATURE_HDQ_TEMP_OFST		0x91D1		/*TYPE:I1, HDQ Temp Offset*/
+#define	CALIBRATION_TEMPERATURE_DCHG_TEMP_OFST		0x91D2		/*TYPE:I1, DCHG Temp Offset*/
+#define	CALIBRATION_TEMPERATURE_DDHG_TEMP_OFST		0x91D3		/*TYPE:I1, DDHG Temp Offset*/
+
+/***SUBCLASS:INT_TEMP_MODEL (INTERNAL TEMPERATURE MODEL)***/
+
+#define	CALIBRATION_INT_TEMP_MODEL_INT_GAIN			0x91E2		/*TYPE:I2, Int Gain*/
+#define	CALIBRATION_INT_TEMP_MODEL_INT_BASE_OFST	0x91E4		/*TYPE:I2, Int base offset*/
+#define	CALIBRATION_INT_TEMP_MODEL_INT_MAX_AD		0x91E6		/*TYPE:I2, Int Maximum AD*/
+#define	CALIBRATION_INT_TEMP_MODEL_INT_MAX_TEMP		0x91E8		/*TYPE:I2, Int Maximum Temp*/
+
+/***SUBCLASS:INT_18K_TEMP_MODEL (18K TEMPERATURE MODEL)***/
+
+#define	CALIBRATION_INT_18K_TEMP_MODEL_COEFF_A1		0x91EA		/*TYPE:I2, Coeff a1*/
+#define	CALIBRATION_INT_18K_TEMP_MODEL_COEFF_A2		0x91EC		/*TYPE:I2, Coeff a2*/
+#define	CALIBRATION_INT_18K_TEMP_MODEL_COEFF_A3		0x91EE		/*TYPE:I2, Coeff a3*/
+#define	CALIBRATION_INT_18K_TEMP_MODEL_COEFF_A4		0x91F0		/*TYPE:I2, Coeff a4*/
+#define	CALIBRATION_INT_18K_TEMP_MODEL_COEFF_A5		0x91F2		/*TYPE:I2, Coeff a5*/
+#define	CALIBRATION_INT_18K_TEMP_MODEL_COEFF_B1		0x91F4		/*TYPE:I2, Coeff b1*/
+#define	CALIBRATION_INT_18K_TEMP_MODEL_COEFF_B2		0x91F6		/*TYPE:I2, Coeff b2*/
+#define	CALIBRATION_INT_18K_TEMP_MODEL_COEFF_B3		0x91F8		/*TYPE:I2, Coeff b3*/
+#define	CALIBRATION_INT_18K_TEMP_MODEL_COEFF_B4		0x91FA		/*TYPE:I2, Coeff b4*/
+#define	CALIBRATION_INT_18K_TEMP_MODEL_COEFF_ADC0	0x91FE		/*TYPE:I2, Coeff Adc0*/
+
+/***SUBCLASS:INT_180K_TEMP_MODEL (180K TEMPERATURE MODEL)***/
+
+#define	CALIBRATION_INT_180K_TEMP_MODEL_COEFF_A1	0x9200		/*TYPE:I2, Coeff a1*/
+#define	CALIBRATION_INT_180K_TEMP_MODEL_COEFF_A2	0x9202		/*TYPE:I2, Coeff a2*/
+#define	CALIBRATION_INT_180K_TEMP_MODEL_COEFF_A3	0x9204		/*TYPE:I2, Coeff a3*/
+#define	CALIBRATION_INT_180K_TEMP_MODEL_COEFF_A4	0x9206		/*TYPE:I2, Coeff a4*/
+#define	CALIBRATION_INT_180K_TEMP_MODEL_COEFF_A5	0x9208		/*TYPE:I2, Coeff a5*/
+#define	CALIBRATION_INT_180K_TEMP_MODEL_COEFF_B1	0x920A		/*TYPE:I2, Coeff b1*/
+#define	CALIBRATION_INT_180K_TEMP_MODEL_COEFF_B2	0x920C		/*TYPE:I2, Coeff b2*/
+#define	CALIBRATION_INT_180K_TEMP_MODEL_COEFF_B3	0x920E		/*TYPE:I2, Coeff b3*/
+#define	CALIBRATION_INT_180K_TEMP_MODEL_COEFF_B4	0x921O		/*TYPE:I2, Coeff b4*/
+#define	CALIBRATION_INT_180K_TEMP_MODEL_COEFF_ADC0	0x9214		/*TYPE:I2, Coeff Adc0*/
+
+/***SUBCLASS:CUSTOM_TEMP_MODEL (CUSTOM TEMPERATURE MODEL)***/
+
+#define	CALIBRATION_CUSTOM_TEMP_MODEL_COEFF_A1		0x9216		/*TYPE:I2, Coeff a1*/
+#define	CALIBRATION_CUSTOM_TEMP_MODEL_COEFF_A2		0x9218		/*TYPE:I2, Coeff a2*/
+#define	CALIBRATION_CUSTOM_TEMP_MODEL_COEFF_A3		0x921A		/*TYPE:I2, Coeff a3*/
+#define	CALIBRATION_CUSTOM_TEMP_MODEL_COEFF_A4		0x921C		/*TYPE:I2, Coeff a4*/
+#define	CALIBRATION_CUSTOM_TEMP_MODEL_COEFF_A5		0x921E		/*TYPE:I2, Coeff a5*/
+#define	CALIBRATION_CUSTOM_TEMP_MODEL_COEFF_B1		0x9220		/*TYPE:I2, Coeff b1*/
+#define	CALIBRATION_CUSTOM_TEMP_MODEL_COEFF_B2		0x9222		/*TYPE:I2, Coeff b2*/
+#define	CALIBRATION_CUSTOM_TEMP_MODEL_COEFF_B3		0x9224		/*TYPE:I2, Coeff b3*/
+#define	CALIBRATION_CUSTOM_TEMP_MODEL_COEFF_B4		0x9226		/*TYPE:I2, Coeff b4*/
+#define	CALIBRATION_CUSTOM_TEMP_MODEL_COEFF_RC0		0x9228		/*TYPE:I2, Coeff Rc0*/
+#define	CALIBRATION_CUSTOM_TEMP_MODEL_COEFF_ADC0	0x922A		/*TYPE:I2, Coeff Adc0*/
+
+/***SUBCLASS:CURRENT_DEADBAND***/
+
+#define	CALIBRATION_CURRENT_DEADBAND_CC_DEADBAND	0x922D		/*TYPE:U1, Coulomb Counter Deadband*/
+
+/***SUBCLASS:CUV***/
+
+#define	CALIBRATION_CUV_THRESHOLD_OVERRIDE			0x91D4		/*TYPE:U2, CUV Threshold Override */
+
+/***SUBCLASS:COV***/
+
+#define	CALIBRATION_COV_THRESHOLD_OVERRIDE			0x91D6		/*TYPE:U2, COV Threshold Override */
+
+
+/*****************************************************
+*					CLASS:SETTING					 *
+*****************************************************/
+
+/***SUBCLASS:FUSE***/
+
+#define SETTING_FUSE_MIN_BLOW_FUSE_VOLT				0x9231		/*TYPE:I2, Min Blow Fuse Voltage */
+#define SETTING_FUSE_BLOW_TIMEOUT					0x9233		/*TYPE:U1, Fuse Blow Timeout */
+
+/***SUBCLASS:CONFIGURATION***/
+
+#define SETTING_CONFIGURATION_POWER_CONFIG			0x9234		/*TYPE:H2, Power Configuration */
+#define SETTING_CONFIGURATION_REG12_CONFIG			0x9236		/*TYPE:H1, REG12 Configuration */
+#define SETTING_CONFIGURATION_REG0_CONFIG			0x9237		/*TYPE:H1, REG0 Configuration */
+#define SETTING_CONFIGURATION_HWD_REGULATOR_OPT		0x9238		/*TYPE:H1, HWD Regulator Options */
+#define SETTING_CONFIGURATION_COMM_TYPE				0x9239		/*TYPE:U1, Common Type */
+#define SETTING_CONFIGURATION_I2C_ADDRESS			0x923A		/*TYPE:U1, I2C Address */
+#define SETTING_CONFIGURATION_SPI_CONFIGURATION		0x923C		/*TYPE:H1, SPI Configuration */
+#define SETTING_CONFIGURATION_COMM_IDLE_TIME		0x923D		/*TYPE:U1, Common Idle Time */
+#define SETTING_CONFIGURATION_CFETOFF_PIN_CONFIG	0x92FA		/*TYPE:H1, CFETOFF Pin Configuration*/
+#define SETTING_CONFIGURATION_DFETOFF_PIN_CONFIG	0x92FB		/*TYPE:H1, DFETOFF Pin Configuration */
+#define SETTING_CONFIGURATION_ALERT_PIN_CONFIG		0x92FC		/*TYPE:H1, ALERT Pin Configuration*/
+#define SETTING_CONFIGURATION_TS1_CONFIG			0x92FD		/*TYPE:H1, TS1 Configuration */
+#define SETTING_CONFIGURATION_TS2_CONFIG			0x92FE		/*TYPE:H1, TS2 Configuration */
+#define SETTING_CONFIGURATION_TS3_CONFIG			0x92FF		/*TYPE:H1, TS3 Configuration */
+#define SETTING_CONFIGURATION_HDQ_PIN_CONFIG		0x9300		/*TYPE:H1, HDQ Pin Configuration  */
+#define SETTING_CONFIGURATION_DCHG_PIN_CONFIG		0x9301		/*TYPE:H1, DCHG Pin Configuration */
+#define SETTING_CONFIGURATION_DDSG_PIN_CONFIG		0x9302		/*TYPE:H1, DDSG Pin Configuration */
+#define SETTING_CONFIGURATION_DA_CONFIG				0x9303		/*TYPE:H1, DA Configuration */
+#define SETTING_CONFIGURATION_VCELL_MODE			0x9304		/*TYPE:H2, Vcell Mode */
+#define SETTING_CONFIGURATION_CC3_SAMPLE			0x9307		/*TYPE:U1, CC3 Samples */
+
+
+/***SUBCLASS:PROTECTION***/
+
+#define SETTING_PROTECTION_CONFIGURATION			0x925F		/*TYPE:H2, Protection Configuration*/
+#define SETTING_PROTECTION_ENABLED_PROTECTION_A		0x9261		/*TYPE:U1, Enabled Protections A*/
+#define SETTING_PROTECTION_ENABLED_PROTECTION_B		0x9262		/*TYPE:U1, Enabled Protections B*/
+#define SETTING_PROTECTION_ENABLED_PROTECTION_C		0x9263		/*TYPE:U1, Enabled Protections C*/
+#define SETTING_PROTECTION_CHG_FET_PROTCTION_A		0x9265		/*TYPE:U1, CHG FET Protections A */
+#define SETTING_PROTECTION_CHG_FET_PROTCTION_B		0x9266		/*TYPE:U1, CHG FET Protections B */
+#define SETTING_PROTECTION_CHG_FET_PROTCTION_C		0x9267		/*TYPE:U1, CHG FET Protections C */
+#define SETTING_PROTECTION_DSG_FET_PROTCTION_A		0x9269		/*TYPE:U1, DSG FET Protections A */
+#define SETTING_PROTECTION_DSG_FET_PROTCTION_B		0x926A		/*TYPE:U1, DSG FET Protections B */
+#define SETTING_PROTECTION_DSG_FET_PROTCTION_C		0x926B		/*TYPE:U1, DSG FET Protections C */
+#define SETTING_PROTECTION_BODY_DIODE_THRESHOLD		0x9273		/*TYPE:I2, Body Diode Threshold */
+
+/***SUBCLASS:ALARM***/
+
+#define SETTING_ALARM_DEFAULT_ALARM_MASK			0x926D		/*TYPE:H2, Default Alarm Mask */
+#define SETTING_ALARM_SF_ALERT_MASK_A				0x926F 		/*TYPE:U1, SF Alert Mask A*/
+#define SETTING_ALARM_SF_ALERT_MASK_B				0x9270 		/*TYPE:U1, SF Alert Mask B*/
+#define SETTING_ALARM_SF_ALERT_MASK_C				0x9271 		/*TYPE:U1, SF Alert Mask C*/
+#define SETTING_ALARM_PF_ALERT_MASK_A				0x92C4 		/*TYPE:U1, PF Alert Mask A*/
+#define SETTING_ALARM_PF_ALERT_MASK_B				0x92C5 		/*TYPE:U1, PF Alert Mask B*/
+#define SETTING_ALARM_PF_ALERT_MASK_C				0x92C6 		/*TYPE:U1, PF Alert Mask C*/
+#define SETTING_ALARM_PF_ALERT_MASK_D				0x92C7 		/*TYPE:U1, PF Alert Mask D*/
+
+/***SUBCLASS:PERMANENT_FAILURE***/
+
+#define SETTING_PERMANENT_FAILURE_ENABLED_PF_A		0x92C0 		/*TYPE:U1, Enabled PF A*/
+#define SETTING_PERMANENT_FAILURE_ENABLED_PF_B		0x92C1 		/*TYPE:U1, Enabled PF B*/
+#define SETTING_PERMANENT_FAILURE_ENABLED_PF_C		0x92C2 		/*TYPE:U1, Enabled PF C*/
+#define SETTING_PERMANENT_FAILURE_ENABLED_PF_D		0x92C3 		/*TYPE:U1, Enabled PF D*/
+
+/***SUBCLASS:FET***/
+
+#define SETTING_FET_OPTION							0x9308		/*TYPE:H1, FET Options*/
+#define SETTING_FET_CHG_PUMP_CTRL					0x9309 		/*TYPE:U1, Chg Pump Control*/
+#define SETTING_FET_PRE_CHRG_START_VOLT				0x930A 		/*TYPE:I2,  Precharge Start Voltage */
+#define SETTING_FET_PRE_CHRG_STOP_VOLT				0x930C 		/*TYPE:I2,  Precharge Stop Voltage */
+#define SETTING_FET_PRE_CHRG_TIMEOUT				0x930E 		/*TYPE:U1,  Predischarge Timeout */
+#define SETTING_FET_PRE_DSCHRG_STOP_DELTA			0x930F 		/*TYPE:U1,  Predischarge Stop Delta */
+
+/***SUBCLASS:CURRENT_THRSHLD***/
+
+#define SETTING_CURRENT_THRSHLD_DSG_CURRENT_THRSHLD 0x9310		/*TYPE:I2, Dsg Current Threshold */
+#define SETTING_CURRENT_THRSHLD_CHG_CURRENT_THRSHLD 0x9312		/*TYPE:I2, Chg Current Threshold */
+
+/***SUBCLASS:CELL_OPEN_WIRE***/
+
+#define SETTING_CELL_OPEN_WIRE_CHECK_TIME			0x9314		/*TYPE:U1, Check Time  */
+
+/***SUBCLASS:INTERCONNECT_RESISTANCE***/
+
+#define SETTING_INTERCONNECT_RESISTANCE_CELL_1 		0x9315		/*TYPE:I2, Cell 1 Interconnect*/
+#define SETTING_INTERCONNECT_RESISTANCE_CELL_2 		0x9317		/*TYPE:I2, Cell 1 Interconnect*/
+#define SETTING_INTERCONNECT_RESISTANCE_CELL_3 		0x9319		/*TYPE:I2, Cell 1 Interconnect*/
+#define SETTING_INTERCONNECT_RESISTANCE_CELL_4 		0x931B		/*TYPE:I2, Cell 1 Interconnect*/
+#define SETTING_INTERCONNECT_RESISTANCE_CELL_5		0x931D		/*TYPE:I2, Cell 1 Interconnect*/
+#define SETTING_INTERCONNECT_RESISTANCE_CELL_6		0x931F		/*TYPE:I2, Cell 1 Interconnect*/
+#define SETTING_INTERCONNECT_RESISTANCE_CELL_7		0x9321		/*TYPE:I2, Cell 1 Interconnect*/
+#define SETTING_INTERCONNECT_RESISTANCE_CELL_8		0x9323		/*TYPE:I2, Cell 1 Interconnect*/
+#define SETTING_INTERCONNECT_RESISTANCE_CELL_9		0x9325		/*TYPE:I2, Cell 1 Interconnect*/
+#define SETTING_INTERCONNECT_RESISTANCE_CELL_10		0x9327		/*TYPE:I2, Cell 1 Interconnect*/
+#define SETTING_INTERCONNECT_RESISTANCE_CELL_11		0x9329		/*TYPE:I2, Cell 1 Interconnect*/
+#define SETTING_INTERCONNECT_RESISTANCE_CELL_12		0x932B		/*TYPE:I2, Cell 1 Interconnect*/
+#define SETTING_INTERCONNECT_RESISTANCE_CELL_13		0x932D		/*TYPE:I2, Cell 1 Interconnect*/
+#define SETTING_INTERCONNECT_RESISTANCE_CELL_14		0x932F		/*TYPE:I2, Cell 1 Interconnect*/
+#define SETTING_INTERCONNECT_RESISTANCE_CELL_15		0x9331		/*TYPE:I2, Cell 1 Interconnect*/
+#define SETTING_INTERCONNECT_RESISTANCE_CELL_16		0x9333		/*TYPE:I2, Cell 1 Interconnect*/
+
+/***SUBCLASS:MANUFACTURING***/
+
+#define SETTING_MANUFACTURING_STATUS_INIT			0x9343		/*TYPE:H2,  Mfg Status Init */
+
+/***SUBCLASS:CELL_BALANCING_CONFIG***/
+
+#define SETTING_CELL_BALANCING_CONFIG				0x9335		/*TYPE:H1, Balancing Configuration  */
+#define SETTING_CELL_BALANCING_MIN_CELL_TEMP		0x9336		/*TYPE:I1, Min Cell Temp  */
+#define SETTING_CELL_BALANCING_MAX_CELL_TEMP		0x9337		/*TYPE:I1, Max Cell Temp  */
+#define SETTING_CELL_BALANCING_MAX_INTR_TEMP		0x9338		/*TYPE:I1, Max Internal Temp  */
+#define SETTING_CELL_BALANCING_INTERVAL				0x9339		/*TYPE:U1, Cell Balance Interval  */
+#define SETTING_CELL_BALANCING_MAX_CELLS			0x933A		/*TYPE:I1, Cell Balance Max Cells */
+#define SETTING_CELL_BALANCING_MIN_CELL_V_CHG		0x933B 		/*TYPE:I2, Cell Balance Min Cell V(Charge) */
+#define SETTING_CELL_BALANCING_MIN_DELTA_CHG		0x933D 		/*TYPE:U1, Cell Balance Min Delta(Charge) */
+#define SETTING_CELL_BALANCING_STOP_DELTA_CHG		0x933E 		/*TYPE:U1, Cell Balance Stop Delta (Charge) */
+#define SETTING_CELL_BALANCING_MIN_CELL_V_RELAX		0x933F 		/*TYPE:I2, Cell Balance Min Cell V(Relax) */
+#define SETTING_CELL_BALANCING_MIN_DELTA_RELAX		0x9341 		/*TYPE:U1, Cell Balance Min Delta(Relax) */
+#define SETTING_CELL_BALANCING_STOP_DELTA_RELAX		0x9342 		/*TYPE:U1, Cell Balance Stop Delta (Relax) */
+
+
+/*****************************************************
+*					CLASS:POWER						 *
+*****************************************************/
+
+/***SUBCLASS:SHUTDOWN***/
+
+#define POWER_SHUTDOWN_CELL_VOLTAGE					0x923F 		/*TYPE:I2, Shutdown Cell Voltage */
+#define POWER_SHUTDOWN_STACK_VOLTAGE				0x9241 		/*TYPE:I2, Shutdown Stack Voltage */
+#define POWER_SHUTDOWN_LOW_V_DELAY					0x9243 		/*TYPE:U1, Low V Shutdown Delay  */
+#define POWER_SHUTDOWN_TEMPERATURE					0x9244 		/*TYPE:U1, Shutdown Temperature */
+#define POWER_SHUTDOWN_TEMPERATURE_DELAY			0x9245 		/*TYPE:U1, Shutdown Temperature Delay */
+#define POWER_SHUTDOWN_FET_OFF_DELAY				0x9252 		/*TYPE:U1, FET Off Delay */
+#define POWER_SHUTDOWN_COMMAND_DELAY				0x9253 		/*TYPE:U1, Shutdown Command Delay */
+#define POWER_SHUTDOWN_AUTO_SHUTDOWN_TIME			0x9254 		/*TYPE:U1, Auto Shutdown Time*/
+#define POWER_SHUTDOWN_RAM_FAIL_SHUTDOWN_TIME		0x9255 		/*TYPE:U1, RAM Fail Shutdown Time*/
+
+/***SUBCLASS:SLEEP***/
+
+#define POWER_SLEEP_CURRENT							0x9248 		/*TYPE:I2, Sleep Current */
+#define POWER_SLEEP_VOLTAGE_TIME					0x924A 		/*TYPE:U1, Voltage Time */
+#define POWER_SLEEP_WAKE_COMPARATOR_CURRENT			0x924B 		/*TYPE:I2, Wake Comparator Current */
+#define POWER_SLEEP_HYSTERESIS_TIME					0x924D 		/*TYPE:U1, Sleep Hysteresis Time*/
+#define POWER_SLEEP_CHARGER_VOLT_THRESHOLD			0x924E 		/*TYPE:I2, Sleep Charger Voltage Threshold */
+#define POWER_SLEEP_CHARGER_PACK_TOS_DELTA			0x9250 		/*TYPE:I2, Sleep Charger PACK-TOS Delta*/
+
+/*****************************************************
+*					CLASS:SYATEM DATA				 *
+*****************************************************/
+
+/***SUBCLASS:INTEGRITY***/
+
+#define SYATEM_DATA_INTEGRITY_CONFIG_RAM_SIGNATURE	0x91E0 		/*TYPE:U2, Config RAM Signature */
+
+
+/*****************************************************
+*					CLASS:PROTECTIONS				 *
+*****************************************************/
+
+/***SUBCLASS:CUV***/
+
+#define PROTECTIONS_CUV_THRESHOLD					0x9275		/*TYPE:U1, Threshold  */
+#define PROTECTIONS_CUV_DELAY						0x9276 		/*TYPE:U2, Delay */
+#define PROTECTIONS_CUV_RECOVERY_HYSTERESIS			0x927B 		/*TYPE:U1, Recovery Hysteresis*/
+
+/***SUBCLASS:COV***/
+
+#define PROTECTIONS_COV_THRESHOLD					0x9278		/*TYPE:U1, Threshold  */
+#define PROTECTIONS_COV_DELAY						0x9279 		/*TYPE:U2, Delay */
+#define PROTECTIONS_COV_RECOVERY_HYSTERESIS			0x927C 		/*TYPE:U1, Recovery Hysteresis*/
+
+/***SUBCLASS:COVL***/
+
+#define PROTECTIONS_COVL_LATCH_LIMIT				0x927D		/*TYPE:U1, Latch Limit*/
+#define PROTECTIONS_COVL_COUNTER_DEC_DELAY			0x927E 		/*TYPE:U1, Counter Dec Delay*/
+#define PROTECTIONS_COVL_RECOVERY_TIME				0x927F 		/*TYPE:U1, Recovery Time*/
+
+/***SUBCLASS:OCC***/
+
+#define PROTECTIONS_OCC_THRESHOLD					0x9280		/*TYPE:U1, Threshold*/
+#define PROTECTIONS_OCC_DELAY						0x9281 		/*TYPE:U1, Delay*/
+#define PROTECTIONS_OCC_RECOVERY_THRESHOLD			0x9288 		/*TYPE:I2, Recovery Threshold*/
+#define PROTECTIONS_OCC_PACK_TOS_DELTA				0x92B0 		/*TYPE:I2, PACK-TOS Delta*/
+
+/***SUBCLASS:OCD1***/
+
+#define PROTECTIONS_OCD1_THRESHOLD					0x9282		/*TYPE:U1, Threshold*/
+#define PROTECTIONS_OCD1_DELAY						0x9283 		/*TYPE:U1, Delay*/
+
+/***SUBCLASS:OCD2***/
+
+#define PROTECTIONS_OCD2_THRESHOLD					0x9284		/*TYPE:U1, Threshold*/
+#define PROTECTIONS_OCD2_DELAY						0x9285 		/*TYPE:U1, Delay*/
+
+/***SUBCLASS:SCD***/
+
+#define PROTECTIONS_SCD_THRESHOLD					0x9286		/*TYPE:U1, Threshold*/
+#define PROTECTIONS_SCD_DELAY						0x9287 		/*TYPE:U1, Delay*/
+#define PROTECTIONS_SCD_RECOVERY_TIME				0x9294 		/*TYPE:U1, Recovery Time*/
+
+/***SUBCLASS:OCD3***/
+
+#define PROTECTIONS_OCD3_THRESHOLD					0x928A		/*TYPE:I2, Threshold*/
+#define PROTECTIONS_OCD3_DELAY						0x928C 		/*TYPE:U1, Delay*/
+
+/***SUBCLASS:OCD***/
+
+#define PROTECTIONS_OCD_RECOVERY_THRESHOLD			0x928D 		/*TYPE:I2, Recovery Threshold*/
+
+/***SUBCLASS:OCDL***/
+
+#define PROTECTIONS_OCDL_LATCH_LIMIT				0x928F 		/*TYPE:U1, Latch Limit*/
+#define PROTECTIONS_OCDL_COUNTER_DEC_DELAY			0x9290 		/*TYPE:U1, Counter Dec Delay*/
+#define PROTECTIONS_OCDL_RECOVERY_TIME				0x9291 		/*TYPE:U1, Recovery Time*/
+#define PROTECTIONS_OCDL_RECOVERY_THRESHOLD			0x9292 		/*TYPE:I2, Recovery Threshold*/
+
+/***SUBCLASS:SCDL***/
+
+#define PROTECTIONS_SCDL_LATCH_LIMIT				0x9295 		/*TYPE:U1, Latch Limit*/
+#define PROTECTIONS_SCDL_COUNTER_DEC_DELAY			0x9296 		/*TYPE:U1, Counter Dec Delay*/
+#define PROTECTIONS_SCDL_RECOVERY_TIME				0x9297 		/*TYPE:U1, Recovery Time*/
+#define PROTECTIONS_SCDL_RECOVERY_THRESHOLD			0x9298 		/*TYPE:I2, Recovery Threshold*/
+
+/***SUBCLASS:OTC***/
+
+#define PROTECTIONS_OTC_THRESHOLD					0x929A		/*TYPE:I1, Threshold*/
+#define PROTECTIONS_OTC_DELAY						0x929B 		/*TYPE:U1, Delay*/
+#define PROTECTIONS_OTC_RECOVERY_TIME				0x929C 		/*TYPE:I1, Recovery Time*/
+
+/***SUBCLASS:OTD***/
+
+#define PROTECTIONS_OTD_THRESHOLD					0x929D		/*TYPE:I1, Threshold*/
+#define PROTECTIONS_OTD_DELAY						0x929E 		/*TYPE:U1, Delay*/
+#define PROTECTIONS_OTD_RECOVERY_TIME				0x929F 		/*TYPE:I1, Recovery Time*/
+
+/***SUBCLASS:OTF***/
+
+#define PROTECTIONS_OTF_THRESHOLD					0x92A0		/*TYPE:U1, Threshold*/
+#define PROTECTIONS_OTF_DELAY						0x92A1 		/*TYPE:U1, Delay*/
+#define PROTECTIONS_OTF_RECOVERY_TIME				0x92A2 		/*TYPE:U1, Recovery Time*/
+
+/***SUBCLASS:OTINT***/
+
+#define PROTECTIONS_OTINT_THRESHOLD					0x92A3		/*TYPE:I1, Threshold*/
+#define PROTECTIONS_OTINT_DELAY						0x92A4 		/*TYPE:U1, Delay*/
+#define PROTECTIONS_OTINT_RECOVERY_TIME				0x92A5 		/*TYPE:I1, Recovery Time*/
+
+/***SUBCLASS:UTC***/
+
+#define PROTECTIONS_UTC_THRESHOLD					0x92A6		/*TYPE:I1, Threshold*/
+#define PROTECTIONS_UTC_DELAY						0x92A7 		/*TYPE:U1, Delay*/
+#define PROTECTIONS_UTC_RECOVERY_TIME				0x92A8 		/*TYPE:I1, Recovery Time*/
+
+/***SUBCLASS:UTD***/
+
+#define PROTECTIONS_UTD_THRESHOLD					0x92A9		/*TYPE:I1, Threshold*/
+#define PROTECTIONS_UTD_DELAY						0x92AA 		/*TYPE:U1, Delay*/
+#define PROTECTIONS_UTD_RECOVERY_TIME				0x92AB 		/*TYPE:I1, Recovery Time*/
+
+/***SUBCLASS:UTINT***/
+
+#define PROTECTIONS_UTINT_THRESHOLD					0x92AC		/*TYPE:I1, Threshold*/
+#define PROTECTIONS_UTINT_DELAY						0x92AD 		/*TYPE:U1, Delay*/
+#define PROTECTIONS_UTINT_RECOVERY_TIME				0x92AE 		/*TYPE:I1, Recovery Time*/
+
+/***SUBCLASS:RECOVERY***/
+
+#define PROTECTIONS_RECOVERY_TIME					0x92AF 		/*TYPE:U1, Time*/
+
+/***SUBCLASS:HWD***/
+
+#define PROTECTIONS_HWD_DELAY						0x92B2 		/*TYPE:U2, Delay*/
+
+/***SUBCLASS:LOAD_DETECT***/
+
+#define PROTECTIONS_LOAD_DETECT_ACTIVE_TIME			0x92B4		/*TYPE:U1, Active Time*/
+#define PROTECTIONS_LOAD_DETECT_RETRY_DELAY			0x92B5 		/*TYPE:U1, Retry Delay*/
+#define PROTECTIONS_LOAD_DETECT_TIMEOUT				0x92B6 		/*TYPE:U2, Timeout*/
+
+/***SUBCLASS:PTO***/
+
+#define PROTECTIONS_PTO_CHARGE_THRESHOLD			0x92BA		/*TYPE:I2, Charge Threshold*/
+#define PROTECTIONS_PTO_DELAY						0x92BC 		/*TYPE:U2,  Delay*/
+#define PROTECTIONS_PTO_RESET						0x92BE 		/*TYPE:I2, Reset*/
+
+
+/*****************************************************
+*					CLASS:PERMANENT_FAIL			 *
+*****************************************************/
+
+/***SUBCLASS:CUDEP***/
+
+#define PERMANENT_FAIL_CUDEP_THRESHOLD				0x92C8		/*TYPE:I2, Threshold*/
+#define PERMANENT_FAIL_CUDEP_DELAY					0x92CA 		/*TYPE:U1, Delay*/
+
+/***SUBCLASS:SUV***/
+
+#define PERMANENT_FAIL_SUV_THRESHOLD				0x92CB		/*TYPE:I2, Threshold*/
+#define PERMANENT_FAIL_SUV_DELAY					0x92CD 		/*TYPE:U1, Delay*/
+
+/***SUBCLASS:SOV***/
+
+#define PERMANENT_FAIL_SOV_THRESHOLD				0x92CE		/*TYPE:I2, Threshold*/
+#define PERMANENT_FAIL_SOV_DELAY					0x92D0 		/*TYPE:U1, Delay*/
+
+/***SUBCLASS:TOS***/
+
+#define PERMANENT_FAIL_TOS_THRESHOLD				0x92D1		/*TYPE:I2, Threshold*/
+#define PERMANENT_FAIL_TOS_DELAY					0x92D3 		/*TYPE:U1, Delay*/
+
+/***SUBCLASS:SOCC***/
+
+#define PERMANENT_FAIL_SOCC_THRESHOLD				0x92D4		/*TYPE:I2, Threshold*/
+#define PERMANENT_FAIL_SOCC_DELAY					0x92D6 		/*TYPE:U1, Delay*/
+
+/***SUBCLASS:SOCD***/
+
+#define PERMANENT_FAIL_SOCD_THRESHOLD				0x92D7		/*TYPE:I2, Threshold*/
+#define PERMANENT_FAIL_SOCD_DELAY					0x92D9 		/*TYPE:U1, Delay*/
+
+/***SUBCLASS:SOT***/
+
+#define PERMANENT_FAIL_SOT_THRESHOLD				0x92DA		/*TYPE:I1, Threshold*/
+#define PERMANENT_FAIL_SOT_DELAY					0x92DB 		/*TYPE:U1, Delay*/
+
+/***SUBCLASS:SOTF***/
+
+#define PERMANENT_FAIL_SOTF_THRESHOLD				0x92DC		/*TYPE:U1, Threshold*/
+#define PERMANENT_FAIL_SOTF_DELAY					0x92DD 		/*TYPE:U1, Delay*/
+
+/***SUBCLASS:VIMR***/
+
+#define PERMANENT_FAIL_VIMR_CHECK_VOLTAGE			0x92DE		/*TYPE:I2, Check Voltage*/
+#define PERMANENT_FAIL_VIMR_MAX_RELAX_CURRENT		0x92E0 		/*TYPE:I2, Max Relax Current*/
+#define PERMANENT_FAIL_VIMR_THRESHOLD				0x92E2 		/*TYPE:I2, Threshold*/
+#define PERMANENT_FAIL_VIMR_DELAY					0x92E4 		/*TYPE:U1, Delay*/
+#define PERMANENT_FAIL_VIMR_RELAX_MIN_DURATION		0x92E5 		/*TYPE:U2, Relax Min Duration*/
+
+/***SUBCLASS:VIMA***/
+
+#define PERMANENT_FAIL_VIMA_CHECK_VOLTAGE			0x92E7		/*TYPE:I2, Check Voltage*/
+#define PERMANENT_FAIL_VIMA_MAX_RELAX_CURRENT		0x92E9 		/*TYPE:I2, Max Relax Current*/
+#define PERMANENT_FAIL_VIMA_THRESHOLD				0x92EB 		/*TYPE:I2, Threshold*/
+#define PERMANENT_FAIL_VIMA_DELAY					0x92ED 		/*TYPE:U1, Delay*/
+
+/***SUBCLASS:CFETF***/
+
+#define PERMANENT_FAIL_CFETF_OFF_THRESHOLD			0x92EE		/*TYPE:I2, Off Threshold*/
+#define PERMANENT_FAIL_CFETF_OFF_DELAY				0x92F0 		/*TYPE:U1, Off Delay*/
+
+/***SUBCLASS:DFETF***/
+
+#define PERMANENT_FAIL_DFETF_OFF_THRESHOLD			0x92F1		/*TYPE:I2, Off Threshold*/
+#define PERMANENT_FAIL_DFETF_OFF_DELAY				0x92F3 		/*TYPE:U1, Off Delay*/
+
+/***SUBCLASS:VSSF***/
+
+#define PERMANENT_FAIL_VSSF_FAIL_THRESHOLD			0x92F4		/*TYPE:I2, FAIL Threshold*/
+#define PERMANENT_FAIL_VSSF_DELAY					0x92F6 		/*TYPE:U1, Delay*/
+
+/***SUBCLASS:2LVL***/
+
+#define PERMANENT_FAIL_2LVL_DELAY					0x92F7 		/*TYPE:U1, Delay*/
+
+/***SUBCLASS:LFOF***/
+
+#define PERMANENT_FAIL_LFOF_DELAY					0x92F8 		/*TYPE:U1, Delay*/
+
+/***SUBCLASS:HWMX***/
+
+#define PERMANENT_FAIL_HWMX_DELAY					0x92F9 		/*TYPE:U1, Delay*/
+
+
+/*****************************************************
+*					CLASS:SECURITY					 *
+*****************************************************/
+
+/***SUBCLASS:SETTINGS***/
+
+#define SECURITY_SETTINGS_SECURITY					0x9256 		/*TYPE:H1, Security Settings*/
+
+/***SUBCLASS:KEYS***/
+
+#define SECURITY_KEYS_UNSEAL_KEY_1					0x9257 		/*TYPE:U2, Unseal Key Step 1*/
+#define SECURITY_KEYS_UNSEAL_KEY_2					0x9259 		/*TYPE:U2, Unseal Key Step 2*/
+#define SECURITY_KEYS_FULL_ACCESS_KEY_1				0x925B 		/*TYPE:U2, Full Access Key Step 1*/
+#define SECURITY_KEYS_FULL_ACCESS_KEY_2				0x925D 		/*TYPE:U2, Full Access Key Step 2*/
+
+
+#endif /* BQ_769XX_DATA_MEMORY_ADDRESSES_H_ */
+

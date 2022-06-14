@@ -1,0 +1,40 @@
+# WBMS-SW16 3.4 
+## BQ769xx AFE WITH STM32G0B1CBT6
+
+1. _BQ769xx_ contain all low level driver that communicate with **BQ769xx**.
+   - It can communicate through Direct command, sub command and data memory setting.
+2. Ignition key is used to decide whether to enable or disable *DSGFET*.
+   - When Ignition key gives rising edge, DSGFET turn ON and when Ignition key gives falling edge, DSGFET turn OFF. 
+3. Host receives `alert` from BQ769xx in every 500mSec, 500mSec, 1000mSec in normal mode, balance mode, sleep mode respectivelly.
+4. Alert signal triggers when fault is triggered.
+5. CHGFET is controlled by subcommand while DSGFET is controlled by DSGFET pin.
+6. Body diode protection is added for CHGFET and DSGFET in Controller side.
+7. ***Code structure***
+   - First rest signal is sent to BQ and then data memory configuration is updated.
+   - Rest of the task is implemented inside the **Pendsv handler**
+   - Heart beat LED is added to indicate BMS status.
+   - Cell voltage filter is added to avoid spikes during cell balance ON.
+
+8. BMS Temperature faults(OTD, OTF, OTC, UTD, UTC) related to charge, discharge and MOSFET are analyzed inside the controller, 
+   BQ769x2 gives only raw ADC data for temperature reading.
+9. SOC status is implemented and indicated through LEDs.
+10. Safety status and permanent fail status is indicated through same LEDs which are used for heart beat indication.
+11. *bms_config.h* contain all configuration for the BMS and also have configuration in *bq769xx_data_memory_config.c* for the BQ769xx data memory settings.
+12. *bms_isr.c* contain all the BMS ISR handlers.
+13. Charge termination condition is added.
+14. Internal RTC is implemented inside timer counter 0.
+15. Board accumulated charge offset feature is added from controller side.
+16. SSD1306 128x32 OLED display is implemented to print voltage, current, SOC and faults.
+17. CAN communication is implemented.
+18. 2 ignition are implemented. ignition_1 is on board ignition and ignition_2 is implemeneted in OLED display.
+19. Temperature sensor is calibrated in @tmperatureOffsetAndGainCalibration function.
+20. Pack over voltage and pack under voltage are implemented.
+21. Software based BMS configuration updated is added and the updated configuration is stored in Emulated EEPROM inside the controller.
+22. Restart count and cycle count is implaemented.
+23. OCD1 threshold received from user command is verified using sense register value.
+24. After user apply config command is received BMS stop communicating with BQ, so that REG1 is toggled and controller is restarted.
+25. BLE data transmit frame is added for ESP32.
+26. User command procesing is added.
+27. Alert on fault is triggered.
+28. In charge related faults (e.g.- COV, OCC, CHG_UC, POV) except OTC and UTC, both FET turn OFF for configured  time period. 
+

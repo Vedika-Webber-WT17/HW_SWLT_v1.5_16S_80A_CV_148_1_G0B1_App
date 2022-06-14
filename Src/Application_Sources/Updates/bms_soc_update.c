@@ -1,0 +1,188 @@
+
+#include <stdint.h>
+
+#include "board_defines.h"
+#include "bms_config.h"
+
+#include "state_update.h"
+
+/*write by @BMS_SOC_Update and @readFrom_EEPROM_AndUpdate_BMS_Config, read by @BMS_SOC_Update*/
+volatile int32_t BMS_Max_Ah_Capacity = BMS_MAX_MILLIAMPERE_HOUR;
+
+/*Variable is written by @HAL_TIM_PeriodElapsedCallback and @BMS_SOC_Update, read by @BMS_SOC_Update*/
+volatile uint32_t SOC_BoardOffsetTimeAccumulator = 0;
+static uint32_t SOC_BoardOffsetTimeThreshold 	 = BMS_ACCUMULATED_CHARGE_OFFSET_TIME;
+static int32_t SOC_BoardOffset 				 	 = BMS_ACCUMULATED_CHARGE_BOARD_OFFSET;
+
+/*@SOC_NOT_INITIALIZED or @SOC_INITIALIZED indicates that the controller is not fully charged at least once, since the last rest.
+ * It is written by @BMS_SOC_Update and read by @BMS_SOC_Update, @HAL_TIM_PeriodElapsedCallback*/
+volatile int8_t BMS_SOC_CalibrationFlag = SOC_NOT_INITIALIZED;
+
+static volatile int32_t controllerAccumulatedDischarge = 0;
+/*Written by @BMS_SOC_Update, read by @BMS_SOC_Update, @send_BMS_DataToClientThrough_CAN, @terminalPrintFunction*/
+volatile int32_t controllerAccumulatedCharge = 0;
+
+static volatile int32_t BQ_AccumulatedDischargePreviousValue;
+
+/*static volatile uint8_t SOC_IndicateStatusBuffer[5] = {0};*/
+
+static int16_t SOC_DischargePercentage;
+/*Variable below is written by @BMS_SOC_Update and read by @terminalPrintFunction, @send_BMS_DataToClientThrough_CAN*/
+volatile int16_t SOC_ChargePercentage;
+
+/*variable below is used to store last @CYCLE_COUNT_EEPROM_UPDATE_THRESHOLD cycle count accumulated value, after completion of @CYCLE_COUNT_EEPROM_UPDATE_THRESHOLD cycle the variable is updated to to @BMS_CycleCount and then pushed to EEPROM backup .
+ * written by @BMS_SOC_Update and read by send_BMS_DataToClientThrough_CAN, @terminalPrintFunction, @readFrom_EEPROM_AndUpdate_BMS_Config*/
+volatile uint32_t cycleCount_PresentAccumulatedDischarge = 0;
+
+/*written by @readFrom_EEPROM_AndUpdate_BMS_Config, @BMS_SOC_Update, read by @send_BMS_DataToClientThrough_CAN*/
+volatile uint16_t BMS_CycleCount;
+static uint16_t temp_BMS_CycleCount = 0;
+/*written by @PendSV_Handler, @readFrom_EEPROM_AndUpdate_BMS_Config, @BMS_SOC_Update, read by @readFrom_EEPROM_AndUpdate_BMS_Config*/
+volatile uint8_t cycleCount_EEPROM_UpdateStatus;
+
+/*Total time required to meet the charge termination condition, written by @BMS_SOC_Update and read by @send_BMS_DataToClientThrough_CAN*/
+volatile uint16_t timeToCharge = 0;	/*in minutes*/
+
+extern volatile Struct_BMS_CellVolt_And_Current cellVoltageAndCurrent;
+extern volatile Struct_BQ769xx_Faults BQ_Faults;
+
+void BMS_SOC_Update(volatile int32_t BQ_AccumulatedDischarge, volatile uint8_t chargeTerminationStatus, volatile uint8_t presentStateStatus, volatile uint8_t CUV_Fault)
+{
+    /*If BQ gets rest(soft) then accumulated charge reads the garbage value, Mostly the garbage value is -32767 */
+
+	if( ((BQ_AccumulatedDischargePreviousValue - BQ_AccumulatedDischarge) >= 500/*mAh*/) || ((BQ_AccumulatedDischargePreviousValue - BQ_AccumulatedDischarge) <= -500/*mAh*/) )
+	{
+		BQ_AccumulatedDischargePreviousValue = BQ_AccumulatedDischarge;
+	}
+
+    if(BMS_SOC_CalibrationFlag == SOC_NOT_INITIALIZED)
+    {
+		/*Initialize to 40% of BMS capacity, and it is recommended to charge the BMS first time of installation to 100%*/
+		controllerAccumulatedDischarge = ( (BMS_Max_Ah_Capacity * 2 ) / 3) * -1;	/* -1 is to indicate amount of discharge*/
+
+		BQ_AccumulatedDischargePreviousValue = BQ_AccumulatedDischarge;
+
+        SOC_DischargePercentage = (controllerAccumulatedDischarge * 100) / BMS_Max_Ah_Capacity;
+
+		/*@SOC_DischargePercentage value shows discharge amount so it shows value in negative and by adding to 100 % it gives remaining charge*/
+		SOC_ChargePercentage = 100/*In %*/ + SOC_DischargePercentage;
+
+		BMS_SOC_CalibrationFlag = SOC_INITIALIZED;
+    }
+    else if((BMS_SOC_CalibrationFlag == SOC_RESET_NOT_ALLOWED) || (BMS_SOC_CalibrationFlag == SOC_RESET_ALLOWED))
+    {
+		controllerAccumulatedDischarge += (BQ_AccumulatedDischarge - BQ_AccumulatedDischargePreviousValue);
+
+        /*check and update BMS board offset value in every @SOC_OffsetTimeThreshold interval*/
+        if(SOC_BoardOffsetTimeAccumulator >= SOC_BoardOffsetTimeThreshold)
+        {
+            SOC_BoardOffsetTimeAccumulator = 0;
+            controllerAccumulatedDischarge -= SOC_BoardOffset;
+        }
+
+        /*Total BMS cycle count section start*/
+        if((BQ_AccumulatedDischarge - BQ_AccumulatedDischargePreviousValue) < 0) /*If discharge happens*/
+        {
+        	/*converts negative discharge value to positive value to accumulate only in the unsigned integer format*/
+        	cycleCount_PresentAccumulatedDischarge += (uint32_t)( - (BQ_AccumulatedDischarge - BQ_AccumulatedDischargePreviousValue));
+
+    		if(temp_BMS_CycleCount != (cycleCount_PresentAccumulatedDischarge / BMS_Max_Ah_Capacity))
+    		{
+    			BMS_CycleCount	+= ((cycleCount_PresentAccumulatedDischarge / BMS_Max_Ah_Capacity) - temp_BMS_CycleCount);
+    			temp_BMS_CycleCount = (cycleCount_PresentAccumulatedDischarge / BMS_Max_Ah_Capacity);
+    		}
+
+    		if((cycleCount_PresentAccumulatedDischarge / BMS_Max_Ah_Capacity) >= CYCLE_COUNT_EEPROM_UPDATE_THRESHOLD)
+    		{
+    			cycleCount_EEPROM_UpdateStatus = 1;
+
+    			cycleCount_PresentAccumulatedDischarge = 0;
+    			temp_BMS_CycleCount = 0;
+    		}
+        }
+        /*Total BMS cycle count section end*/
+
+		BQ_AccumulatedDischargePreviousValue = BQ_AccumulatedDischarge;
+
+		SOC_DischargePercentage = (controllerAccumulatedDischarge * 100) / BMS_Max_Ah_Capacity;
+
+		/*@SOC_DischargePercentage value shows discharge amount so it shows value in negative and by adding to 100 % it gives remaining charge*/
+		SOC_ChargePercentage = 100/*In %*/ + SOC_DischargePercentage;
+
+		SOC_ChargePercentage = (SOC_ChargePercentage > 100) ? 100 : SOC_ChargePercentage;
+		SOC_ChargePercentage = (SOC_ChargePercentage < 0) ? 0 : SOC_ChargePercentage;
+		SOC_ChargePercentage = ((SOC_ChargePercentage >= 95) && (BMS_PresentStateStatus.presentStateStatus == CHARGE_STATE)) ? 95 : SOC_ChargePercentage;
+
+    }
+
+    if( (CUV_Fault == 1) || (chargeTerminationStatus == 1) )
+	{
+		if( (BMS_SOC_CalibrationFlag == SOC_INITIALIZED) || (BMS_SOC_CalibrationFlag == SOC_RESET_ALLOWED) )
+		{
+			sendCommandOnlySubCommand(RESET_PASSQ);
+
+			BQ_AccumulatedDischargePreviousValue = 0;
+			BQ_AccumulatedDischarge 			 = 0;
+
+			if(chargeTerminationStatus == 1)
+			{
+				controllerAccumulatedDischarge = 0;
+			}
+			else if(CUV_Fault == 1)
+			{
+				controllerAccumulatedDischarge = BMS_Max_Ah_Capacity * -1;
+			}
+
+			BMS_SOC_CalibrationFlag = SOC_RESET_NOT_ALLOWED;	/*This enum value protect accumulated charge from erase again and again when BMS charge is more than 90%*/
+        }
+	}
+
+    if((BMS_SOC_CalibrationFlag != SOC_INITIALIZED) && (CUV_Fault == 0) && (chargeTerminationStatus == 0) )
+    {
+    	BMS_SOC_CalibrationFlag = SOC_RESET_ALLOWED;
+    }
+
+    controllerAccumulatedCharge = BMS_Max_Ah_Capacity + controllerAccumulatedDischarge;
+
+    /*Time to charge estimation section start*/
+    if(cellVoltageAndCurrent.CC2_Current > CHARGE_CURRENT_THRESHOLD)
+    {
+    	timeToCharge = (uint16_t)(((BMS_Max_Ah_Capacity - ((controllerAccumulatedCharge >= BMS_Max_Ah_Capacity) ? BMS_Max_Ah_Capacity : controllerAccumulatedCharge)) * 1000/*To increase accuracy*/) / (cellVoltageAndCurrent.CC2_Current));
+    	timeToCharge = (uint16_t)(((uint32_t)timeToCharge * 60) / 1000);	/*convert to minute*/
+
+    	timeToCharge += (timeToCharge >= 20) ? 20 : 10;
+    }
+    else if(BQ_Faults.COV_Fault == 1)
+    {
+    	timeToCharge = 10;
+    }
+    else
+    {
+    	timeToCharge = 0;
+    }
+#if 0
+    /*Time to charge estimation section end*/
+    /****************LED Indication section start********************/
+
+	( (CUV_Fault == 1) || ( SOC_ChargePercentage <= 10) ) ?
+										(SOC_IndicateStatusBuffer[0] ^= 1) : (SOC_IndicateStatusBuffer[0] = 1);	/*If CUV triggered or SOC is below 10% then toggle 1st LED otherwise set the LED*/
+
+	((SOC_ChargePercentage / 25) > 0) ? (SOC_IndicateStatusBuffer[1] = 1) : (SOC_IndicateStatusBuffer[1] = 0);	/*If SOC is above 30% then set the 2nd LED */
+
+	((SOC_ChargePercentage / 40) > 0) ? (SOC_IndicateStatusBuffer[2] = 1) : (SOC_IndicateStatusBuffer[2] = 0);	/*If SOC is above 40% then set the 3rd LED */
+
+	((SOC_ChargePercentage / 70) > 0) ? (SOC_IndicateStatusBuffer[3] = 1) : (SOC_IndicateStatusBuffer[3] = 0);	/*If SOC is above 70% then set the 4th LED */
+
+	( ((SOC_ChargePercentage / 90) > 0) && (presentStateStatus != CHARGE_STATE) ) ?
+										(SOC_IndicateStatusBuffer[4] = 1) : (SOC_IndicateStatusBuffer[4] = 0);	/*If SOC is above 90% and BMS is not in charge state then set the 5th LED */
+
+    /*Turn ON or OFF LEDs*/
+    (SOC_IndicateStatusBuffer[0] == 1) ? SOC_LED_1_Set() : SOC_LED_1_Clear();
+    (SOC_IndicateStatusBuffer[1] == 1) ? SOC_LED_2_Set() : SOC_LED_2_Clear();
+    (SOC_IndicateStatusBuffer[2] == 1) ? SOC_LED_3_Set() : SOC_LED_3_Clear();
+    (SOC_IndicateStatusBuffer[3] == 1) ? SOC_LED_4_Set() : SOC_LED_4_Clear();
+    (SOC_IndicateStatusBuffer[4] == 1) ? SOC_LED_5_Set() : SOC_LED_5_Clear();
+    /****************LED Indication section end********************/
+#endif
+}
+

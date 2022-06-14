@@ -1,0 +1,117 @@
+/*
+ * BQ76952_ProjectHeader.h
+ *
+ *  Created on: 28-Jan-2021
+ *      Author: Admin
+ */
+
+
+#ifndef BOARD_DEFINE_H_
+#define BOARD_DEFINE_H_
+
+#include "bms_config.h"
+#include "bq769xx.h"
+#include "main.h"
+
+#define DSGFET_BIT_POS			0
+#define CHGFET_BIT_POS			2
+#define ENABLE_FET              0
+#define DISABLE_FET             1
+
+#define BQ_RST_IN_Get()			HAL_GPIO_ReadPin(BQ_RST_IN_GPIO_Port, BQ_RST_IN_Pin)
+#define IGNITION_1_Get()		HAL_GPIO_ReadPin(IGNITION_1_GPIO_Port, IGNITION_1_Pin)
+#define IGNITION_2_Get()		HAL_GPIO_ReadPin(IGNITION_2_GPIO_Port, IGNITION_2_Pin)
+#define CHG_DETECT_Get()		HAL_GPIO_ReadPin(CHG_DETECT_GPIO_Port, CHG_DETECT_Pin)
+
+#define BQ_RST_SHTDWN_Set()		HAL_GPIO_WritePin(BQ_RST_SHTDWN_GPIO_Port, BQ_RST_SHTDWN_Pin, GPIO_PIN_SET)
+#define BQ_RST_SHTDWN_Clear()	HAL_GPIO_WritePin(BQ_RST_SHTDWN_GPIO_Port, BQ_RST_SHTDWN_Pin, GPIO_PIN_RESET)
+
+#define DSG_ON()				HAL_GPIO_WritePin(DFETOFF_GPIO_Port, DFETOFF_Pin, GPIO_PIN_SET)
+#define DSG_OFF()				HAL_GPIO_WritePin(DFETOFF_GPIO_Port, DFETOFF_Pin, GPIO_PIN_RESET)
+
+#define BUZZER_Set()			HAL_GPIO_WritePin(BUZZER_GPIO_Port, BUZZER_Pin, GPIO_PIN_SET)
+#define BUZZER_Clear()			HAL_GPIO_WritePin(BUZZER_GPIO_Port, BUZZER_Pin, GPIO_PIN_RESET)
+
+#define PF_LED_Set()   			HAL_GPIO_WritePin(PF_LED_GPIO_Port, PF_LED_Pin, GPIO_PIN_SET)
+#define PF_LED_Clear() 			HAL_GPIO_WritePin(PF_LED_GPIO_Port, PF_LED_Pin, GPIO_PIN_RESET)
+#define PF_LED_Toggle()			HAL_GPIO_TogglePin(PF_LED_GPIO_Port, PF_LED_Pin)
+
+#define HEART_BEAT_LED_Set()    HAL_GPIO_WritePin(HEART_BEAT_LED_GPIO_Port, HEART_BEAT_LED_Pin, GPIO_PIN_SET)
+#define HEART_BEAT_LED_Clear()  HAL_GPIO_WritePin(HEART_BEAT_LED_GPIO_Port, HEART_BEAT_LED_Pin, GPIO_PIN_RESET)
+#define HEART_BEAT_LED_Toggle()	HAL_GPIO_TogglePin(HEART_BEAT_LED_GPIO_Port, HEART_BEAT_LED_Pin)
+
+#define SF_LED_Set()    		HAL_GPIO_WritePin(SF_LED_GPIO_Port, SF_LED_Pin, GPIO_PIN_SET)
+#define SF_LED_Clear()  		HAL_GPIO_WritePin(SF_LED_GPIO_Port, SF_LED_Pin, GPIO_PIN_RESET)
+#define SF_LED_Toggle()			HAL_GPIO_TogglePin(SF_LED_GPIO_Port, SF_LED_Pin)
+
+#define HEART_BEAT_ON()     	(HEART_BEAT_LED_Set(),	BUZZER_Clear())
+#define HEART_BEAT_OFF()    	(HEART_BEAT_LED_Clear(), BUZZER_Clear())
+
+#define USART_TRANSMIT(handler, txBuffer, len, delay) 	(HAL_UART_Transmit(handler, txBuffer, len, delay))
+#define USART_RECEIVE_IT(handler, rxBuffer, len)		(HAL_UART_Receive_IT(handler, rxBuffer, len))
+
+typedef struct
+{
+	uint8_t COV_Fault;
+	uint8_t CUV_Fault;
+	uint8_t OCD_Fault;
+	uint8_t OCDL_Fault;
+	uint8_t OCC_Fault;
+	uint8_t SCD_Fault;
+	uint8_t SCDL_Fault;
+
+	uint8_t OTF_Fault;
+	uint8_t UTF_Fault;
+	uint8_t OTINT_Fault;
+	uint8_t OTD_Fault;
+	uint8_t OTC_Fault;
+	uint8_t UTINT_Fault;
+	uint8_t UTD_Fault;
+	uint8_t UTC_Fault;
+    uint8_t CHG_UC_Fault;	//charge under current fault
+    uint8_t reverseCurrentFault;
+
+	uint8_t SUV_PF;
+	uint8_t SOV_PF;
+	uint8_t CFETF_PF;
+	uint8_t DFETF_PF;
+	uint8_t SCDL_PF;
+    uint8_t OCDL_PF;    /*Controller implemented permanent fail*/
+
+    uint8_t POV_Fault;
+    uint8_t PUV_Fault;
+
+	uint8_t SafetyStatus;
+	uint8_t PermanentFail;
+
+} Struct_BQ769xx_Faults;
+
+typedef enum
+{
+	SOC_NOT_INITIALIZED		= -1,
+	SOC_INITIALIZED			= 0,
+	SOC_RESET_ALLOWED		= 1,
+	SOC_RESET_NOT_ALLOWED	= 2
+
+}Enum_SOC_Calibration_Initiaization_Status;
+
+void delay(volatile uint32_t);
+
+void terminalPrintFunction();
+
+void pendingPendSVException(void);		/*Pend the pendsv exception */
+
+int16_t start_BMS(void);			/*project code flow start from this function, Note: call this function only in main function*/
+
+void task_Handler(void);
+
+void checkAndUpdate_MOSFET_InitialStatus(void);		/*Below function control DCHG, DDSG, CFETOFF, DFETOFF during initialization time*/
+
+/*Function filter voltage spike comes due to autonomous balancing*/
+uint16_t filterCellVoltage(int16_t cellVoltage[], const uint8_t cellBalanceFlag[] );
+
+void BMS_SOC_Update(int32_t accumulatedCharge, uint8_t chargeTerminationStatus,uint8_t presentStateStatus, uint8_t CUV_Fault);
+
+int16_t BLE_FrameTransfer(void);
+
+#endif /* BOARD_DEFINE_H_ */

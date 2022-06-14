@@ -1,0 +1,45 @@
+/*
+ * charge_termination_update.c
+ *
+ *  Created on: 17-May-2021
+ *      Author: Admin
+ */
+
+#include "charge_termination_update.h"
+#include "state_update.h"
+
+/*It is read by @PendSV_Handler*/
+volatile Struct_Charge_Termination_Config chargeTerminationConfig = {
+		.ChargeCurrentTaperingThershold 					= CHG_TERMINATION_CURRENT_TAPERING_THRSHLD,
+		.minCellThreshold									= CHG_TERMINATION_MIN_CELL_VOLT
+};
+
+/*It is written by @PendSV_Handler, read by @PendSV_Handler*/
+volatile Struct_Charge_Termination_Accumulator chargeTerminationAccumulator = {
+		.maxMinCellVoltDifferenceAccumulatedTime		= -1
+};
+
+volatile uint8_t chargeTerminationStatus;				/*It is written by @PendSV_Handler, read by @PendSV_Handler and @BMS_PresentStateCheckAndUpdate*/
+
+void checkAndUpdateChargeTerminationCondition(uint8_t *chargeTerminationStatus, uint8_t presentStateStatus, int32_t currentValue, int16_t minCellVolt,
+		Struct_Charge_Termination_Config chargeTerminationConfig, Struct_Charge_Termination_Accumulator * chargeTerminationAccumulator, int32_t loopSpeed)
+{
+	if(*chargeTerminationStatus == 0)
+	{
+		if( (currentValue >= CHARGE_CURRENT_THRESHOLD) && (currentValue <= chargeTerminationConfig.ChargeCurrentTaperingThershold)
+			&& (minCellVolt >= chargeTerminationConfig.minCellThreshold) )
+		{
+			*chargeTerminationStatus = 1;
+		}
+	}
+
+	else if(*chargeTerminationStatus == 1)
+	{
+		if(( presentStateStatus == DISCHARGE_STATE ) || ( presentStateStatus == IDLE_STATE ))
+		{
+			*chargeTerminationStatus = 0;				/*After clear this flag, BMS again can start charge to battery pack*/
+		}
+	}
+
+	return;
+}
