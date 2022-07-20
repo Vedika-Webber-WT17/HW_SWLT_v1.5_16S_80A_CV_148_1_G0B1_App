@@ -18,34 +18,34 @@
 #include "bq769xx_data_memory_config_update.h"
 
 /*Macros for configuration update parameter start*/
-#define V_CELL_OFFSET					8
+#define V_CELL_OFFSET					10			/*LFP = 8, NMC  = 10*/
 #define V_CELL_MODE						65535
-#define PROTECTION_CONFIG				258		/*OCDL recovery:: 258,for open wire and 770, for current based recovery*/
+#define PROTECTION_CONFIG				258			/*OCDL recovery:: 258,for open wire and 770, for current based recovery*/
 
-#define SHUTDWN_CELL_VOLTAGE			2450
+#define SHUTDWN_CELL_VOLTAGE			2680		/*LFP = 2450, NMC  = 2680*/
 
-#define CUV_THRESHOLD					49//54
+#define CUV_THRESHOLD					54			/*LFP = 49, NMC  = 54*/
 #define CUV_REC_HYSTERESIS				5
 
-#define COV_THRESHOLD					75//85
+#define COV_THRESHOLD					85			/*LFP = 75, NMC  = 85*/
 #define COV_REC_HYSTERESIS				1
 
 #define OCC_THRESHOLD					6
 
-#define OCD1_THRESHOLD					15
+#define OCD1_THRESHOLD					12
 
-#define SCD_THRESHOLD					3
+#define SCD_THRESHOLD					2
 
 #define OCD3_THRESHOLD					-6000
 #define OCD3_DELAY						10
 
-#define PERMANENT_FAIL_SUV_THR			1900//2000
-#define PERMANENT_FAIL_SOV_THR			3900//4400
+#define PERMANENT_FAIL_SUV_THR			2000		/*LFP = 1900, NMC  = 2000*/
+#define PERMANENT_FAIL_SOV_THR			4400		/*LFP = 3900, NMC  = 4400*/
 
 /*Macros for configuration update parameter end*/
 
-#define CC_GAIN					30.18646329
-#define CAPACITY_GAIN			9003463.376
+#define CC_GAIN					31.64836153//30.18646329//33.171906
+#define CAPACITY_GAIN			9439491.512//9003463.376//9893906.34907
 
 #define PROTECTION_RECOVERY		90
 
