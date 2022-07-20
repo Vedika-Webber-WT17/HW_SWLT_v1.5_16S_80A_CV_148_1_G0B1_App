@@ -1099,9 +1099,9 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 	USART_Command_TX_Buffer[5] 	= (uint8_t)BMS_SERIES;
 	USART_Command_TX_Buffer[6] 	= (uint8_t)BMS_HW_VERSION;
 	USART_Command_TX_Buffer[7] 	= (uint8_t)BMS_CONFIG_MODIFY_COUNT;
-	USART_Command_TX_Buffer[8] 	= (uint8_t)(CLIENT_UNQ_NUMBER >> 16) & 0xff;
-	USART_Command_TX_Buffer[9] 	= (uint8_t)(CLIENT_UNQ_NUMBER >> 8) & 0xff;
-	USART_Command_TX_Buffer[10] = (uint8_t)(CLIENT_UNQ_NUMBER) & 0xff;
+	USART_Command_TX_Buffer[8] 	= (uint8_t)(BMS_NUMBER >> 16) & 0xff;
+	USART_Command_TX_Buffer[9] 	= (uint8_t)(BMS_NUMBER >> 8) & 0xff;
+	USART_Command_TX_Buffer[10] = (uint8_t)(BMS_NUMBER) & 0xff;
 	USART_Command_TX_Buffer[11] = '+';
 	USART_Command_TX_Buffer[12] = checkSum((const uint8_t *)&USART_Command_TX_Buffer[3], 8);
 

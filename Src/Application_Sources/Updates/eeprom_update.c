@@ -52,7 +52,7 @@ extern volatile Struct_Fault_Parameters COV_FaultConfig;
 extern volatile Struct_Protection_COV prot_COV;
 
 extern volatile Struct_Fault_Parameters CUV_FaultConfig;
-volatile Struct_Protection_CUV prot_CUV;
+extern volatile Struct_Protection_CUV prot_CUV;
 extern volatile Struct_Protection_OCC prot_OCC;
 extern volatile Struct_Power_Shutdown powerShutdown;
 extern volatile Struct_Protection_OCD1 prot_OCD1;

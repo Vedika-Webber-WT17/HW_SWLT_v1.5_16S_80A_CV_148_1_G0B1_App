@@ -53,7 +53,7 @@ uint16_t filterCellVoltage(int16_t cellVoltage[], const uint8_t cellBalanceFlag[
 			}
 		}
 	}
-	cellVoltage[15] += (int16_t)(0.035/*current drop*/ * totalNumberOfCellBalanceAccumulator * 20/*20 ohm resistor*/);
+	cellVoltage[activeCells.maxCellCapacity - 1] += (int16_t)(0.035/*current drop*/ * totalNumberOfCellBalanceAccumulator * 20/*20 ohm resistor*/);
 
 	if(totalNumberOfCellBalanceAccumulator > 0)
 	{

@@ -1,5 +1,5 @@
-# WBMS-SW16 3.4 
-## BQ769xx AFE WITH STM32G0B1CBT6
+# DAUGHTER BOARD 3.2.4.1234.4 
+## BQ769xx AFE WITH STM32G0B1CBT6 CONTROLLER
 
 1. _BQ769xx_ contain all low level driver that communicate with **BQ769xx**.
    - It can communicate through Direct command, sub command and data memory setting.

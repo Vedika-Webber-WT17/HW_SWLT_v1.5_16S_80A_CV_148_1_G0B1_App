@@ -222,6 +222,7 @@ void BMS_PresentStateCheckAndUpdate(int32_t currentValue, int16_t maxCellVoltage
 		if( BMS_PresentStateStatus.presentStateStatus == CHARGE_STATE )
 		{
 			variablesReinitializePointer->cellBalanceConfigPointer->maxVoltThreshold 	= EEPROM_ChargeCellBalanceConfig.maxVoltThreshold;
+			variablesReinitializePointer->cellBalanceConfigPointer->minVoltThreshold 	= EEPROM_ChargeCellBalanceConfig.minVoltThreshold;
 			variablesReinitializePointer->cellBalanceConfigPointer->balancingON_Time 	= EEPROM_ChargeCellBalanceConfig.balancingON_Time;
 			variablesReinitializePointer->cellBalanceConfigPointer->balancingOFF_Time	= EEPROM_ChargeCellBalanceConfig.balancingOFF_Time;
 			variablesReinitializePointer->cellBalanceConfigPointer->startDelta			= EEPROM_ChargeCellBalanceConfig.startDelta;
@@ -231,6 +232,7 @@ void BMS_PresentStateCheckAndUpdate(int32_t currentValue, int16_t maxCellVoltage
 		else if(BMS_PresentStateStatus.presentStateStatus == IDLE_AFTER_CHG_STATE)
 		{
 			variablesReinitializePointer->cellBalanceConfigPointer->maxVoltThreshold 	= EEPROM_RelaxCellBalanceConfig.maxVoltThreshold;
+			variablesReinitializePointer->cellBalanceConfigPointer->minVoltThreshold 	= EEPROM_RelaxCellBalanceConfig.minVoltThreshold;
 			variablesReinitializePointer->cellBalanceConfigPointer->balancingON_Time 	= EEPROM_RelaxCellBalanceConfig.balancingON_Time;
 			variablesReinitializePointer->cellBalanceConfigPointer->balancingOFF_Time	= EEPROM_RelaxCellBalanceConfig.balancingOFF_Time;
 			variablesReinitializePointer->cellBalanceConfigPointer->startDelta			= EEPROM_RelaxCellBalanceConfig.startDelta;
