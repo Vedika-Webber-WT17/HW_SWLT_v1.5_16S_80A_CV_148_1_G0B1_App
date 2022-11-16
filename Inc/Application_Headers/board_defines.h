@@ -44,7 +44,7 @@
 #define SF_LED_Clear()  		HAL_GPIO_WritePin(SF_LED_GPIO_Port, SF_LED_Pin, GPIO_PIN_RESET)
 #define SF_LED_Toggle()			HAL_GPIO_TogglePin(SF_LED_GPIO_Port, SF_LED_Pin)
 
-#define HEART_BEAT_ON()     	(HEART_BEAT_LED_Set(),	BUZZER_Clear())
+#define HEART_BEAT_ON()     	(HEART_BEAT_LED_Set())
 #define HEART_BEAT_OFF()    	(HEART_BEAT_LED_Clear(), BUZZER_Clear())
 
 #define USART_TRANSMIT(handler, txBuffer, len, delay) 	(HAL_UART_Transmit(handler, txBuffer, len, delay))
@@ -111,6 +111,8 @@ void checkAndUpdate_MOSFET_InitialStatus(void);		/*Below function control DCHG, 
 uint16_t filterCellVoltage(int16_t cellVoltage[], const uint8_t cellBalanceFlag[] );
 
 void BMS_SOC_Update(int32_t accumulatedCharge, uint8_t chargeTerminationStatus,uint8_t presentStateStatus, uint8_t CUV_Fault);
+
+void analyzeRegenerationCurrent(int32_t current, int32_t loopSpeed);
 
 int16_t BLE_FrameTransfer(void);
 

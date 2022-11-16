@@ -32,6 +32,8 @@
 #include "eeprom_update.h"
 #include "user_command_process_update.h"
 #include "cuv_fault_charge_allow_update.h"
+#include "sop_table_update.h"
+#include "sd_card_update.h"
 
 /*written by @checkAndUpdate_MOSFET_InitialStatus, @readFrom_EEPROM_AndUpdate_BMS_Config and read by @readFrom_EEPROM_AndUpdate_BMS_Config, @send_BMS_DataToClientThrough_CAN, @terminalPrintFunction*/
 volatile uint16_t BMS_RestartCounter = 0;
@@ -101,6 +103,24 @@ static Struct_Fault_Accumulators COV_FaultAccumulator = { -1, -1, -1 };
 
 static uint8_t CUV_FaultStatus = 0;                   /*Written by @PendSV_Handler, read by @PendSV_Handler, @start_BMS and @terminalPrintFunction*/
 
+/*************Charger Specific Fault section start******************/
+static Struct_Fault_Parameters COV_2_FaultConfig =
+{
+	.faultThreshold			= COV_2_CURRENT_LIMIT_TRIGGER_THR,
+	.faultTriggerDelay		= COV_2_CURRENT_LIMIT_TRIGGER_DELAY,
+
+	.recoveryThreshold_1	= COV_2_CURRENT_LIMIT_RECOVERY_THR,
+	.recoveryDelay_1		= COV_2_CURRENT_LIMIT_RECOVER_DELAY,
+
+	.recoveryThreshold_2	= COV_2_CURRENT_LIMIT_RECOVERY_THR,
+	.recoveryDelay_2		= COV_2_CURRENT_LIMIT_RECOVER_DELAY
+};
+static Struct_Fault_Accumulators COV_2_FaultAccumulator = { -1, -1, -1 };
+
+/*written by @PendSV_Handler and read by @transfer_BMS_DataWith_CygniCharger*/
+volatile uint8_t COV_2_FaultStatus = 0;
+/**************Charger Specific Fault section end*****************/
+
 /*It is Written by @PendSV_Handler, @readFrom_EEPROM_AndUpdate_BMS_Config and @BMS_PresentStateCheckAndUpdate, read by @PendSV_Handler  and @updateUserConfigTo_EEPROM*/
 volatile Struct_Fault_Parameters CUV_FaultConfig =
 {
@@ -145,6 +165,23 @@ volatile Struct_Fault_Parameters PUV_FaultConfig =
 
 static Struct_Fault_Accumulators PUV_FaultAccumulator = { -1, -1, -1 };
 
+/*Written by @task_Handler and read by @task_Handler, @sendRuntimeDataToSerialMonitor*/
+volatile Struct_Fault_Parameters OCC_FaultConfig =
+{
+	.faultThreshold			= OCC_FAULT_THRESHOLD,
+	.faultTriggerDelay		= OCC_FAULT_TRIGGER_DELAY,
+
+	.recoveryThreshold_1	= OCC_FAULT_RECOVERY_THRSHLD_1,
+	.recoveryDelay_1		= OCC_FAULT_RECOVERY_DELAY_1,
+
+	.recoveryThreshold_2	= OCC_FAULT_RECOVERY_THRSHLD_2,
+	.recoveryDelay_2		= OCC_FAULT_RECOVERY_DELAY_2
+};
+
+static Struct_Fault_Accumulators OCC_FaultAccumulator = { -1, -1, -1 };
+
+static uint8_t OCC_FaultStatus = 0;
+
 /*It is written by @PendSV_Handler, read by @terminalPrintFunction, @PendSV_Handler, @HAL_TIM_PeriodElapsedCallback, @HAL_GPIO_EXTI_Rising_Callback and @start_BMS,
  * @sendDiagnosticData, @send_BMS_DataToClientThrough_CAN, @SOC_LED_Indication, @CUV_FaultChargeAllowCycle*/
 volatile Struct_BQ769xx_Faults BQ_Faults;
@@ -166,7 +203,8 @@ static Struct_Variables_Reinitialize_Pointer variablesReinitializePointer ={
 					.cellBalanceStatusPointer			= (Struct_Cell_Balance_Status *)&cellBalanceStatus,
 } ;
 
-uint8_t buffer[500];		/*The buffer is used to store the data to be send/receive to/from BQ and also stores data to be transmitted through serial monitor to print*/
+/*Written by @checkAndUpdate_MOSFET_InitialStatus, @start_BMS, @task_Handler*/
+uint8_t buffer[500];		/*The buffer is used for generic data reading and writing purposes*/
 
 static int32_t I2C_FaultTriggerAccumulator;
 
@@ -183,7 +221,7 @@ volatile uint8_t IWDG_RelodeStaus;
 /*writen by @PendSV_Handler, @HAL_TIM_PeriodElapsedCallback, @HAL_GPIO_EXTI_Falling_Callback and read by @PendSV_Handler, @HAL_TIM_PeriodElapsedCallback, @HAL_GPIO_EXTI_Rising_Callback, @HAL_GPIO_EXTI_Falling_Callback*/
 volatile uint8_t BQ_FaultAlertTriggerStatus;
 
-static uint8_t COV_PreviousFault, POV_PreviousFault, CHG_UC_PreviousFault;
+static uint8_t COV_PreviousFault, POV_PreviousFault, CHG_UC_PreviousFault, OCC_PreviousFault;
 static uint8_t both_OFF_ControllerSide_BMS_FaultStatus = 0; /*This variable is used to turn OFF DSG MOSFET when charge related faults triggered, for 3000 mSec*/
 
 #if (ADC_SCAN_ALERT_FEATUERE == FEATURE_DISABLE)
@@ -202,6 +240,11 @@ static FDCAN_ErrorCountersTypeDef ErrorCounters;
 extern volatile uint16_t BMS_CycleCount;
 extern volatile uint8_t cycleCount_EEPROM_UpdateStatus;
 
+extern volatile uint8_t MCU_SOP_CurrentLimitFaultStatus;
+extern volatile uint16_t charger_ACK_Status;
+
+extern volatile uint8_t regenerationCurrentAllowStatus;
+
 extern volatile uint8_t userExitConfigUpdateModeRequest;
 extern volatile Struct_ComandProcessing_Status commandProcessingStatus;
 extern volatile int8_t SOC_ChargePercentage;
@@ -210,6 +253,10 @@ extern volatile Struct_EEPROM_User_Config_Data userConfig;
 extern volatile Struct_EEPROM_Runtime_Parameter_Data EEPROM_RuntimeParameter;
 
 extern volatile uint8_t USART_Data_RX_Temp_Buffer;
+
+#if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
+extern volatile Struct_Config_File config_File;
+#endif /*MICRO_SD_CARD_FEATURE_STATUS*/
 
 extern Struct_Settings_Configuration configuration;
 extern Struct_Protection_SCD prot_SCD;
@@ -234,12 +281,14 @@ int16_t start_BMS(void)
 
 	Timer_Initialize();
 
+	/*Clear error of UART*/
+	huart2.Instance->ICR |= USART_ICR_TCBGTCF | USART_ICR_TXFECF | USART_ICR_IDLECF | USART_ICR_FECF | USART_ICR_NECF | USART_ICR_ORECF;
+	USART_RECEIVE_IT(&huart2, (uint8_t *)&USART_Data_RX_Temp_Buffer, 1);
+
 	/*This delay is used to avoid BQ reset continuously in a noisy supply if all cells are removed and BAT pin is connected,
 	 *  if reset happens then AFE could not switch to shutdown state because of continuous restart.*/
 	HAL_Delay(5000);
 	IWDG_RelodeStaus = 1;
-
-	USART_RECEIVE_IT(&huart2, (uint8_t *)&USART_Data_RX_Temp_Buffer, 1);
 
     VREF_BUFF_Initialization();		/*USED FOR ADC internal reference voltage*/
 
@@ -286,6 +335,10 @@ int16_t start_BMS(void)
     SSD1306_Init();
 #endif /*OLED_DISPLAY_FEATURE_STATUS*/
 
+#if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
+    config_File.SD_CardStatus = SD_Card_Initialize();
+#endif /*MICRO_SD_CARD_FEATURE_STATUS*/
+
     allowPendSV_TriggerStatus = 1;
 
     writeWithDirectCommand(ALARM_STATUS, 0xFFFF);
@@ -293,6 +346,8 @@ int16_t start_BMS(void)
 	while(1)
 	{
 		userCommandProcess();
+
+		charger_CAN_CommunicationSetup();
 
 #if (ADC_SCAN_ALERT_FEATUERE == FEATURE_ENABLE)
 		/*Below section is used for forcefully call the @PendSV_Handler after @BQ_AlertTimeoutAccumulator expires.*/
@@ -344,6 +399,7 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
 #endif
 	{
 		HEART_BEAT_ON();
+
 #if (ADC_SCAN_ALERT_FEATUERE == FEATURE_DISABLE)
 		loopTimeCompensationAccumulator = 0;
 #endif
@@ -483,15 +539,24 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
 
 		COV_FaultStatus = analyseOverFault(COV_FaultStatus, maxCellVoltage, COV_FaultConfig, &COV_FaultAccumulator, BMS_LoopSpeed);
 
+		/*Charger specific fault, It does not participate in switching logic*/
+		COV_2_FaultStatus = analyseOverFault(COV_2_FaultStatus, maxCellVoltage, COV_2_FaultConfig, &COV_2_FaultAccumulator, BMS_LoopSpeed);
+
         CUV_FaultStatus = analyseUnderFault(CUV_FaultStatus, minCellVoltage, CUV_FaultConfig, &CUV_FaultAccumulator, BMS_LoopSpeed);
 
         BQ_Faults.POV_Fault = analyseOverFault(BQ_Faults.POV_Fault, cellVoltageAndCurrent.stackVoltage, POV_FaultConfig, &POV_FaultAccumulator, BMS_LoopSpeed);
 
         BQ_Faults.PUV_Fault = analyseUnderFault(BQ_Faults.PUV_Fault, cellVoltageAndCurrent.stackVoltage, PUV_FaultConfig, &PUV_FaultAccumulator, BMS_LoopSpeed);
 
+        OCC_FaultStatus = analyseOverFault(OCC_FaultStatus, cellVoltageAndCurrent.CC2_Current, OCC_FaultConfig, &OCC_FaultAccumulator, BMS_LoopSpeed);
+
 #if (BODY_DIODE_FEATURE_STATUS == FEATURE_ENABLE)
 		analyseBodyDiodeProtection(cellVoltageAndCurrent.CC2_Current, (Struct_FET_Body_Diode_Protection_Status *)&bodyDiodeProtectionStatus, BMS_LoopSpeed);
 #endif /*BODY_DIODE_FEATURE_STATUS*/
+
+		read_BQ_TemperatureAndUpdateFaults((Struct_Tempearature_In_Celsius *)&temperatureInCelsius, (Struct_BQ769xx_Faults *)&BQ_Faults, cellVoltageAndCurrent.CC2_Current, BMS_LoopSpeed);
+
+		analyze_SOP_Table(cellVoltageAndCurrent.CC2_Current, BMS_LoopSpeed);
 
 		/*Read FET status from AFE to transmit through CAN bus and send through user command request.*/
 		readWithDirectCommand(FET_STATUS, buffer, 1);
@@ -511,9 +576,9 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
 		BQ_Faults.CUV_Fault 	= ( ((buffer[1] >> 2) & 0x1) | CUV_FaultStatus);
 
 		/*set the @COV_Fault if any(BQ COV or controller COV) of the COV fault is triggered*/
-		BQ_Faults.COV_Fault 	= ( ((buffer[1] >> 3) & 0x1) | COV_FaultStatus );
+		BQ_Faults.COV_Fault 	= ( ((buffer[1] >> 3) & 0x1) || COV_FaultStatus );
 
-		BQ_Faults.OCC_Fault		= ( (buffer[1] >> 4) & 0x1 );
+		BQ_Faults.OCC_Fault		= ( (buffer[1] >> 4) & 0x1 ) || OCC_FaultStatus;
 
 		BQ_Faults.SCD_Fault		= ( (buffer[1] >> 7) & 0x1 );
 
@@ -522,7 +587,7 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
 
 		BQ_Faults.OCDL_Fault	= ( (buffer[5] >> 5) & 0x1 );
 		BQ_Faults.SCDL_Fault	= ( (buffer[5] >> 6) & 0x1 );
-        BQ_Faults.OCD_Fault 	= ( (buffer[5] >> 7) & 0x1 ) | ( (buffer[1] >> 5) & 0x1 ); // OCD3 or OCD1
+        BQ_Faults.OCD_Fault 	= ((buffer[5] >> 7) & 0x1) || ((buffer[1] >> 5) & 0x1) || (MCU_SOP_CurrentLimitFaultStatus); // OCD3 or OCD1
 
 		/*Read Permanent fail status*/
 		readWithDirectCommand(PF_STATUS_A, buffer, 3);
@@ -534,12 +599,12 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
 		BQ_Faults.DFETF_PF 		= ( (buffer[2] >> 1) & 0x1 );
 		BQ_Faults.SCDL_PF		= ( (buffer[2] >> 7) & 0x1 );
 
-		read_BQ_TemperatureAndUpdateFaults((Struct_Tempearature_In_Celsius *)&temperatureInCelsius, (Struct_BQ769xx_Faults *)&BQ_Faults, cellVoltageAndCurrent.CC2_Current, BMS_LoopSpeed);
-
 		BQ_Faults.CHG_UC_Fault = analyseChargeUnderCurrentFault(BQ_Faults.CHG_UC_Fault, cellVoltageAndCurrent.CC2_Current, BMS_LoopSpeed);
 
+		analyzeRegenerationCurrent(cellVoltageAndCurrent.CC2_Current, BMS_LoopSpeed);
+
 		/*The below faults are controlled by the host controller so @SafetyStatus is not set by BQ769x2 for the below faults. So here @SafetyStatus is set if any fault is triggered. */
-		if( (BQ_Faults.COV_Fault == 1) || (BQ_Faults.CUV_Fault == 1) || (BQ_Faults.OTF_Fault == 1) || (BQ_Faults.UTF_Fault == 1) || (BQ_Faults.OTD_Fault == 1) || (BQ_Faults.OTC_Fault == 1) ||
+		if( (BQ_Faults.OCC_Fault == 1) || (MCU_SOP_CurrentLimitFaultStatus == 1) || (BQ_Faults.COV_Fault == 1) || (BQ_Faults.CUV_Fault == 1) || (BQ_Faults.OTF_Fault == 1) || (BQ_Faults.UTF_Fault == 1) || (BQ_Faults.OTD_Fault == 1) || (BQ_Faults.OTC_Fault == 1) ||
 				(BQ_Faults.UTD_Fault == 1) ||(BQ_Faults.UTC_Fault == 1) || (BQ_Faults.CHG_UC_Fault == 1) || (BQ_Faults.POV_Fault == 1) || (BQ_Faults.PUV_Fault == 1))
 		{
 			BQ_Faults.SafetyStatus = 1;
@@ -578,14 +643,11 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
 			sendRuntimeDataToSerialMonitor(BMS_LoopSpeed);
 #else
 			terminalPrintFunction();
-//#if (UART_DATA_TRANSFER_STATUS == FEATURE_ENABLE)
-//			terminalPrintFunction();
-//#endif
-//
-//#if (BLUETOOTH_FEATURE_STATUS == FEATURE_ENABLE)
-//			BLE_FrameTransfer();
-//#endif	/*BLUETOOTH_FEATURE_STATUS*/
 #endif	/*WEBBER_MATLAB_SERIAL_APP*/
+
+#if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
+			config_File.SD_CardStatus = SD_Card_DataUpdate();
+#endif /*MICRO_SD_CARD_FEATURE_STATUS*/
 
 			terminalPrintDelayAccumulator = terminalPrintDelayThreshold;
 		}
@@ -595,12 +657,13 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
 		CUV_ChargeAllowStatus = CUV_FaultChargeAllowCycle(CUV_ChargeAllowStatus, cellVoltageAndCurrent.CC2_Current, BMS_LoopSpeed);
 #endif
 
-        if( ((BQ_Faults.COV_Fault == 1) && (BQ_Faults.COV_Fault != COV_PreviousFault)) || ((BQ_Faults.POV_Fault == 1) &&	(BQ_Faults.POV_Fault != POV_PreviousFault)) ||
-			((BQ_Faults.CHG_UC_Fault == 1) && (BQ_Faults.CHG_UC_Fault != CHG_UC_PreviousFault)) )
+        if( ((BQ_Faults.COV_Fault == 1) && (BQ_Faults.COV_Fault != COV_PreviousFault)) || ((BQ_Faults.POV_Fault == 1) && (BQ_Faults.POV_Fault != POV_PreviousFault)) ||
+			((BQ_Faults.CHG_UC_Fault == 1) && (BQ_Faults.CHG_UC_Fault != CHG_UC_PreviousFault)) || ((BQ_Faults.OCC_Fault == 1) && (BQ_Faults.OCC_Fault != OCC_PreviousFault)) )
         {
         	COV_PreviousFault 						= COV_FaultStatus;
         	POV_PreviousFault 						= BQ_Faults.POV_Fault;
         	CHG_UC_PreviousFault 					= BQ_Faults.CHG_UC_Fault;
+        	OCC_PreviousFault						= BQ_Faults.OCC_Fault;
         	both_OFF_ControllerSide_BMS_FaultStatus = 1;
         }
         else
@@ -608,11 +671,12 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
         	COV_PreviousFault 						= COV_FaultStatus;
         	POV_PreviousFault 						= BQ_Faults.POV_Fault;
         	CHG_UC_PreviousFault 					= BQ_Faults.CHG_UC_Fault;
+        	OCC_PreviousFault						= BQ_Faults.OCC_Fault;
         }
 
 		/*here bitwise operator is used to determine any change in state*/
-		switchState = ( (CUV_ChargeAllowStatus << CUV_CHARGE_ALLOW)| (BQ_FaultAlertTriggerStatus << ALERT_FAULT_STATUS) | (chargerDetectionFlag << CHG_DETECTION) |
-				(userExitConfigUpdateModeRequest << USER_CONFIG_UPDATE_MODE_REQUEST) | (BQ_Faults.UTF_Fault << UTF_FAULT) | (BQ_Faults.PUV_Fault<< PUV_FAULT) | (BQ_Faults.POV_Fault << POV_FAULT) |
+		switchState = ( (BQ_Faults.OCD_Fault << SOP_HANDLE_FAULT) | (CUV_ChargeAllowStatus << CUV_CHARGE_ALLOW)| (BQ_FaultAlertTriggerStatus << ALERT_FAULT_STATUS) | (chargerDetectionFlag << CHG_DETECTION) |
+			(userExitConfigUpdateModeRequest << USER_CONFIG_UPDATE_MODE_REQUEST) | (regenerationCurrentAllowStatus << REGENERATION_ALLOW) | (BQ_Faults.OCC_Fault << OCC_FAULT) | (BQ_Faults.UTF_Fault << UTF_FAULT) | (BQ_Faults.PUV_Fault<< PUV_FAULT) | (BQ_Faults.POV_Fault << POV_FAULT) |
 			(bodyDiodeProtectionStatus.discharge_FET_BodyDiodeProtectionStatus << DSG_FET_BODY_DIODE_PROT) | (bodyDiodeProtectionStatus.charge_FET_BodyDiodeProtectionStatus << CHG_FET_BODY_DIODE_PROT) |
 			( (BMS_PresentStateStatus.presentStateStatus == IDLE_STATE) ? (1 << SWTCH_STATE_IDLE) : (0 << SWTCH_STATE_IDLE) ) |
 			( (BMS_PresentStateStatus.presentStateStatus == CHARGE_STATE) ? (1 << SWTCH_STATE_CHARGE) : (0 << SWTCH_STATE_CHARGE) ) |
@@ -631,8 +695,8 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
                 userExitConfigUpdateModeRequest = 0;
             }
 
-            chargeRelatedFaultStatus = ((BQ_Faults.POV_Fault == 1) || (BQ_Faults.COV_Fault == 1) || (BQ_Faults.CHG_UC_Fault == 1) || (BQ_Faults.OTC_Fault == 1) || (BQ_Faults.OTF_Fault == 1) || (BQ_Faults.UTF_Fault == 1) || (BQ_Faults.UTC_Fault == 1));
-            dischargeRelatedFaultStatus = ((BQ_Faults.PUV_Fault == 1) || (BQ_Faults.CUV_Fault == 1) || (BQ_Faults.OTD_Fault == 1) || (BQ_Faults.OTF_Fault == 1) || (BQ_Faults.UTF_Fault == 1) || (BQ_Faults.UTD_Fault == 1));
+            chargeRelatedFaultStatus = ((BQ_Faults.POV_Fault == 1) || (BQ_Faults.COV_Fault == 1) || (BQ_Faults.CHG_UC_Fault == 1) || (BQ_Faults.OTC_Fault == 1) || (BQ_Faults.OTF_Fault == 1) || (BQ_Faults.UTF_Fault == 1) || (BQ_Faults.UTC_Fault == 1) || (BQ_Faults.OCC_Fault == 1));
+            dischargeRelatedFaultStatus = ((BQ_Faults.PUV_Fault == 1) || (BQ_Faults.CUV_Fault == 1) || (BQ_Faults.OTD_Fault == 1) || (BQ_Faults.OTF_Fault == 1) || (BQ_Faults.UTF_Fault == 1) || (BQ_Faults.UTD_Fault == 1) || (BQ_Faults.OCD_Fault == 1));
 
 			/*check any charge based fault is not triggered and hardware switch is turn ON, then switch ON the charge MOSFET*/
 			if( (chargeRelatedFaultStatus != 1)	&& (BMS_PresentStateStatus.presentStateStatus != IDLE_AFTER_CHG_STATE) )
@@ -644,7 +708,7 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
 				new_CHGFET_Status = DISABLE_FET;
 			}
 
-            if( ((bodyDiodeProtectionStatus.charge_FET_BodyDiodeProtectionStatus == 1) || (new_CHGFET_Status == ENABLE_FET)) )
+            if( ((bodyDiodeProtectionStatus.charge_FET_BodyDiodeProtectionStatus == 1) || (new_CHGFET_Status == ENABLE_FET)) || (regenerationCurrentAllowStatus == 1) )
 			{
 				new_CHGFET_Status = ENABLE_FET;
 			}
@@ -759,8 +823,6 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
 		BQ_ADC_ScanCompleteFlag = 0;
 
 		pensvHandlerRunningStatus = 0;
-
-
 	}
 }
 

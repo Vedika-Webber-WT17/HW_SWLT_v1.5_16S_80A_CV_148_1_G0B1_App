@@ -1,5 +1,7 @@
 
 #include "wec_std_library.h"
+#include <stdlib.h>
+#include <string.h>
 #include <stdarg.h>
 
 void* WEC_STD_Library_memset(void *buffer, int32_t constant, int32_t size)
@@ -64,7 +66,6 @@ char *WEC_STD_Library_strcpy(char *restrict dest, const char *src)
 
 	return dest;
 }
-
 
 int WEC_STD_Library_sprintf(char * printBuffer, const char * readBuffer, ...)
 {

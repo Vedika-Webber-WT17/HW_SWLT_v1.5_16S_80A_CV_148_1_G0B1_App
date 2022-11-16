@@ -44,12 +44,13 @@ typedef enum
 	POV_FAULT					= 16,
 	PUV_FAULT					= 17,
 	UTF_FAULT					= 18,
-    /*Reserved bits*/
+    REGENERATION_ALLOW			= 19,
     USER_CONFIG_UPDATE_MODE_REQUEST = 20,
 	CHG_DETECTION               = 21,
 	REVERSE_CURRENT_FLOW		= 22,
 	ALERT_FAULT_STATUS			= 23,
-	CUV_CHARGE_ALLOW			= 24
+	CUV_CHARGE_ALLOW			= 24,
+	SOP_HANDLE_FAULT			= 25
 } Enum_Switch_State_BitFields;
 
 /*below enumeration indicate BMS present state*/
