@@ -111,7 +111,7 @@ void BMS_SOC_Update(volatile int32_t BQ_AccumulatedDischarge, volatile uint8_t c
 
 		SOC_ChargePercentage = (SOC_ChargePercentage > 100) ? 100 : SOC_ChargePercentage;
 		SOC_ChargePercentage = (SOC_ChargePercentage < 0) ? 0 : SOC_ChargePercentage;
-		SOC_ChargePercentage = ((SOC_ChargePercentage >= 95) && (BMS_PresentStateStatus.presentStateStatus == CHARGE_STATE)) ? 95 : SOC_ChargePercentage;
+		SOC_ChargePercentage = ((SOC_ChargePercentage >= 98) && (BMS_PresentStateStatus.presentStateStatus == CHARGE_STATE)) ? 98 : SOC_ChargePercentage;
 
     }
 

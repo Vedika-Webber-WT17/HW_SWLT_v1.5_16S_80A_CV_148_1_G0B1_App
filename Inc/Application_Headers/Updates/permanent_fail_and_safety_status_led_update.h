@@ -11,6 +11,7 @@
 #include "board_defines.h"
 #include "wec_std_library.h"
 
+#if 0
 typedef enum
 {
     HEART_BEAT_LED      = 0,
@@ -40,6 +41,7 @@ typedef enum
     SafetyStatus        = 24
 
 }Enum_BMS_Fault_LED_Status;
+#endif
 
 void permanentFailAndSafetyStatus_LED_And_Buzzer_Indication(Struct_BQ769xx_Faults *BQ_Faults);
 

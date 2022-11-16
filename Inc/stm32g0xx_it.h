@@ -6,7 +6,7 @@
   ******************************************************************************
   * @attention
   *
-  * Copyright (c) 2021 STMicroelectronics.
+  * Copyright (c) 2022 STMicroelectronics.
   * All rights reserved.
   *
   * This software is licensed under terms that can be found in the LICENSE file
@@ -58,6 +58,7 @@ void TIM3_TIM4_IRQHandler(void);
 void TIM16_FDCAN_IT0_IRQHandler(void);
 void TIM17_FDCAN_IT1_IRQHandler(void);
 void I2C2_3_IRQHandler(void);
+void SPI2_3_IRQHandler(void);
 void USART2_LPUART2_IRQHandler(void);
 /* USER CODE BEGIN EFP */
 

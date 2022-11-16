@@ -13,14 +13,22 @@
 
 #if (CAN_PROTOCOL_FEATURE_STATUS == FEATURE_ENABLE)
 
-#define EXTD_FILTER_ID		0x1801A1F0U
-#define EXTD_TX_ID			0x1801A1F0U
+#define EXTD_FILTER_ID					0x18000000U
+#define EXTD_TX_ID						0x1801A1F0U
 
-#define CLIENT_DATA_LENGTH	(7U)
+/**************CAN Charger frame includes start*****************/
+#define CHGR_INIT_RESPONSE_EXTD_TX_ID	0x1806C1B1U
+#define CHGR_REPEATED_DATA_EXTD_TX_ID	0x1806C3B3U
 
-#define CAN_DIRTY_DELAY_COUNTS 					500U
-#define CAN_DIRTY_DELAY_WAIT_COUNT 				100U
+#define CHGR_EXTD_FILTER_ID_START		0x1806B0C0U
+#define CHGR_EXTD_FILTER_ID_END			0x1806B4C4U
 
+/**************CAN Charger frame includes end*****************/
+
+#define CLIENT_DATA_LENGTH				0x08U
+
+#define CAN_DIRTY_DELAY_COUNTS 			500U
+#define CAN_DIRTY_DELAY_WAIT_COUNT 		100U
 
 typedef struct
 {
@@ -36,6 +44,24 @@ typedef enum
 	FRAME_CYCLE_2	= 1
 
 } BMS_CAN_Frame_Cycle;
+
+typedef struct
+{
+	uint8_t hardwareFault;
+	uint8_t temperatureFault;
+	uint8_t inputVoltageFault;
+	uint8_t inputVoltageStatus;
+	uint8_t outputOverCurrent;
+	uint8_t chargingStatus;
+	uint8_t communicationStatus;
+	uint8_t batteryConnectionStatus;
+	uint8_t outputShortCircuit;
+	uint8_t outputOverVoltage;
+	uint8_t outputUnderCurrent;
+
+}Struct_Charger_Faults;
+
+int16_t charger_CAN_CommunicationSetup(void);
 
 int16_t send_BMS_DataToClientThrough_CAN(void);
 #endif /*CAN_PROTOCOL_FEATURE_STATUS*/

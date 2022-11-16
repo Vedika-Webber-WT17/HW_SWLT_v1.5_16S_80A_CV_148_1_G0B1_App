@@ -4,7 +4,7 @@
  *  Created on: 07-Apr-2022
  *      Author: Admin
  */
-
+#if 0
 #include "main.h"
 #include "bms_config.h"
 #include "fault_and_recovery.h"
@@ -313,3 +313,5 @@ int16_t BLE_FrameTransfer(void)
 
     return 0;
 }
+
+#endif

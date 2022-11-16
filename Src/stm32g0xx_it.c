@@ -6,7 +6,7 @@
   ******************************************************************************
   * @attention
   *
-  * Copyright (c) 2021 STMicroelectronics.
+  * Copyright (c) 2022 STMicroelectronics.
   * All rights reserved.
   *
   * This software is licensed under terms that can be found in the LICENSE file
@@ -58,6 +58,7 @@
 extern ADC_HandleTypeDef hadc1;
 extern FDCAN_HandleTypeDef hfdcan2;
 extern I2C_HandleTypeDef hi2c2;
+extern SPI_HandleTypeDef hspi2;
 extern TIM_HandleTypeDef htim2;
 extern TIM_HandleTypeDef htim3;
 extern TIM_HandleTypeDef htim4;
@@ -115,15 +116,15 @@ void SVC_Handler(void)
 /**
   * @brief This function handles Pendable request for system service.
   */
-//void PendSV_Handler(void)
-//{
-//  /* USER CODE BEGIN PendSV_IRQn 0 */
-////////////////////////////////////////////////////////
-//  /* USER CODE END PendSV_IRQn 0 */
-//  /* USER CODE BEGIN PendSV_IRQn 1 */
-////////////////////////////////////////////////////////
-//  /* USER CODE END PendSV_IRQn 1 */
-//}
+void PendSV_Handler(void)
+{
+  /* USER CODE BEGIN PendSV_IRQn 0 */
+//
+  /* USER CODE END PendSV_IRQn 0 */
+  /* USER CODE BEGIN PendSV_IRQn 1 */
+//
+  /* USER CODE END PendSV_IRQn 1 */
+}
 
 /**
   * @brief This function handles System tick timer.
@@ -253,6 +254,20 @@ void I2C2_3_IRQHandler(void)
 }
 
 /**
+  * @brief This function handles SPI2/I2S2, SPI3/I2S3 Interrupt.
+  */
+void SPI2_3_IRQHandler(void)
+{
+  /* USER CODE BEGIN SPI2_3_IRQn 0 */
+
+  /* USER CODE END SPI2_3_IRQn 0 */
+  HAL_SPI_IRQHandler(&hspi2);
+  /* USER CODE BEGIN SPI2_3_IRQn 1 */
+
+  /* USER CODE END SPI2_3_IRQn 1 */
+}
+
+/**
   * @brief This function handles USART2 + LPUART2 Interrupt.
   */
 void USART2_LPUART2_IRQHandler(void)
@@ -269,4 +284,3 @@ void USART2_LPUART2_IRQHandler(void)
 /* USER CODE BEGIN 1 */
 
 /* USER CODE END 1 */
-

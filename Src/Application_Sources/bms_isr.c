@@ -15,6 +15,7 @@
 #include "bodydiode_protection_update.h"
 #include "bms_serial_can_communication_update.h"
 #include "user_command_process_update.h"
+#include "sd_card_update.h"
 
 #define UART_RX_BUFFER_SIZE			40
 
@@ -45,13 +46,63 @@ void HAL_I2C_MasterRxCpltCallback(I2C_HandleTypeDef *hi2c)
 }
 
 
+static FDCAN_RxHeaderTypeDef RxHeader;
+
+static uint8_t RxData[8];
+
+static volatile int16_t chargerOutputVoltage;
+static volatile int16_t chargerOutputCurrent;
+
+extern volatile uint8_t chargerWakeUp;
+extern volatile uint16_t charger_ACK_Status;
+extern volatile int16_t maxChargerVoltage;
+extern volatile int16_t maxChargerCurrent;
+extern volatile Struct_Charger_Faults chargerFaults;
+
+/*written by @HAL_FDCAN_RxFifo0Callback, and read by @charger_CAN_CommunicationSetup*/
+volatile uint8_t chargeFrameTransmitStatus = 0;
+static int16_t chargerFrameTransmitIntervalAccumulator = -1;
+
+static uint8_t chargerFrameReceiveStatus = 0;
+static int16_t chargerFrameReceiveIntervalAccumulator = -1;
+
 void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 {
-#if 0
-	HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO0, &RxHeader, CAN_Rx_Data);
-#endif
-}
+	HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO0, &RxHeader, RxData);
 
+	if(RxHeader.Identifier == 0x1806B0C0U)
+	{
+		chargerWakeUp 		= RxData[0];
+		maxChargerVoltage 	= ((uint16_t)RxData[1] << 8) | RxData[2];
+		maxChargerCurrent 	= ((uint16_t)RxData[3] << 8) | RxData[4];
+	}
+	else if(RxHeader.Identifier == 0x1806B2C2U)
+	{
+		charger_ACK_Status = ((uint16_t)RxData[1] << 8) | RxData[0];
+	}
+	else if(RxHeader.Identifier == 0x1806B4C4U)
+	{
+		charger_ACK_Status = 0;
+		chargerFrameReceiveStatus = 1;
+		chargerFrameReceiveIntervalAccumulator = -1;
+
+		chargerOutputVoltage = ((uint16_t)RxData[0] << 8) | RxData[1];
+		chargerOutputCurrent = ((uint16_t)RxData[2] << 8) | RxData[3];
+
+		chargerFaults.hardwareFault 			= (RxData[7] >> 0) & 0x1;
+		chargerFaults.temperatureFault 			= (RxData[7] >> 1) & 0x1;
+		chargerFaults.inputVoltageFault 		= (RxData[7] >> 2) & 0x1;
+		chargerFaults.inputVoltageStatus 		= (RxData[7] >> 3) & 0x1;
+		chargerFaults.outputOverCurrent 		= (RxData[7] >> 4) & 0x1;
+		chargerFaults.chargingStatus 			= (RxData[7] >> 5) & 0x1;
+		chargerFaults.communicationStatus 		= (RxData[7] >> 6) & 0x1;
+		chargerFaults.batteryConnectionStatus 	= (RxData[7] >> 7) & 0x1;
+
+		chargerFaults.outputShortCircuit 		= (RxData[6] >> 0) & 0x1;
+		chargerFaults.outputOverVoltage 		= (RxData[6] >> 1) & 0x1;
+		chargerFaults.outputUnderCurrent 		= (RxData[6] >> 2) & 0x1;
+	}
+}
 
 volatile uint8_t USART_Data_RX_Temp_Buffer;	/*written by @HAL_UART_RxCpltCallback, @start_BMS and read by @HAL_UART_RxCpltCallback*/
 
@@ -62,14 +113,23 @@ volatile uint16_t USART_RX_Counter = 0;			/*written by @HAL_UART_RxCpltCallback,
 extern volatile Struct_ComandProcessing_Status commandProcessingStatus;
 extern volatile Struct_ComandProcessing_Accumulator commandProcessingAccumulator;
 
-int8_t frameStartingIndex = -1;
+volatile int8_t frameStartingIndex = -1;
 
 extern UART_HandleTypeDef huart2;
 
+void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
+{
+	huart->Instance->ICR |= USART_ICR_TCBGTCF | USART_ICR_TXFECF | USART_ICR_IDLECF | USART_ICR_FECF | USART_ICR_NECF | USART_ICR_ORECF;
+
+	huart->Instance->RDR;
+}
+
+#if 0
 void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
 {
 	UNUSED(huart);
 }
+#endif
 
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 {
@@ -83,8 +143,8 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 			frameStartingIndex = USART_RX_Counter - 1;
 		}
 
-		if( (frameStartingIndex != -1) && (((USART_RX_Counter + 1) - frameStartingIndex) == USER_COMMAND_LENGTH)
-				&& (USART_Command_RX_Buffer[USART_RX_Counter] == USER_COMMAND_END_BYTE_0) )
+		if( (frameStartingIndex != -1) && (((USART_RX_Counter + 1) - frameStartingIndex) == USER_COMMAND_LENGTH) &&
+				(USART_Command_RX_Buffer[USART_RX_Counter] == USER_COMMAND_END_BYTE_0) )
 		{
 			commandProcessingStatus.dataReceiveBlockStaus = 1;
 			frameStartingIndex = -1;
@@ -94,7 +154,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 			frameStartingIndex = -1;
 		}
 
-		if(USART_RX_Counter < UART_RX_BUFFER_SIZE )
+		if(USART_RX_Counter < (UART_RX_BUFFER_SIZE - 1))
 		{
 			USART_RX_Counter++;
 		}
@@ -168,6 +228,19 @@ extern volatile uint8_t reset_BMS_Status;
 
 extern TIM_HandleTypeDef htim3;
 
+extern volatile int32_t buzzerTurn_OFF_TimePeriod;
+
+#if(MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
+/*SD Card related variable section start*/
+static volatile uint8_t FAT_FsCounter = 0;
+/*Written by @HAL_TIM_PeriodElapsedCallback and read by @HAL_TIM_PeriodElapsedCallback, @SD_RxDataBlock, @SD_disk_initialize*/
+volatile uint8_t Timer1, Timer2;
+/*Written by @HAL_TIM_PeriodElapsedCallback, @SD_Card_Initialize and read by @SD_Card_Initialize*/
+volatile uint32_t uSD_CardRetryAccumulator;
+extern volatile Struct_Config_File config_File;
+/*SD Card related variable section end*/
+#endif /*MICRO_SD_CARD_FEATURE_STATUS*/
+
 void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 {
 	if(htim->Instance == TIM2)	/*2 mSec time interval continuous timer*/
@@ -175,6 +248,25 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 #if (ADC_SCAN_ALERT_FEATUERE == FEATURE_DISABLE)
 		loopTimeCompensationAccumulator += 2;
 #endif
+		/******SD card section start******/
+#if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
+		FAT_FsCounter += 2;
+		if(FAT_FsCounter >= 10)
+		{
+			FAT_FsCounter = 0;
+
+			if(Timer1 > 0)
+			{
+				Timer1 --;
+			}
+
+			if(Timer2 > 0)
+			{
+				Timer2 --;
+			}
+		}
+#endif /*MICRO_SD_CARD_FEATURE_STATUS*/
+		/******SD card section End******/
 	}
 
 	if(htim->Instance == TIM3)	/*80 mSec time interval single pulse timer*/
@@ -196,6 +288,17 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 #if (ADC_SCAN_ALERT_FEATUERE == FEATURE_ENABLE)
 	    BQ_AlertTimeoutAccumulator += 100;	/*LPIT interrupt trigger in every 100 mSec*/
 #else
+
+#if(MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
+	    if(config_File.SD_CardStatus != FR_OK)
+	    {
+	    	uSD_CardRetryAccumulator += 100;
+	    }
+	    else
+	    {
+	    	uSD_CardRetryAccumulator = 0;
+	    }
+#endif /*MICRO_SD_CARD_FEATURE_STATUS*/
 		/******Alert fault recovery section start******/
 		if(BQ_FaultAlertTriggerStatus == 1)
 		{
@@ -235,6 +338,43 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 		/******Alert fault recovery section end******/
 #endif
 
+		/******CAN charger frame transmit allow section start******/
+		if(charger_ACK_Status == 0)
+		{
+			chargerFrameTransmitIntervalAccumulator += (chargerFrameTransmitIntervalAccumulator == -1) ? 1 : 100;
+
+			if(chargerFrameTransmitIntervalAccumulator >= 1000)
+			{
+				chargeFrameTransmitStatus = 1;
+				chargerFrameTransmitIntervalAccumulator = -1;
+			}
+		}
+		else
+		{
+			chargeFrameTransmitStatus = 0;
+			chargerFrameTransmitIntervalAccumulator = -1;
+		}
+		/******CAN charger frame transmit allow section end******/
+
+		/******CAN charger frame receive section start******/
+		if(chargerFrameReceiveStatus == 1)
+		{
+			chargerFrameReceiveIntervalAccumulator += (chargerFrameReceiveIntervalAccumulator == -1) ? 1 : 100;
+
+			if(chargerFrameReceiveIntervalAccumulator >= 5000)
+			{
+				charger_ACK_Status = 1;
+				maxChargerVoltage = 0;
+				maxChargerCurrent = 0;
+				chargerOutputVoltage = 0;
+				chargerOutputCurrent = 0;
+
+				chargerFrameReceiveStatus = 0;
+				chargerFrameReceiveIntervalAccumulator = -1;
+			}
+		}
+		/******CAN charger frame receive section end******/
+
 		/**************Config serial transfer section start**************/
 		/*In every 10S interval, after 9.5 sec transfer config data*/
 		if((configSerialTransferTimeAccumulator >= 29500) && (configSerialTransferStatus == 0) )
@@ -254,7 +394,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 			{
 				BUZZER_Set();
 			}
-			else if(PF_BuzzerToggleDelayTimeAccumulator <= (int32_t)(PF_BUZZER_OFF_TIME + PF_BUZZER_ON_TIME))
+			else if(PF_BuzzerToggleDelayTimeAccumulator <= (int32_t)(buzzerTurn_OFF_TimePeriod + PF_BUZZER_ON_TIME))
 			{
 				BUZZER_Clear();
 			}
@@ -494,12 +634,6 @@ void HAL_GPIO_EXTI_Falling_Callback(uint16_t GPIO_Pin)
 
 			current_DSGFET_Status = new_DSGFET_Status;
 	    }
-	}
-
-	/*check for RST_IN pin interrupt*/
-	if(GPIO_Pin == BQ_RST_IN_Pin)
-	{
-		/*Do nothing*/
 	}
 }
 /****************************** GPIO PORT related ISR callback end here *******************************/

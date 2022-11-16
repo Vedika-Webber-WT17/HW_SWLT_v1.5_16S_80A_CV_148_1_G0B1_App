@@ -7,7 +7,7 @@
   ******************************************************************************
   * @attention
   *
-  * Copyright (c) 2021 STMicroelectronics.
+  * Copyright (c) 2022 STMicroelectronics.
   * All rights reserved.
   *
   * This software is licensed under terms that can be found in the LICENSE file
@@ -66,8 +66,6 @@ void Error_Handler(void);
 #define BUZZER_GPIO_Port GPIOA
 #define IGNITION_2_Pin GPIO_PIN_1
 #define IGNITION_2_GPIO_Port GPIOA
-#define USART2_Tx_Pin GPIO_PIN_2
-#define USART2_Tx_GPIO_Port GPIOA
 #define M_TS1_Pin GPIO_PIN_4
 #define M_TS1_GPIO_Port GPIOA
 #define M_TS3_Pin GPIO_PIN_5
@@ -80,6 +78,8 @@ void Error_Handler(void);
 #define IGNITION_1_Pin GPIO_PIN_12
 #define IGNITION_1_GPIO_Port GPIOB
 #define IGNITION_1_EXTI_IRQn EXTI4_15_IRQn
+#define SPI2_CS_Pin GPIO_PIN_8
+#define SPI2_CS_GPIO_Port GPIOA
 #define ALERT_Pin GPIO_PIN_15
 #define ALERT_GPIO_Port GPIOA
 #define ALERT_EXTI_IRQn EXTI4_15_IRQn

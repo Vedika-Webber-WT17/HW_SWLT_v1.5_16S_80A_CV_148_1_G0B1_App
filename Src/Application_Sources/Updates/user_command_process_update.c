@@ -19,6 +19,7 @@
 #include "state_update.h"
 #include "charge_termination_update.h"
 #include "charge_under_current_fault_update.h"
+#include "sd_card_update.h"
 
 extern UART_HandleTypeDef huart2;
 
@@ -64,6 +65,8 @@ extern volatile uint8_t BQ_ReedBack_CHGFET_Status, BQ_ReedBack_DSGFET_Status;
 
 extern volatile uint8_t pensvHandlerRunningStatus;
 
+extern volatile Struct_Config_File config_File;
+
 static uint8_t configUpdateSubFunctionCodeStatus[USER_COMMAND_CONFIG_UPDATE_SUB_FUNCTION_NUMBER + 1] = {0};
 static uint8_t configUpdateSubFunctionCodeCounter = 0;
 
@@ -78,7 +81,7 @@ int16_t userCommandProcess(void)
     uint8_t temp_CHGFET_Status = 0;
 
     /*clear the buffer if garbage data is received*/
-    if( (USART_RX_Counter >= sizeof(USART_Command_RX_Buffer) ) && (commandProcessingStatus.dataReceiveBlockStaus == 0) )
+    if( (USART_RX_Counter >= (sizeof(USART_Command_RX_Buffer) - 1) ) && (commandProcessingStatus.dataReceiveBlockStaus == 0) )
     {
     	WEC_STD_Library_memset((uint8_t *)USART_Command_RX_Buffer, 0, sizeof(USART_Command_RX_Buffer));
         USART_RX_Counter = 0;
@@ -580,6 +583,8 @@ extern volatile int32_t BMS_Max_Ah_Capacity;
 extern volatile Struct_Fault_Parameters COV_FaultConfig;
 extern volatile Struct_Fault_Parameters CUV_FaultConfig;
 
+extern volatile Struct_Fault_Parameters OCC_FaultConfig;
+
 extern volatile Struct_Power_Shutdown powerShutdown;
 extern volatile Struct_Protection_OCD3 prot_OCD3;
 extern volatile Struct_Protection_OCD1 prot_OCD1;
@@ -882,6 +887,10 @@ extern volatile Struct_Calibration_VCellOffset 	cali_VCellOffsetRead;
 extern volatile uint8_t configSerialTransferStatus;
 extern volatile uint16_t configSerialTransferTimeAccumulator;
 
+extern volatile uint16_t charger_ACK_Status;
+extern volatile Struct_Config_File config_File;
+extern volatile int16_t maxCellTemperature;
+
 int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 {
 	if(configSerialTransferStatus == 1)
@@ -915,7 +924,7 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 	    USART_Command_TX_Buffer[5]  = (CUV_FaultConfig.faultTriggerDelay / CORE_RUN_MODE_LOOP_SPEED);
 	    USART_Command_TX_Buffer[6] 	= (CUV_FaultConfig.recoveryThreshold_1 >> 8);
 	    USART_Command_TX_Buffer[7] 	= (CUV_FaultConfig.recoveryThreshold_1 & 0xFF);
-	    USART_Command_TX_Buffer[8]	= 0;
+	    USART_Command_TX_Buffer[8]	= 0;	/*Reserved*/
 	    USART_Command_TX_Buffer[9] 	= '+';
 	    USART_Command_TX_Buffer[10] = checkSum((const uint8_t *)&USART_Command_TX_Buffer[1], 8);
 
@@ -925,12 +934,12 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 	    USART_Command_TX_Buffer[0]  = '+';
 	    USART_Command_TX_Buffer[1]  = (powerShutdownRead.shutdownCellVoltage >> 8);
 	    USART_Command_TX_Buffer[2]  = (powerShutdownRead.shutdownCellVoltage & 0xFF);
-	    USART_Command_TX_Buffer[3]  = 0;
-	    USART_Command_TX_Buffer[4]  = 0;
-	    USART_Command_TX_Buffer[5]  = 0;
+	    USART_Command_TX_Buffer[3]  = (OCC_FaultConfig.faultThreshold >> 8);
+	    USART_Command_TX_Buffer[4]  = (OCC_FaultConfig.faultThreshold & 0xFF);
+	    USART_Command_TX_Buffer[5]  = OCC_FaultConfig.faultTriggerDelay;
 	    USART_Command_TX_Buffer[6] 	= (chargeTerminationConfig.minCellThreshold >> 8);
 	    USART_Command_TX_Buffer[7] 	= (chargeTerminationConfig.minCellThreshold & 0xFF);
-	    USART_Command_TX_Buffer[8] 	= 0;
+	    USART_Command_TX_Buffer[8] 	= 0;	/*Reserved*/
 	    USART_Command_TX_Buffer[9] 	= '+';
 	    USART_Command_TX_Buffer[10] = checkSum((const uint8_t *)&USART_Command_TX_Buffer[1], 8);
 
@@ -959,8 +968,8 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 	    USART_Command_TX_Buffer[4]  = UTC_Config.faultThreshold;
 	    USART_Command_TX_Buffer[5]  = UTC_Config.recoveryThreshold_1;
 	    USART_Command_TX_Buffer[6]  = (UTC_Config.faultTriggerDelay / 1000);
-	    USART_Command_TX_Buffer[7]  = 0;
-	    USART_Command_TX_Buffer[8]  = 0;
+	    USART_Command_TX_Buffer[7]  = 0;	/*Reserved*/
+	    USART_Command_TX_Buffer[8]  = 0;	/*Reserved*/
 	    USART_Command_TX_Buffer[9] 	= '+';
 	    USART_Command_TX_Buffer[10] = checkSum((const uint8_t *)&USART_Command_TX_Buffer[1], 8);
 
@@ -1035,7 +1044,7 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 	    USART_Command_TX_Buffer[5]  = cali_VCellOffsetRead.VCellOffset;
 	    USART_Command_TX_Buffer[6] 	= (EEPROM_RuntimeParameter.BMS_AccumulatedCycleCount  >> 8);
 	    USART_Command_TX_Buffer[7] 	= (EEPROM_RuntimeParameter.BMS_AccumulatedCycleCount & 0xFF);
-	    USART_Command_TX_Buffer[8] 	= 0;
+	    USART_Command_TX_Buffer[8] 	= 0;	/*Reserved*/
 	    USART_Command_TX_Buffer[9] 	= '+';
 	    USART_Command_TX_Buffer[10] = checkSum((const uint8_t *)&USART_Command_TX_Buffer[1], 8);
 
@@ -1099,9 +1108,9 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 	USART_Command_TX_Buffer[5] 	= (uint8_t)BMS_SERIES;
 	USART_Command_TX_Buffer[6] 	= (uint8_t)BMS_HW_VERSION;
 	USART_Command_TX_Buffer[7] 	= (uint8_t)BMS_CONFIG_MODIFY_COUNT;
-	USART_Command_TX_Buffer[8] 	= (uint8_t)(BMS_NUMBER >> 16) & 0xff;
-	USART_Command_TX_Buffer[9] 	= (uint8_t)(BMS_NUMBER >> 8) & 0xff;
-	USART_Command_TX_Buffer[10] = (uint8_t)(BMS_NUMBER) & 0xff;
+	USART_Command_TX_Buffer[8] 	= (uint8_t)BMS_SW_VERSION_MAJOR;
+	USART_Command_TX_Buffer[9] 	= (uint8_t)BMS_SW_VERSION_MINOR;
+	USART_Command_TX_Buffer[10] = (uint8_t)BMS_SW_VERSION_FEATURE;
 	USART_Command_TX_Buffer[11] = '+';
 	USART_Command_TX_Buffer[12] = checkSum((const uint8_t *)&USART_Command_TX_Buffer[3], 8);
 
@@ -1128,10 +1137,10 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 	USART_Command_TX_Buffer[2] = ((controllerAccumulatedCharge >> 16) & 0xFF);
 	USART_Command_TX_Buffer[3] = ((controllerAccumulatedCharge >> 8) & 0xFF);
 	USART_Command_TX_Buffer[4] = (controllerAccumulatedCharge & 0xFF);
-	USART_Command_TX_Buffer[5] = 0;
-	USART_Command_TX_Buffer[6] = 0;
-	USART_Command_TX_Buffer[7] = 0;
-	USART_Command_TX_Buffer[8] = 0;
+	USART_Command_TX_Buffer[5] = ((BMS_SW_VERSION_PATCH >> 8) & 0xFF);
+	USART_Command_TX_Buffer[6] = (BMS_SW_VERSION_PATCH & 0xFF);
+	USART_Command_TX_Buffer[7] = BMS_SW_VERSION_STATUS;
+	USART_Command_TX_Buffer[8] = charger_ACK_Status;
 	USART_Command_TX_Buffer[9] 	= '+';
 	USART_Command_TX_Buffer[10]  = checkSum((const uint8_t *)&USART_Command_TX_Buffer[1], 8);
 
@@ -1236,7 +1245,7 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 	USART_Command_TX_Buffer[5] = *( (char *)( &cellVoltageAndCurrent.CC2_Current) + 1 );
 	USART_Command_TX_Buffer[6] = *( (char *)( &cellVoltageAndCurrent.CC2_Current));
 	USART_Command_TX_Buffer[7] = 0;
-	USART_Command_TX_Buffer[8] = 0;
+	USART_Command_TX_Buffer[8] = config_File.SD_CardStatus;
 	USART_Command_TX_Buffer[9] 	= '+';
 	USART_Command_TX_Buffer[10]  = checkSum((const uint8_t *)&USART_Command_TX_Buffer[1], 8);
 
@@ -1259,8 +1268,8 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 
 	/*Frame : 2, Sub frame : 12*/
 	USART_Command_TX_Buffer[0]  = '+';
-	USART_Command_TX_Buffer[1] = 0;
-	USART_Command_TX_Buffer[2] = 0;
+	USART_Command_TX_Buffer[1] = (maxCellTemperature >= 60) ? 1 : 0;
+	USART_Command_TX_Buffer[2] = (maxCellTemperature >= 70) ? 1 : 0;
 	USART_Command_TX_Buffer[3] = ((BQ_WriteBalanceFlagFromSubCommand >> 8) & 0xFF);
 	USART_Command_TX_Buffer[4] = (BQ_WriteBalanceFlagFromSubCommand & 0xFF);
 	USART_Command_TX_Buffer[5] = (uint8_t)SOC_ChargePercentage & 0xFF;

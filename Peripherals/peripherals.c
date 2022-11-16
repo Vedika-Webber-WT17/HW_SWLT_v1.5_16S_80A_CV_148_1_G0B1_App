@@ -7,13 +7,14 @@
 
 #include "board_defines.h"
 #include "peripherals.h"
+#include "bms_config.h"
 #include "bms_serial_can_communication_update.h"
 
 #define VREF_BUFF_BASE_POINTER	VREFBUF
 
 /******RTC related global symbols start******/
 volatile RTC_TimeTypeDef RTC_Time;		/*Written by @HAL_TIM_PeriodElapsedCallback and read by @terminalPrintFunction, @HAL_TIM_PeriodElapsedCallback*/
-volatile RTC_DateTypeDef RTC_Date;
+volatile RTC_DateTypeDef RTC_Date;		/*written by @HAL_TIM_PeriodElapsedCallback, @SD_Card_DataUpdate*/
 volatile int32_t RTC_PreviousSec = 0;
 volatile uint32_t RTC_TimeAccumulator;	/*Written by @HAL_TIM_PeriodElapsedCallback and read by @terminalPrintFunction, @HAL_TIM_PeriodElapsedCallback, @send_BMS_DataToClientThrough_CAN*/
 /******RTC related global symbols end******/
@@ -70,7 +71,7 @@ void CAN_Initialization(void)
 	canFilterConfig.FilterID1 		= EXTD_FILTER_ID;			/*Extended filter ID*/
 	canFilterConfig.FilterID2 		= 0x1FFFFFFF;
 	canFilterConfig.FilterIndex 	= 1;
-	canFilterConfig.FilterType 		= FDCAN_FILTER_MASK;
+	canFilterConfig.FilterType 		= FDCAN_FILTER_RANGE;
 	canFilterConfig.IdType 			= FDCAN_EXTENDED_ID;
 
 	HAL_FDCAN_ActivateNotification(HAL_CAN, FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0);

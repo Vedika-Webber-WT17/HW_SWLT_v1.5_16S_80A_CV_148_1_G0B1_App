@@ -1,4 +1,4 @@
-# DAUGHTER BOARD 3.2.4.1234.4 
+# DAUGHTER BOARD 3.2.4.1234.4a 
 ## BQ769xx AFE WITH STM32G0B1CBT6 CONTROLLER
 
 1. _BQ769xx_ contain all low level driver that communicate with **BQ769xx**.
@@ -37,4 +37,16 @@
 26. User command procesing is added.
 27. Alert on fault is triggered.
 28. In charge related faults (e.g.- COV, OCC, CHG_UC, POV) except OTC and UTC, both FET turn OFF for configured  time period. 
+
+SW version **2.8.14.S** feature list
+------------------------------------
+30. uSD card is implemented with last 60 days data backup. SD Card writting frequency is set to 1 second interval.
+31. CAN based charger is implemented.
+32. SOP table is implemented.
+33. Two level OCC is implemented.
+34. Regeneration current is allowed during charging related fault for configurable time interval.
+35. CAN based charger current limiting fault is added.
+36. Buzzer is turned ON during thermal runaway condition.
+
+
 
