@@ -31,7 +31,7 @@ typedef enum
 	OTF_FAULT					= 3,
 	UTC_FAULT					= 4,
 	UTD_FAULT					= 5,
-	CHG_UC_FAULT				= 6,	//charge under current fault
+	/*Reserved Bit*/
 	SWTCH_STATE_IDLE 			= 7,
 	SWTCH_STATE_CHARGE 			= 8,
 	SWTCH_STATE_DISCHARGE		= 9,
@@ -49,8 +49,8 @@ typedef enum
 	CHG_DETECTION               = 21,
 	REVERSE_CURRENT_FLOW		= 22,
 	ALERT_FAULT_STATUS			= 23,
-	CUV_CHARGE_ALLOW			= 24,
-	SOP_HANDLE_FAULT			= 25
+	CHARGE_ALLOW				= 24,
+	THERMAL_RUNAWAY				= 25
 } Enum_Switch_State_BitFields;
 
 /*below enumeration indicate BMS present state*/

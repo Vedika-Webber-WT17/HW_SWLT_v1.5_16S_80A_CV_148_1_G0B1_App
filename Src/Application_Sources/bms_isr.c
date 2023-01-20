@@ -66,6 +66,16 @@ static int16_t chargerFrameTransmitIntervalAccumulator = -1;
 static uint8_t chargerFrameReceiveStatus = 0;
 static int16_t chargerFrameReceiveIntervalAccumulator = -1;
 
+volatile uint8_t firmwareUpdateRequestStatus = 0;
+
+extern volatile uint8_t SOC_UserUpdateRequestStatus;
+extern volatile int16_t SOC_UserUpdateRequestValue;
+
+void HAL_FDCAN_ErrorCallback(FDCAN_HandleTypeDef *hfdcan)
+{
+
+}
+
 void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 {
 	HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO0, &RxHeader, RxData);
@@ -101,6 +111,18 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 		chargerFaults.outputShortCircuit 		= (RxData[6] >> 0) & 0x1;
 		chargerFaults.outputOverVoltage 		= (RxData[6] >> 1) & 0x1;
 		chargerFaults.outputUnderCurrent 		= (RxData[6] >> 2) & 0x1;
+	}
+	else if(RxHeader.Identifier == 0x18000200U)
+	{
+		   firmwareUpdateRequestStatus = 1;
+	}
+	else if(RxHeader.Identifier == 0x18100000U)
+	{
+		   if((RxData[0] == 0x10) && (RxData[7] == 0x1A) && (RxData[1] <= 100))
+		   {
+				   SOC_UserUpdateRequestValue = RxData[1];
+				   SOC_UserUpdateRequestStatus = 1;
+		   }
 	}
 }
 
@@ -160,6 +182,10 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 		}
 	}
 
+	/*Error Clear section start*/
+	huart->Instance->ICR |= USART_ICR_TCBGTCF | USART_ICR_TXFECF | USART_ICR_IDLECF | USART_ICR_FECF | USART_ICR_NECF | USART_ICR_ORECF;
+	/*Error Clear section end*/
+
 	USART_RECEIVE_IT(&huart2, (uint8_t *)&USART_Data_RX_Temp_Buffer, 1);
 }
 /*************************** Serial communication related ISR callback end here ***************************/
@@ -195,7 +221,7 @@ extern volatile uint8_t current_DSGFET_Status;
 extern volatile uint8_t new_DSGFET_Status;
 extern volatile uint8_t BQ_ReedBack_DSGFET_Status;
 
-extern volatile uint8_t CUV_ChargeAllowStatus;
+extern volatile uint8_t chargeAllowStatus;
 
 extern volatile uint8_t dischargeRelatedFaultStatus;
 
@@ -229,6 +255,7 @@ extern volatile uint8_t reset_BMS_Status;
 extern TIM_HandleTypeDef htim3;
 
 extern volatile int32_t buzzerTurn_OFF_TimePeriod;
+extern volatile int32_t buzzerTurn_ON_TimePeriod;
 
 #if(MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
 /*SD Card related variable section start*/
@@ -257,12 +284,12 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 
 			if(Timer1 > 0)
 			{
-				Timer1 --;
+				Timer1 -= 2;
 			}
 
 			if(Timer2 > 0)
 			{
-				Timer2 --;
+				Timer2 -= 2;
 			}
 		}
 #endif /*MICRO_SD_CARD_FEATURE_STATUS*/
@@ -318,7 +345,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 					new_DSGFET_Status = DISABLE_FET;
 				}
 				/*check ignition if key is turn ON, then switch ON the discharge MOSFET*/
-				if((bodyDiodeProtectionStatus.discharge_FET_BodyDiodeProtectionStatus == 1) || (new_DSGFET_Status == ENABLE_FET) || (CUV_ChargeAllowStatus == 1) )
+				if((bodyDiodeProtectionStatus.discharge_FET_BodyDiodeProtectionStatus == 1) || (new_DSGFET_Status == ENABLE_FET) || (chargeAllowStatus == 1) )
 				{
 					new_DSGFET_Status = ENABLE_FET;
 				}
@@ -390,11 +417,11 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 		/****************Buzzer update section start***************/
 		if(PF_BuzzerAlertFlag == 1)
 		{
-			if(PF_BuzzerToggleDelayTimeAccumulator <= (int32_t)PF_BUZZER_ON_TIME)
+			if(PF_BuzzerToggleDelayTimeAccumulator <= (int32_t)buzzerTurn_ON_TimePeriod)
 			{
 				BUZZER_Set();
 			}
-			else if(PF_BuzzerToggleDelayTimeAccumulator <= (int32_t)(buzzerTurn_OFF_TimePeriod + PF_BUZZER_ON_TIME))
+			else if(PF_BuzzerToggleDelayTimeAccumulator <= (int32_t)(buzzerTurn_OFF_TimePeriod + buzzerTurn_ON_TimePeriod))
 			{
 				BUZZER_Clear();
 			}
@@ -453,7 +480,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 					new_DSGFET_Status = DISABLE_FET;
 				}
 				/*check ignition key is turn ON, then switch ON the discharge MOSFET*/
-	        	if((bodyDiodeProtectionStatus.discharge_FET_BodyDiodeProtectionStatus == 1) || (new_DSGFET_Status == ENABLE_FET) || (CUV_ChargeAllowStatus == 1) )
+	        	if((bodyDiodeProtectionStatus.discharge_FET_BodyDiodeProtectionStatus == 1) || (new_DSGFET_Status == ENABLE_FET) || (chargeAllowStatus == 1) )
 				{
 					new_DSGFET_Status = ENABLE_FET;
 				}
@@ -488,7 +515,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 			IWDG_RelodeTimeAccumulator = 0;
 			IWDG_RelodeStaus = 0;
 		}
-		else if( (IWDG_RelodeStaus == 0) && (IWDG_RelodeTimeAccumulator <= 120000))
+		else if( (IWDG_RelodeStaus == 0) && (IWDG_RelodeTimeAccumulator <= 60000))
 		{
 			/*Reloads IWDG counter*/
 			hiwdg.Instance->KR = IWDG_KEY_RELOAD;
@@ -557,7 +584,7 @@ void HAL_GPIO_EXTI_Rising_Callback(uint16_t GPIO_Pin)
 				new_DSGFET_Status = DISABLE_FET;
 			}
 			/*check ignition key is turn ON, then switch ON the discharge MOSFET*/
-	    	if((bodyDiodeProtectionStatus.discharge_FET_BodyDiodeProtectionStatus == 1) || (new_DSGFET_Status == ENABLE_FET) || (CUV_ChargeAllowStatus == 1) )
+	    	if((bodyDiodeProtectionStatus.discharge_FET_BodyDiodeProtectionStatus == 1) || (new_DSGFET_Status == ENABLE_FET) || (chargeAllowStatus == 1))
 			{
 				new_DSGFET_Status = ENABLE_FET;
 			}
@@ -595,6 +622,7 @@ void HAL_GPIO_EXTI_Falling_Callback(uint16_t GPIO_Pin)
 			BQ_FaultAlertTriggerStatus = 1;
 			clearAlarmStatus = 1;
 			DSG_OFF();
+			current_DSGFET_Status = DISABLE_FET;
 #endif
 		}
 	}
@@ -618,7 +646,7 @@ void HAL_GPIO_EXTI_Falling_Callback(uint16_t GPIO_Pin)
 				new_DSGFET_Status = DISABLE_FET;
 			}
 			/*check ignition key is turn ON, then switch ON the discharge MOSFET*/
-	    	if((bodyDiodeProtectionStatus.discharge_FET_BodyDiodeProtectionStatus == 1) || (new_DSGFET_Status == ENABLE_FET) || (CUV_ChargeAllowStatus == 1) )
+	    	if((bodyDiodeProtectionStatus.discharge_FET_BodyDiodeProtectionStatus == 1) || (new_DSGFET_Status == ENABLE_FET) || (chargeAllowStatus == 1))
 			{
 				new_DSGFET_Status = ENABLE_FET;
 			}
@@ -629,7 +657,7 @@ void HAL_GPIO_EXTI_Falling_Callback(uint16_t GPIO_Pin)
 
 			if(new_DSGFET_Status != current_DSGFET_Status)
 			{
-				(new_DSGFET_Status == DISABLE_FET) ? (DSG_OFF() ) : DSG_ON();
+				(new_DSGFET_Status == DISABLE_FET) ? (DSG_OFF()) : (DSG_ON());
 			}
 
 			current_DSGFET_Status = new_DSGFET_Status;

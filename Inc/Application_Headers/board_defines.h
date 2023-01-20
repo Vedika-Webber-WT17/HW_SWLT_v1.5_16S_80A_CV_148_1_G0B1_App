@@ -44,6 +44,9 @@
 #define SF_LED_Clear()  		HAL_GPIO_WritePin(SF_LED_GPIO_Port, SF_LED_Pin, GPIO_PIN_RESET)
 #define SF_LED_Toggle()			HAL_GPIO_TogglePin(SF_LED_GPIO_Port, SF_LED_Pin)
 
+#define CAN_STB_HIGH()          HAL_GPIO_WritePin(CAN_STB_GPIO_Port, CAN_STB_Pin, GPIO_PIN_SET)
+#define CAN_STB_LOW()           HAL_GPIO_WritePin(CAN_STB_GPIO_Port, CAN_STB_Pin, GPIO_PIN_RESET)
+
 #define HEART_BEAT_ON()     	(HEART_BEAT_LED_Set())
 #define HEART_BEAT_OFF()    	(HEART_BEAT_LED_Clear(), BUZZER_Clear())
 
@@ -68,7 +71,6 @@ typedef struct
 	uint8_t UTINT_Fault;
 	uint8_t UTD_Fault;
 	uint8_t UTC_Fault;
-    uint8_t CHG_UC_Fault;	//charge under current fault
     uint8_t reverseCurrentFault;
 
 	uint8_t SUV_PF;
@@ -114,6 +116,8 @@ void BMS_SOC_Update(int32_t accumulatedCharge, uint8_t chargeTerminationStatus,u
 
 void analyzeRegenerationCurrent(int32_t current, int32_t loopSpeed);
 
-int16_t BLE_FrameTransfer(void);
+void analyzeThermalRunaway(int16_t maxCellTemp, int32_t loopSpeed);
+
+/*int16_t BLE_FrameTransfer(void);*/
 
 #endif /* BOARD_DEFINE_H_ */

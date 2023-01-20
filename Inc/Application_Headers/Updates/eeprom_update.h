@@ -35,10 +35,10 @@
 #define EEEPROM_SEC_1_END							(EEEPROM_END_ADDRESS)
 #define EEEPROM_SEC_1_START							0x0801F800U
 
-#define EEEPROM_USER_CONFIG_SECTION_START     		(EEEPROM_SEC_1_START)    /*192 byte*/
-#define EEEPROM_USER_CONFIG_SECTION_END       		(EEEPROM_USER_CONFIG_SECTION_START + (3 * EEEPROM_SOFTWARE_SUB_PAGE_SIZE) - 1)
+#define EEEPROM_USER_CONFIG_SECTION_START     		(EEEPROM_SEC_1_START)    /*512 byte*/
+#define EEEPROM_USER_CONFIG_SECTION_END       		(EEEPROM_USER_CONFIG_SECTION_START + (8 * EEEPROM_SOFTWARE_SUB_PAGE_SIZE) - 1)
 
-#define EEEPROM_USER_CONFIG_META_DATA_SECTION_START	(EEEPROM_SEC_1_START + (EEEPROM_SOFTWARE_SUB_PAGE_SIZE * 4)) /*64 byte*/
+#define EEEPROM_USER_CONFIG_META_DATA_SECTION_START	(EEEPROM_SEC_1_START + (EEEPROM_SOFTWARE_SUB_PAGE_SIZE * 9)) /*64 byte*/
 #define EEEPROM_USER_CONFIG_META_DATA_SECTION_END	(EEEPROM_USER_CONFIG_META_DATA_SECTION_START + (EEEPROM_SOFTWARE_SUB_PAGE_SIZE * 1) - 1)
 
 /*EEPROM Section 1 end*/
@@ -47,10 +47,10 @@
 #define EEEPROM_SEC_2_END							(EEEPROM_SEC_1_START - 1)
 #define EEEPROM_SEC_2_START							(EEEPROM_START_ADDRESS)
 
-#define EEEPROM_RUNTIME_PARAM_UPDATE_SECTION_START	(EEEPROM_SEC_2_START) /*64 byte*/
-#define EEEPROM_RUNTIME_PARAM_UPDATE_SECTION_END	(EEEPROM_RUNTIME_PARAM_UPDATE_SECTION_START + (EEEPROM_SOFTWARE_SUB_PAGE_SIZE * 1) - 1)
+#define EEEPROM_RUNTIME_PARAM_UPDATE_SECTION_START	(EEEPROM_SEC_2_START) /*192 byte*/
+#define EEEPROM_RUNTIME_PARAM_UPDATE_SECTION_END	(EEEPROM_RUNTIME_PARAM_UPDATE_SECTION_START + (EEEPROM_SOFTWARE_SUB_PAGE_SIZE * 3) - 1)
 
-#define EEEPROM_RUNTIME_PARAM_META_DATA_SECTION_START	(EEEPROM_SEC_2_START + (EEEPROM_SOFTWARE_SUB_PAGE_SIZE * 2)) /*64 byte*/
+#define EEEPROM_RUNTIME_PARAM_META_DATA_SECTION_START	(EEEPROM_SEC_2_START + (EEEPROM_SOFTWARE_SUB_PAGE_SIZE * 4)) /*64 byte*/
 #define EEEPROM_RUNTIME_PARAM_META_DATA_SECTION_END		(EEEPROM_RUNTIME_PARAM_META_DATA_SECTION_START + (EEEPROM_SOFTWARE_SUB_PAGE_SIZE * 1) - 1)
 /*EEPROM Section 2 end*/
 
@@ -69,18 +69,18 @@
 
 	int16_t COV_RecoveryDelay;
 	int16_t CUV_Threshold;					/*Dependency : @PUV_TriggerDelay*/
-	int8_t CUV_TriggerDelay;
+	int8_t  CUV_TriggerDelay;
 	int16_t CUV_RecoveryThreshold;			/*Dependencies : @CUV_FaultConfig.recoveryThreshold_1 and @CUV_FaultConfig.recoveryThreshold_2*/
 
 	int16_t cellDeepDischargeThreshold;	/*power shutdown*/
 	int16_t chargeTerminationMinCellThreshold;
 
 	int32_t chargeTerminationCurrent;
-	int8_t OTC_Threshold;
-	int8_t OTC_RecoveryThreshold;
+	int8_t  OTC_Threshold;
+	int8_t  OTC_RecoveryThreshold;
 	int16_t OTC_TriggerDelay;
-	int8_t OTD_Threshold;
-	int8_t OTD_RecoveryThreshold;
+	int8_t  OTD_Threshold;
+	int8_t  OTD_RecoveryThreshold;
 	int16_t OTD_TriggerDelay;
 
 	int8_t  OTM_Threshold;
@@ -90,8 +90,8 @@
 	int8_t  UTC_RecoveryThreshold;
 	int16_t UTC_TriggerDelay;
 
-	int8_t UTD_Threshold ;
-	int8_t UTD_RecoveryThreshold;
+	int8_t  UTD_Threshold ;
+	int8_t  UTD_RecoveryThreshold;
 	int16_t UTD_TriggerDelay;
 	int16_t faultRecoveryDelay;    	/*Dependencies : @OTC_Config.recoveryDelay_1, @OTC_Config.recoveryDelay_2, @OTD_Config.recoveryDelay_1,
 									 *  @OTD_Config.recoveryDelay_2, @OTF_Config.recoveryDelay_1, @OTF_Config.recoveryDelay_2, @UTC_Config.recoveryDelay_1,
@@ -101,10 +101,10 @@
 
 	int16_t charge_CB_maxVoltThreshold;	/*dependency : @cellBalanceConfig*/
 	int16_t charge_CB_minVoltThreshold;	/*dependency : @cellBalanceConfig*/
-	int8_t charge_CB_startDelta;		/*dependency : @cellBalanceConfig*/
-	int8_t charge_CB_stopDelta;			/*dependency : @cellBalanceConfig*/
-	int8_t charge_CB_balancingON_Time;  /*dependency : @cellBalanceConfig*/
-	int8_t charge_CB_balancingOFF_Time; /*dependency : @cellBalanceConfig*/
+	int8_t  charge_CB_startDelta;		/*dependency : @cellBalanceConfig*/
+	int8_t  charge_CB_stopDelta;		/*dependency : @cellBalanceConfig*/
+	int8_t  charge_CB_balancingON_Time; /*dependency : @cellBalanceConfig*/
+	int8_t  charge_CB_balancingOFF_Time;/*dependency : @cellBalanceConfig*/
 
 	int16_t relax_CB_maxVoltThreshold;	/*dependency : @cellBalanceConfig*/
 	int16_t relax_CB_minVoltThreshold;	/*dependency : @cellBalanceConfig*/
@@ -136,6 +136,11 @@
 	uint8_t OCD_1_TriggerDelay;
 	uint16_t OCD_2_Threshold;
 	uint16_t chargeOverCurrent;
+
+	int16_t chargerCurrentLimitMaxCellThreshold;
+	uint8_t chargeOverCurrentTriggerDelayLevel_1;
+	uint8_t chargeOverCurrentThresholdLevel_1;
+	uint16_t CAN_BasedChargerSetVoltage;
 
  }Struct_EEPROM_User_Config_Data;
 

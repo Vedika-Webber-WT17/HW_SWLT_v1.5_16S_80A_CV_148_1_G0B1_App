@@ -133,8 +133,8 @@ static Struct_Fault_Accumulators UTD_faultDelayAccumulator =
 		.recoveryAccumulatedCounts_2 = -1
 };
 
-/*Written by @read_BQ_TemperatureAndUpdateFaults and read by @read_BQ_TemperatureAndUpdateFaults,
- * @ampere_SOP, @send_BMS_DataToClientThrough_CAN, @permanentFailAndSafetyStatus_LED_And_Buzzer_Indication, @sendRuntimeDataToSerialMonitor*/
+/*Written by @read_BQ_TemperatureAndUpdateFaults and read by @read_BQ_TemperatureAndUpdateFaults, @ampere_SOP, @send_BMS_DataToClientThrough_CAN,
+ * @permanentFailAndSafetyStatus_LED_And_Buzzer_Indication, @sendRuntimeDataToSerialMonitor, @task_Handler, @analyzeThermalRunaway*/
 volatile int16_t maxCellTemperature = 0, minCellTemperature = 0;
 
 static uint32_t channel[] = {ADC_CHANNEL_4, ADC_CHANNEL_5, ADC_CHANNEL_6};

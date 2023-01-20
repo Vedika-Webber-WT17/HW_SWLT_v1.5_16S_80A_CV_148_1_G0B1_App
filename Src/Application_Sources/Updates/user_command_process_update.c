@@ -18,7 +18,6 @@
 #include "cellbalancing_update.h"
 #include "state_update.h"
 #include "charge_termination_update.h"
-#include "charge_under_current_fault_update.h"
 #include "sd_card_update.h"
 
 extern UART_HandleTypeDef huart2;
@@ -76,6 +75,8 @@ volatile uint8_t reset_BMS_Status = 0;
 
 static uint8_t tempBuffer[1];
 
+extern UART_HandleTypeDef huart2;
+
 int16_t userCommandProcess(void)
 {
     uint8_t temp_CHGFET_Status = 0;
@@ -85,6 +86,12 @@ int16_t userCommandProcess(void)
     {
     	WEC_STD_Library_memset((uint8_t *)USART_Command_RX_Buffer, 0, sizeof(USART_Command_RX_Buffer));
         USART_RX_Counter = 0;
+
+        /*Error Clear section start*/
+        huart2.Instance->ICR |= USART_ICR_TCBGTCF | USART_ICR_TXFECF | USART_ICR_IDLECF | USART_ICR_FECF | USART_ICR_NECF | USART_ICR_ORECF;
+        huart2.Instance->RDR;
+        /*Error Clear section end*/
+
     }
 
     /*check the complete received data and filter the command*/
@@ -200,11 +207,15 @@ int16_t userCommandProcess(void)
 
                     case 3 :
                     	tempUserConfig.cellDeepDischargeThreshold 			= (((uint16_t)RX_Command.data[0] << 8) | (uint16_t)RX_Command.data[1]);
-                        tempUserConfig.chargeTerminationMinCellThreshold 	= (((uint16_t)RX_Command.data[5] << 8) | (uint16_t)RX_Command.data[6]);
+                    	tempUserConfig.chargerCurrentLimitMaxCellThreshold  = (((uint16_t)RX_Command.data[2] << 8) | (uint16_t)RX_Command.data[3]);
+                    	tempUserConfig.chargeOverCurrentTriggerDelayLevel_1 = RX_Command.data[4];
+                    	tempUserConfig.chargeTerminationMinCellThreshold 	= (((uint16_t)RX_Command.data[5] << 8) | (uint16_t)RX_Command.data[6]);
 
                         /*Error handling*/
                         if( (tempUserConfig.cellDeepDischargeThreshold > 3300) || (tempUserConfig.cellDeepDischargeThreshold < 2000) ||
-                        		(tempUserConfig.chargeTerminationMinCellThreshold > 4250) || (tempUserConfig.chargeTerminationMinCellThreshold < 3350))
+                        		(tempUserConfig.chargeTerminationMinCellThreshold > 4250) || (tempUserConfig.chargeTerminationMinCellThreshold < 3350)/* ||
+								(tempUserConfig.chargerCurrentLimitMaxCellThreshold > 4250) || (tempUserConfig.chargerCurrentLimitMaxCellThreshold < 3200) ||
+								(tempUserConfig.chargeOverCurrentTriggerDelayLevel_1 > 150) || (tempUserConfig.chargeOverCurrentTriggerDelayLevel_1 < 1)*/)
                         {
                            commandProcessingStatus.commandProcessingError = 1;
                            configUpdateSubFunctionCodeStatus[3] = 0;
@@ -247,11 +258,13 @@ int16_t userCommandProcess(void)
                         tempUserConfig.UTC_Threshold         = RX_Command.data[3];
                         tempUserConfig.UTC_RecoveryThreshold = RX_Command.data[4];
                         tempUserConfig.UTC_TriggerDelay      = RX_Command.data[5];
+                        tempUserConfig.CAN_BasedChargerSetVoltage  = (((uint16_t)RX_Command.data[6] << 8) | (uint16_t)RX_Command.data[7]);
 
                         /*Error handling*/
                         if( (tempUserConfig.OTM_Threshold > 92) || (tempUserConfig.OTM_Threshold < 50) || (tempUserConfig.OTM_RecoveryThreshold > 60) || (tempUserConfig.OTM_RecoveryThreshold < 30) ||
                             (tempUserConfig.OTM_TriggerDelay > 12) || (tempUserConfig.OTM_TriggerDelay < 1) || (tempUserConfig.UTC_Threshold > 25) || (tempUserConfig.UTC_Threshold < -20) ||
-                            (tempUserConfig.UTC_RecoveryThreshold > 30) || (tempUserConfig.UTC_RecoveryThreshold < -20) || (tempUserConfig.UTC_TriggerDelay > 240) || (tempUserConfig.UTC_TriggerDelay < 1) )
+                            (tempUserConfig.UTC_RecoveryThreshold > 30) || (tempUserConfig.UTC_RecoveryThreshold < -20) || (tempUserConfig.UTC_TriggerDelay > 240) || (tempUserConfig.UTC_TriggerDelay < 1) /*||
+							(tempUserConfig.CAN_BasedChargerSetVoltage > 730) || (tempUserConfig.CAN_BasedChargerSetVoltage < 135)*/)
                         {
                            commandProcessingStatus.commandProcessingError = 1;
                            configUpdateSubFunctionCodeStatus[5] = 0;
@@ -410,17 +423,18 @@ int16_t userCommandProcess(void)
                         tempUserConfig.OCD_1_TriggerDelay   = RX_Command.data[2];
                         tempUserConfig.OCD_2_Threshold   	= (((uint16_t)RX_Command.data[3] << 8) | (uint16_t)RX_Command.data[4]);
                         tempUserConfig.chargeOverCurrent   	= (((uint16_t)RX_Command.data[5] << 8) | (uint16_t)RX_Command.data[6]);
+                        tempUserConfig.chargeOverCurrentThresholdLevel_1 = RX_Command.data[7];
 
                         /*Error handling*/
 #if(BMS_CURRENT_CAPACITY == CURRENT_CONTACTOR)
-                        if( (tempUserConfig.OCD_1_Threshold > 350) || (tempUserConfig.OCD_1_Threshold < 30) || (tempUserConfig.OCD_1_TriggerDelay > 240) || (tempUserConfig.OCD_1_TriggerDelay < 5) ||
-                            (tempUserConfig.OCD_2_Threshold > 350) || (tempUserConfig.OCD_2_Threshold < 100) || (tempUserConfig.chargeOverCurrent > 350) || (tempUserConfig.chargeOverCurrent < 20) )
+                        if( (tempUserConfig.OCD_1_Threshold > 350) || (tempUserConfig.OCD_1_Threshold < 30) || (tempUserConfig.OCD_1_TriggerDelay > 240) || (tempUserConfig.OCD_1_TriggerDelay < 5) || (tempUserConfig.OCD_2_Threshold > 350) ||
+							(tempUserConfig.OCD_2_Threshold < 100) || (tempUserConfig.chargeOverCurrent > 350) || (tempUserConfig.chargeOverCurrent < 20) /*|| (tempUserConfig.chargeOverCurrentThresholdLevel_1 > 150) || (tempUserConfig.chargeOverCurrentThresholdLevel_1 < 1)*/)
 #elif (BMS_CURRENT_CAPACITY == CURRENT_75A)
-						if( (tempUserConfig.OCD_1_Threshold > 85) || (tempUserConfig.OCD_1_Threshold < 15) || (tempUserConfig.OCD_1_TriggerDelay > 40) || (tempUserConfig.OCD_1_TriggerDelay < 5) ||
-							(tempUserConfig.OCD_2_Threshold > 210) || (tempUserConfig.OCD_2_Threshold < 15) || (tempUserConfig.chargeOverCurrent > 85) || (tempUserConfig.chargeOverCurrent < 15) )
+						if( (tempUserConfig.OCD_1_Threshold > 85) || (tempUserConfig.OCD_1_Threshold < 15) || (tempUserConfig.OCD_1_TriggerDelay > 40) || (tempUserConfig.OCD_1_TriggerDelay < 5) || (tempUserConfig.OCD_2_Threshold > 210) ||
+							(tempUserConfig.OCD_2_Threshold < 15) || (tempUserConfig.chargeOverCurrent > 85) || (tempUserConfig.chargeOverCurrent < 15) /*|| (tempUserConfig.chargeOverCurrentThresholdLevel_1 > 80) || (tempUserConfig.chargeOverCurrentThresholdLevel_1 < 1)*/)
 #elif (BMS_CURRENT_CAPACITY == CURRENT_60A)
-						if( (tempUserConfig.OCD_1_Threshold > 65) || (tempUserConfig.OCD_1_Threshold < 15) || (tempUserConfig.OCD_1_TriggerDelay > 40) || (tempUserConfig.OCD_1_TriggerDelay < 5) ||
-							(tempUserConfig.OCD_2_Threshold > 155) || (tempUserConfig.OCD_2_Threshold < 15) || (tempUserConfig.chargeOverCurrent > 65) || (tempUserConfig.chargeOverCurrent < 15) )
+						if( (tempUserConfig.OCD_1_Threshold > 65) || (tempUserConfig.OCD_1_Threshold < 15) || (tempUserConfig.OCD_1_TriggerDelay > 40) || (tempUserConfig.OCD_1_TriggerDelay < 5) || (tempUserConfig.OCD_2_Threshold > 155) ||
+							(tempUserConfig.OCD_2_Threshold < 15) || (tempUserConfig.chargeOverCurrent > 65) || (tempUserConfig.chargeOverCurrent < 15) /*|| (tempUserConfig.chargeOverCurrentThresholdLevel_1 > 60) || (tempUserConfig.chargeOverCurrentThresholdLevel_1 < 1)*/)
 #endif
                         {
                            commandProcessingStatus.commandProcessingError = 1;
@@ -448,12 +462,12 @@ int16_t userCommandProcess(void)
                 /*if all sub-functions are received then update the configuration now*/
                 if(configUpdateSubFunctionCodeCounter >= USER_COMMAND_CONFIG_UPDATE_SUB_FUNCTION_NUMBER)
                 {
-                    /*copy the new configuration from temporary structure*/
+                    /*new configuration is updated from temporary structure*/
                 	userConfig = tempUserConfig;
 
                 	userConfigChangeRequestUpdate((Struct_EEPROM_Runtime_Parameter_Data *)&EEPROM_RuntimeParameter, (Struct_EEPROM_User_Config_Data *)&userConfig);
 
-                    /*finally update to BQ***** */
+                    /****BQ parameter is updated*****/
                     write_BQ769xx_DataMemorySettings(1);
 
                     read_BQ769xx_DataMemorySettings();
@@ -496,7 +510,7 @@ int16_t userCommandProcess(void)
                 commandProcessingStatus.commandProcessingError = 0;
             }
 
-            /*Before config update mode if config update data is received return error frame */
+            /*Before config update mode, if config update data is received return error frame */
             if( (RX_Command.functionCode == 2) && (commandProcessingStatus.BMS_ConfigModeStateStatus == 0) )
             {
                 commandProcessingStatus.commandProcessingError = 1;
@@ -510,6 +524,7 @@ int16_t userCommandProcess(void)
 
         WEC_STD_Library_memset((void *)USART_Command_RX_Buffer, 0, sizeof(USART_Command_RX_Buffer));
         USART_RX_Counter = 0;
+
 
         commandProcessingStatus.dataReceiveBlockStaus = 0;
 
@@ -582,8 +597,7 @@ extern volatile int32_t BMS_Max_Ah_Capacity;
 
 extern volatile Struct_Fault_Parameters COV_FaultConfig;
 extern volatile Struct_Fault_Parameters CUV_FaultConfig;
-
-extern volatile Struct_Fault_Parameters OCC_FaultConfig;
+extern volatile Struct_Fault_Parameters CAN_CHG_CurrentlimitConfig;
 
 extern volatile Struct_Power_Shutdown powerShutdown;
 extern volatile Struct_Protection_OCD3 prot_OCD3;
@@ -602,8 +616,6 @@ extern volatile Struct_Protection_Recovery prot_Recovery;
 extern volatile Struct_Permanent_Fail_SOV permanentFail_SOV;
 extern volatile Struct_Permanent_Fail_SUV permanentFail_SUV;
 
-extern volatile Struct_Charge_Under_Current_Faults_Config chargeUnderCurrentFaultConfig;
-
 extern volatile Struct_BMS_Present_State_Config BMS_PresentStateConfig;
 
 extern volatile Struct_Cell_Balance_Config cellBalanceConfig;
@@ -615,6 +627,8 @@ extern volatile Struct_Calibration_VCellOffset cali_VCellOffset;
 
 extern volatile Struct_Fault_Parameters POV_FaultConfig;
 extern volatile Struct_Fault_Parameters PUV_FaultConfig;
+extern volatile Struct_Fault_Parameters OCC_L1_FaultConfig;
+extern volatile uint16_t CAN_chargerSetVolatge;
 
 int16_t sendConfigurationData(void)
 {
@@ -661,9 +675,9 @@ int16_t sendConfigurationData(void)
     USART_Command_TX_Buffer[4]  = 3;
     USART_Command_TX_Buffer[5]  = (powerShutdown.shutdownCellVoltage >> 8);
     USART_Command_TX_Buffer[6]  = (powerShutdown.shutdownCellVoltage & 0xFF);
-    USART_Command_TX_Buffer[7]  = 0;
-    USART_Command_TX_Buffer[8]  = 0;
-    USART_Command_TX_Buffer[9]  = 0;
+    USART_Command_TX_Buffer[7]  = (CAN_CHG_CurrentlimitConfig.faultThreshold >> 8);
+    USART_Command_TX_Buffer[8]  = (CAN_CHG_CurrentlimitConfig.faultThreshold & 0xFF);
+    USART_Command_TX_Buffer[9]  = (OCC_L1_FaultConfig.faultTriggerDelay / CORE_RUN_MODE_LOOP_SPEED);
     USART_Command_TX_Buffer[10] = (chargeTerminationConfig.minCellThreshold >> 8);
     USART_Command_TX_Buffer[11] = (chargeTerminationConfig.minCellThreshold & 0xFF);
     USART_Command_TX_Buffer[12] = 0;
@@ -699,8 +713,8 @@ int16_t sendConfigurationData(void)
     USART_Command_TX_Buffer[8]  = UTC_Config.faultThreshold;
     USART_Command_TX_Buffer[9]  = UTC_Config.recoveryThreshold_1;
     USART_Command_TX_Buffer[10]  = (UTC_Config.faultTriggerDelay / 1000);
-    USART_Command_TX_Buffer[11]  = 0;
-    USART_Command_TX_Buffer[12]  = 0;
+    USART_Command_TX_Buffer[11]  = (CAN_chargerSetVolatge >> 8);
+    USART_Command_TX_Buffer[12]  = (CAN_chargerSetVolatge & 0xFF);
 
     USART_Command_TX_Buffer[13]  = checkSum((const uint8_t *)&USART_Command_TX_Buffer[5], 8);
     WEC_STD_Library_memcpy((void *)&USART_Command_TX_Buffer[14], RX_Command.endByte, 3);
@@ -837,7 +851,7 @@ int16_t sendConfigurationData(void)
     USART_Command_TX_Buffer[9]  = ((prot_OCD1.threshold * BMS_SENS_RESISTOR_VALUE * 2/*unit of 2mVolt*/) & 0xFF);
     USART_Command_TX_Buffer[10] = ((prot_OCC.threshold * BMS_SENS_RESISTOR_VALUE * 2/*unit of 2mVolt*/) >> 8) & 0xFF;
     USART_Command_TX_Buffer[11] = ((prot_OCC.threshold * BMS_SENS_RESISTOR_VALUE * 2/*unit of 2mVolt*/) & 0xFF);
-    USART_Command_TX_Buffer[12] = 0;
+    USART_Command_TX_Buffer[12] = (OCC_L1_FaultConfig.faultThreshold / 1000);
 
     USART_Command_TX_Buffer[13]  = checkSum((const uint8_t *)&USART_Command_TX_Buffer[5], 8);
     WEC_STD_Library_memcpy((void *)&USART_Command_TX_Buffer[14], RX_Command.endByte, 3);
@@ -888,8 +902,11 @@ extern volatile uint8_t configSerialTransferStatus;
 extern volatile uint16_t configSerialTransferTimeAccumulator;
 
 extern volatile uint16_t charger_ACK_Status;
+#if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
 extern volatile Struct_Config_File config_File;
+#endif
 extern volatile int16_t maxCellTemperature;
+extern volatile uint8_t thermalRunawayStatus;
 
 int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 {
@@ -934,9 +951,9 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 	    USART_Command_TX_Buffer[0]  = '+';
 	    USART_Command_TX_Buffer[1]  = (powerShutdownRead.shutdownCellVoltage >> 8);
 	    USART_Command_TX_Buffer[2]  = (powerShutdownRead.shutdownCellVoltage & 0xFF);
-	    USART_Command_TX_Buffer[3]  = (OCC_FaultConfig.faultThreshold >> 8);
-	    USART_Command_TX_Buffer[4]  = (OCC_FaultConfig.faultThreshold & 0xFF);
-	    USART_Command_TX_Buffer[5]  = OCC_FaultConfig.faultTriggerDelay;
+	    USART_Command_TX_Buffer[3]  = (CAN_CHG_CurrentlimitConfig.faultThreshold >> 8);
+	    USART_Command_TX_Buffer[4]  = (CAN_CHG_CurrentlimitConfig.faultThreshold & 0xFF);
+	    USART_Command_TX_Buffer[5]  = (OCC_L1_FaultConfig.faultTriggerDelay / CORE_RUN_MODE_LOOP_SPEED);
 	    USART_Command_TX_Buffer[6] 	= (chargeTerminationConfig.minCellThreshold >> 8);
 	    USART_Command_TX_Buffer[7] 	= (chargeTerminationConfig.minCellThreshold & 0xFF);
 	    USART_Command_TX_Buffer[8] 	= 0;	/*Reserved*/
@@ -968,8 +985,8 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 	    USART_Command_TX_Buffer[4]  = UTC_Config.faultThreshold;
 	    USART_Command_TX_Buffer[5]  = UTC_Config.recoveryThreshold_1;
 	    USART_Command_TX_Buffer[6]  = (UTC_Config.faultTriggerDelay / 1000);
-	    USART_Command_TX_Buffer[7]  = 0;	/*Reserved*/
-	    USART_Command_TX_Buffer[8]  = 0;	/*Reserved*/
+	    USART_Command_TX_Buffer[7]  = (CAN_chargerSetVolatge >> 8);
+	    USART_Command_TX_Buffer[8]  = (CAN_chargerSetVolatge & 0xFF);
 	    USART_Command_TX_Buffer[9] 	= '+';
 	    USART_Command_TX_Buffer[10] = checkSum((const uint8_t *)&USART_Command_TX_Buffer[1], 8);
 
@@ -1089,7 +1106,7 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 	    USART_Command_TX_Buffer[5]  = (prot_OCD1_Read.threshold * BMS_SENS_RESISTOR_VALUE * 2/*unit of 2mVolt*/) & 0xFF;
 	    USART_Command_TX_Buffer[6] 	= ((prot_OCC_Read.threshold * BMS_SENS_RESISTOR_VALUE * 2/*unit of 2mVolt*/) >> 8) & 0xFF;
 	    USART_Command_TX_Buffer[7] 	= (prot_OCC_Read.threshold * BMS_SENS_RESISTOR_VALUE * 2/*unit of 2mVolt*/) & 0xFF;
-	    USART_Command_TX_Buffer[8] 	= 0;
+	    USART_Command_TX_Buffer[8] 	= (OCC_L1_FaultConfig.faultThreshold / 1000);
 	    USART_Command_TX_Buffer[9] 	= '+';
 	    USART_Command_TX_Buffer[10] = checkSum((const uint8_t *)&USART_Command_TX_Buffer[1], 8);
 	    USART_Command_TX_Buffer[11] = '>';
@@ -1245,7 +1262,12 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 	USART_Command_TX_Buffer[5] = *( (char *)( &cellVoltageAndCurrent.CC2_Current) + 1 );
 	USART_Command_TX_Buffer[6] = *( (char *)( &cellVoltageAndCurrent.CC2_Current));
 	USART_Command_TX_Buffer[7] = 0;
+#if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
 	USART_Command_TX_Buffer[8] = config_File.SD_CardStatus;
+#else
+	USART_Command_TX_Buffer[8] = 0;
+#endif
+
 	USART_Command_TX_Buffer[9] 	= '+';
 	USART_Command_TX_Buffer[10]  = checkSum((const uint8_t *)&USART_Command_TX_Buffer[1], 8);
 
@@ -1268,8 +1290,8 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 
 	/*Frame : 2, Sub frame : 12*/
 	USART_Command_TX_Buffer[0]  = '+';
-	USART_Command_TX_Buffer[1] = (maxCellTemperature >= 60) ? 1 : 0;
-	USART_Command_TX_Buffer[2] = (maxCellTemperature >= 70) ? 1 : 0;
+	USART_Command_TX_Buffer[1] = thermalRunawayStatus;/*(maxCellTemperature >= 60) ? 1 : 0;*/
+	USART_Command_TX_Buffer[2] = (maxCellTemperature >= AUDIO_VISUAL_ALARM_60_DEGREE_TEMP_THRSHLD) ? 1 : 0;
 	USART_Command_TX_Buffer[3] = ((BQ_WriteBalanceFlagFromSubCommand >> 8) & 0xFF);
 	USART_Command_TX_Buffer[4] = (BQ_WriteBalanceFlagFromSubCommand & 0xFF);
 	USART_Command_TX_Buffer[5] = (uint8_t)SOC_ChargePercentage & 0xFF;
@@ -1320,7 +1342,7 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 	USART_Command_TX_Buffer[2] = BQ_ReedBack_DSGFET_Status;
 	USART_Command_TX_Buffer[3] = BQ_Faults.SafetyStatus;
 	USART_Command_TX_Buffer[4] = BQ_Faults.PermanentFail;
-	USART_Command_TX_Buffer[5] = ( (BQ_Faults.reverseCurrentFault << 7) | (BQ_Faults.UTF_Fault << 6) | (BQ_Faults.CHG_UC_Fault << 5) |  (BQ_Faults.UTD_Fault << 4) | (BQ_Faults.UTC_Fault << 3) | (BQ_Faults.OTINT_Fault << 2) | (BQ_Faults.OTF_Fault << 1) | BQ_Faults.OTD_Fault);
+	USART_Command_TX_Buffer[5] = ( (BQ_Faults.reverseCurrentFault << 7) | (BQ_Faults.UTF_Fault << 6) | (0 << 5) |  (BQ_Faults.UTD_Fault << 4) | (BQ_Faults.UTC_Fault << 3) | (BQ_Faults.OTINT_Fault << 2) | (BQ_Faults.OTF_Fault << 1) | BQ_Faults.OTD_Fault);
 	USART_Command_TX_Buffer[6] = ((BQ_Faults.OTC_Fault << 7) | (BQ_Faults.SCD_Fault << 6) |  (BQ_Faults.OCD_Fault << 5) |  (BQ_Faults.OCC_Fault << 4) | (BQ_Faults.PUV_Fault << 3) | (BQ_Faults.POV_Fault << 2) | (BQ_Faults.CUV_Fault << 1) | BQ_Faults.COV_Fault);
 	USART_Command_TX_Buffer[7] = 0;
 

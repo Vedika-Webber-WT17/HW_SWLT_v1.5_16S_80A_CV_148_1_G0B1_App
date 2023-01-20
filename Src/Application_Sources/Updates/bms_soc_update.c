@@ -43,8 +43,13 @@ volatile uint8_t cycleCount_EEPROM_UpdateStatus;
 /*Total time required to meet the charge termination condition, written by @BMS_SOC_Update and read by @send_BMS_DataToClientThrough_CAN*/
 volatile uint16_t timeToCharge = 0;	/*in minutes*/
 
+/*Written by @HAL_FDCAN_RxFifo0Callback, @BMS_SOC_Update and read by @BMS_SOC_Update*/
+volatile uint8_t SOC_UserUpdateRequestStatus;
+volatile int16_t SOC_UserUpdateRequestValue;
+
 extern volatile Struct_BMS_CellVolt_And_Current cellVoltageAndCurrent;
 extern volatile Struct_BQ769xx_Faults BQ_Faults;
+extern volatile uint8_t chargerConnectionStatus;
 
 void BMS_SOC_Update(volatile int32_t BQ_AccumulatedDischarge, volatile uint8_t chargeTerminationStatus, volatile uint8_t presentStateStatus, volatile uint8_t CUV_Fault)
 {
@@ -111,8 +116,29 @@ void BMS_SOC_Update(volatile int32_t BQ_AccumulatedDischarge, volatile uint8_t c
 
 		SOC_ChargePercentage = (SOC_ChargePercentage > 100) ? 100 : SOC_ChargePercentage;
 		SOC_ChargePercentage = (SOC_ChargePercentage < 0) ? 0 : SOC_ChargePercentage;
-		SOC_ChargePercentage = ((SOC_ChargePercentage >= 98) && (BMS_PresentStateStatus.presentStateStatus == CHARGE_STATE)) ? 98 : SOC_ChargePercentage;
+		SOC_ChargePercentage = ((chargerConnectionStatus == 1) && (SOC_ChargePercentage >= 98) && (BMS_PresentStateStatus.presentStateStatus == CHARGE_STATE)) ? 98 : SOC_ChargePercentage;
 
+    }
+
+    /*SOC is forcefully modified due to user request.*/
+    if( (BMS_SOC_CalibrationFlag == SOC_INITIALIZED) && (SOC_UserUpdateRequestStatus == 1))
+    {
+    	SOC_UserUpdateRequestStatus = 0;
+
+    	sendCommandOnlySubCommand(RESET_PASSQ);
+
+		BQ_AccumulatedDischargePreviousValue = 0;
+
+		controllerAccumulatedDischarge = -(BMS_Max_Ah_Capacity - (BMS_Max_Ah_Capacity / 100) * SOC_UserUpdateRequestValue);
+
+		BMS_SOC_CalibrationFlag = SOC_RESET_NOT_ALLOWED;
+
+		SOC_UserUpdateRequestValue = 0;
+    }
+    else if(SOC_UserUpdateRequestStatus == 1)
+    {
+    	SOC_UserUpdateRequestStatus = 0;
+    	SOC_UserUpdateRequestValue = 0;
     }
 
     if( (CUV_Fault == 1) || (chargeTerminationStatus == 1) )
