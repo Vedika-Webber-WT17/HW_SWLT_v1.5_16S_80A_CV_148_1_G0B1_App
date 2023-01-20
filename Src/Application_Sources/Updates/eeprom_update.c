@@ -17,7 +17,6 @@
 #include "state_update.h"
 #include "charge_termination_update.h"
 #include "bq769xx_data_memory_config_update.h"
-#include "charge_under_current_fault_update.h"
 
 uint8_t CRC8(uint8_t *ptr, uint8_t len);
 
@@ -55,6 +54,9 @@ extern volatile Struct_Fault_Parameters CUV_FaultConfig;
 extern volatile Struct_Protection_CUV prot_CUV;
 extern volatile Struct_Protection_OCC prot_OCC;
 extern volatile Struct_Power_Shutdown powerShutdown;
+extern volatile Struct_Fault_Parameters CAN_CHG_CurrentlimitConfig;
+extern volatile Struct_Fault_Parameters OCC_L1_FaultConfig;
+extern volatile uint16_t CAN_chargerSetVolatge;
 extern volatile Struct_Protection_OCD1 prot_OCD1;
 extern volatile Struct_Protection_OCD3 prot_OCD3;
 
@@ -69,8 +71,6 @@ extern volatile Struct_Fault_Parameters UTD_Config;
 extern volatile Struct_Protection_Recovery prot_Recovery;
 extern volatile Struct_Permanent_Fail_SOV permanentFail_SOV;
 extern volatile Struct_Permanent_Fail_SUV permanentFail_SUV;
-
-extern volatile Struct_Charge_Under_Current_Faults_Config chargeUnderCurrentFaultConfig;
 
 extern volatile Struct_BMS_Present_State_Config BMS_PresentStateConfig;
 
@@ -349,7 +349,7 @@ int16_t readUserConfigAndUpdateTo_BMS_Configuration(Struct_EEPROM_User_Config_Da
 
             BMS_Max_Ah_Capacity                 = (userConfig->bms_Ah_Capacity * 10);
             COV_FaultConfig.faultThreshold      = userConfig->COV_Threshold ; /*Dependency: @prot_COV*/
-            prot_COV.threshold					= (  (int)(((float)COV_FaultConfig.faultThreshold + 20/*Constant Offset*/) / 50.6/*AFE specific multiplication factor*/) + 1  );
+            prot_COV.threshold					= ( (int)(((float)COV_FaultConfig.faultThreshold + 20/*Constant Offset*/) / 50.6/*AFE specific multiplication factor*/) + 1  );
             /*every single loop speed is at least 512mSec, convert loop count to loop speed */
             COV_FaultConfig.faultTriggerDelay   = (userConfig->COV_TriggerDelay * CORE_RUN_MODE_LOOP_SPEED);	/*Dependency: @POV_FaultConfig.faultTriggerDelay*/
             COV_FaultConfig.recoveryThreshold_1 = userConfig->COV_RecoveryThreshold;
@@ -365,12 +365,13 @@ int16_t readUserConfigAndUpdateTo_BMS_Configuration(Struct_EEPROM_User_Config_Da
             CUV_FaultConfig.recoveryThreshold_2 = userConfig->CUV_RecoveryThreshold;
 
             powerShutdown.shutdownCellVoltage 	= userConfig->cellDeepDischargeThreshold;
-            prot_OCD3.threshold                 = (-(userConfig->OCD_1_Threshold * 1000) / BMS_USER_AMP);
-            prot_OCD3.delay                     = userConfig->OCD_1_TriggerDelay;
-            prot_OCD1.threshold                 = (userConfig->OCD_2_Threshold / (BMS_SENS_RESISTOR_VALUE * 2) );
-            chargeTerminationConfig.minCellThreshold
-                                                = userConfig->chargeTerminationMinCellThreshold;
-            prot_OCC.threshold					= (userConfig->chargeOverCurrent / (2/*unit of 2mVolt*/ * BMS_SENS_RESISTOR_VALUE));
+#if 0
+            CAN_CHG_CurrentlimitConfig.faultThreshold = userConfig->chargerCurrentLimitMaxCellThreshold;
+            CAN_CHG_CurrentlimitConfig.recoveryThreshold_1 = (CAN_CHG_CurrentlimitConfig.faultThreshold - 15);
+            OCC_L1_FaultConfig.faultTriggerDelay = (userConfig->chargeOverCurrentTriggerDelayLevel_1 * CORE_RUN_MODE_LOOP_SPEED);
+#endif
+
+            chargeTerminationConfig.minCellThreshold = userConfig->chargeTerminationMinCellThreshold;
 
             chargeTerminationConfig.ChargeCurrentTaperingThershold
                                                 = userConfig->chargeTerminationCurrent;
@@ -391,7 +392,9 @@ int16_t readUserConfigAndUpdateTo_BMS_Configuration(Struct_EEPROM_User_Config_Da
             UTC_Config.recoveryThreshold_1      = userConfig->UTC_RecoveryThreshold;
             UTC_Config.recoveryThreshold_2      = userConfig->UTC_RecoveryThreshold;
             UTC_Config.faultTriggerDelay        = (userConfig->UTC_TriggerDelay * 1000);
-
+#if 0
+            CAN_chargerSetVolatge				= userConfig->CAN_BasedChargerSetVoltage;
+#endif
             UTD_Config.faultThreshold           = userConfig->UTD_Threshold ;
             UTD_Config.recoveryThreshold_1      = userConfig->UTD_RecoveryThreshold;
             UTD_Config.recoveryThreshold_2      = userConfig->UTD_RecoveryThreshold;
@@ -416,6 +419,8 @@ int16_t readUserConfigAndUpdateTo_BMS_Configuration(Struct_EEPROM_User_Config_Da
             PUV_FaultConfig.recoveryDelay_2		= prot_Recovery.time * 1000;       /*dependency on: @prot_Recovery.time*/
             CUV_FaultConfig.recoveryDelay_1		= prot_Recovery.time * 1000;       /*dependency on: @prot_Recovery.time*/
             CUV_FaultConfig.recoveryDelay_2		= prot_Recovery.time * 1000;       /*dependency on: @prot_Recovery.time*/
+            OCC_L1_FaultConfig.recoveryDelay_1	= prot_Recovery.time * 1000;       /*dependency on: @prot_Recovery.time*/
+            OCC_L1_FaultConfig.recoveryDelay_2	= prot_Recovery.time * 1000;       /*dependency on: @prot_Recovery.time*/
 
             EEPROM_ChargeCellBalanceConfig.maxVoltThreshold  = userConfig->charge_CB_maxVoltThreshold;
             EEPROM_ChargeCellBalanceConfig.minVoltThreshold  = userConfig->charge_CB_minVoltThreshold;
@@ -482,6 +487,13 @@ int16_t readUserConfigAndUpdateTo_BMS_Configuration(Struct_EEPROM_User_Config_Da
             user_BMS_SerialNumber 				= userConfig->BMS_SerialNumber;
             BMS_ConfigUpdateAccumulator 		= userConfigMetadata.userConfigUpdateAccumulator;
 
+            prot_OCD3.threshold                 = (-(userConfig->OCD_1_Threshold * 1000) / BMS_USER_AMP);
+            prot_OCD3.delay                     = userConfig->OCD_1_TriggerDelay;
+            prot_OCD1.threshold                 = (userConfig->OCD_2_Threshold / (BMS_SENS_RESISTOR_VALUE * 2) );
+            prot_OCC.threshold					= (userConfig->chargeOverCurrent / (2/*unit of 2mVolt*/ * BMS_SENS_RESISTOR_VALUE));
+#if 0
+            OCC_L1_FaultConfig.faultThreshold	= (userConfig->chargeOverCurrentThresholdLevel_1 * 1000);
+#endif
         	errorStatus = 0;
         }
         else

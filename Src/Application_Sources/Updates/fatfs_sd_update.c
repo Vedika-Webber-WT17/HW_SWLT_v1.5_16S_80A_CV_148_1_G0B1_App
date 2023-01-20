@@ -16,6 +16,9 @@
 #include "diskio.h"
 #include "fatfs_sd_update.h"
 #include "bms_config.h"
+#include "board_defines.h"
+
+void softwareDelay(volatile int32_t counter);
 
 #if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
 
@@ -26,8 +29,8 @@ static volatile DSTATUS Stat = STA_NOINIT;              /* 디스크 상태 Flag
 static uint8_t CardType;                                /* SD 타입 0:MMC, 1:SDC, 2:Block addressing */
 static uint8_t PowerFlag = 0;                           /* Power 상태 Flag */
 
-#define SD_CS_GPIO_Port GPIOA
-#define SD_CS_Pin GPIO_PIN_8
+#define SD_CS_GPIO_Port 		SPI2_CS_GPIO_Port
+#define SD_CS_Pin 				SPI2_CS_Pin
 
 /* SPI Chip Select */
 static void SELECT(void)
@@ -46,14 +49,15 @@ static void SPI_TxByte(BYTE data)
 {
   //while (HAL_SPI_GetState(&hspi2) != HAL_SPI_STATE_READY);
   //HAL_SPI_Transmit(&hspi2, &data, 1, SPI_TIMEOUT);
-	for(int16_t i = 0; i < 20; i++)
+	for(int16_t i = 0; i < 30; i++)
 	{
 		if(HAL_SPI_GetState(&hspi2) == HAL_SPI_STATE_READY)
 		{
 			HAL_SPI_Transmit(&hspi2, &data, 1, 5000);
 			break;
 		}
-		HAL_Delay(1);
+		softwareDelay(1000);
+		HEART_BEAT_LED_Toggle();
 	}
 }
 
@@ -67,14 +71,14 @@ static uint8_t SPI_RxByte(void)
   //while ((HAL_SPI_GetState(&hspi2) != HAL_SPI_STATE_READY));
   //HAL_SPI_TransmitReceive(&hspi2, &dummy, &data, 1, SPI_TIMEOUT);
 
-	for(int16_t i = 0; i < 20; i++)
+	for(int16_t i = 0; i < 30; i++)
 	{
 		if(HAL_SPI_GetState(&hspi2) == HAL_SPI_STATE_READY)
 		{
 			HAL_SPI_TransmitReceive(&hspi2, &dummy, &data, 1, 5000);
 			break;
 		}
-		HAL_Delay(1);
+		softwareDelay(1000);
 	}
 
 
@@ -93,7 +97,7 @@ static uint8_t SD_ReadyWait(void)
   uint8_t res;
 
   /* 500ms 카운터 준비 */
-  Timer2 = 50;
+  Timer2 = 500;
   SPI_RxByte();
 
   do
@@ -167,7 +171,7 @@ static bool SD_RxDataBlock(BYTE *buff, UINT btr)
   uint8_t token;
 
   /* 100ms 타이머 */
-  Timer1 = 10;
+  Timer1 = 100;
 
   /* 응답 대기 */
   do

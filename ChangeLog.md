@@ -15,3 +15,25 @@ SW version **2.8.14.S** change list
 2. UART frame is modified (Thermal run away status, BMS software and client version are added, uSD card status).
 3. During charging SOC is stoped after 98 percentage.
 4. UART Config update issue is resolved by adding error clear ISR. 
+
+SW version **2.9.14.5.S** change list
+-------------------------------------
+1. CUV charge allow is removed and charger allow is implemented based on charger connection status.
+2. EEPROM space allocation is modified.
+3. Charge current limit, OCC_1 threshold, OCC_1 trigger delay, CAN based charger set voltage are added in EEPROM section.
+
+
+SW version **2.11.20.5.S** change list
+-------------------------------------
+1. Charger termination trigger delay is added.
+2. Thermal Runaway condition is implemented based on 2 level i.e. dT/dt and higher temp cutOFF.
+3. At 60 degree cell temperature MOSFET is turned OFF and audio-visual alarm is implemented.
+4. Timer 2 interrupt priority is increased to "1".
+5. Buzzer frequency is modified during runtime based on the fault type.
+6. Regeneration current is modified and independent of charge related fault.
+7. User command process format is modidifed.
+8. CAN matrix is modified.
+9. Ignition key bug is fixed.
+
+
+

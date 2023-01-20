@@ -72,6 +72,8 @@ void Error_Handler(void);
 #define M_TS3_GPIO_Port GPIOA
 #define M_TS2_Pin GPIO_PIN_6
 #define M_TS2_GPIO_Port GPIOA
+#define CAN_STB_Pin GPIO_PIN_2
+#define CAN_STB_GPIO_Port GPIOB
 #define CHG_DETECT_Pin GPIO_PIN_11
 #define CHG_DETECT_GPIO_Port GPIOB
 #define CHG_DETECT_EXTI_IRQn EXTI4_15_IRQn

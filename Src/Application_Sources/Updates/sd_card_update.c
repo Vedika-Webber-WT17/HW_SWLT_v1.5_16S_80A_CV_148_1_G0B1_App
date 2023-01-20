@@ -77,6 +77,9 @@ extern volatile Struct_BQ769xx_Faults BQ_Faults;
 extern volatile uint8_t cellDisconnectStatus;
 extern volatile uint8_t BQ_ReedBack_CHGFET_Status, BQ_ReedBack_DSGFET_Status;
 
+extern volatile uint8_t chargerConnectionStatus;
+extern volatile uint8_t thermalRunawayStatus;
+
 extern volatile RTC_DateTypeDef RTC_Date;
 
 extern SPI_HandleTypeDef hspi2;
@@ -88,6 +91,14 @@ extern volatile uint32_t uSD_CardRetryAccumulator;
 extern char USERPath[4];
 extern Diskio_drvTypeDef  USER_Driver;
 /*******Extern data section end*******/
+
+void softwareDelay(volatile int32_t counter)
+{
+	while(counter >= 0)
+	{
+		counter --;
+	}
+}
 
 FRESULT SD_Card_Initialize(void)
 {
@@ -105,12 +116,14 @@ FRESULT SD_Card_Initialize(void)
 		}
 		/*Force mount logical drive*/
 		fresult = f_mount(&fs, "", 1);
+		softwareDelay(2000);
 
 		uSD_CardRetryAccumulator = 0;
 	}
 
 	if(fresult == FR_OK)
 	{
+
 		f_getfree("", &fre_clust, &pfs);
 		total_space = (uint32_t)((pfs->n_fatent - 2) * pfs->csize * 0.5);
 
@@ -139,6 +152,7 @@ FRESULT SD_Card_DataUpdate(void)
 		{
 			data_File.fileOpenStatus = 0;
 			f_close(&data_File.fil);
+			softwareDelay(1000);
 		}
 
 		config_File.SD_CardStatus = SD_Card_Initialize();
@@ -166,17 +180,17 @@ FRESULT SD_Card_DataUpdate(void)
 	/*Write Data to the file.*/
 	if(data_File.fileOpenStatus == 1)
 	{
-		faultBits = ((BQ_Faults.PermanentFail << 24) | (BQ_Faults.SafetyStatus << 23))|
+		faultBits = ((thermalRunawayStatus << 25) | (BQ_Faults.PermanentFail << 24) | (BQ_Faults.SafetyStatus << 23))|
 				((BQ_Faults.OCDL_PF << 22) |  (BQ_Faults.SCDL_PF << 21) |  (cellDisconnectStatus << 20) | (BQ_Faults.SUV_PF << 19) | (BQ_Faults.SOV_PF << 18) | (BQ_Faults.DFETF_PF << 17) | (BQ_Faults.CFETF_PF << 16)) |
-				( (BQ_Faults.reverseCurrentFault << 15) | (BQ_Faults.UTF_Fault << 14) | (BQ_Faults.CHG_UC_Fault << 13) |  (BQ_Faults.UTD_Fault << 12) | (BQ_Faults.UTC_Fault << 11) | (BQ_Faults.OTINT_Fault << 10) | (BQ_Faults.OTF_Fault << 9) | (BQ_Faults.OTD_Fault << 8)) |
+				( (BQ_Faults.reverseCurrentFault << 15) | (BQ_Faults.UTF_Fault << 14) | (0 << 13) |  (BQ_Faults.UTD_Fault << 12) | (BQ_Faults.UTC_Fault << 11) | (BQ_Faults.OTINT_Fault << 10) | (BQ_Faults.OTF_Fault << 9) | (BQ_Faults.OTD_Fault << 8)) |
 				((BQ_Faults.OTC_Fault << 7) | (BQ_Faults.SCD_Fault << 6) |  (BQ_Faults.OCD_Fault << 5) |  (BQ_Faults.OCC_Fault << 4) | (BQ_Faults.PUV_Fault << 3) | (BQ_Faults.POV_Fault << 2) | (BQ_Faults.CUV_Fault << 1) | BQ_Faults.COV_Fault);
 
-		WEC_STD_Library_sprintf((char *)buffer, "%d, %d, %u, %d, %d\t, %d, %d, %d, %d, %d\t, %u, %u, %u, %d, %d\t, %d, %d, %d, %d, %d\t, %d, %u, %u, %u,\t,%d, %d, %d\r\n",
+		WEC_STD_Library_sprintf((char *)buffer, "%d, %d, %u, %d, %d\t, %d, %d, %d, %d, %d\t, %u, %u, %u, %d, %d\t, %d, %d, %d, %d, %d\t, %d, %u, %u, %u, %d\t,%d, %d\r\n",
 				RTC_TimeAccumulator, BMS_RestartCounter, BMS_PresentStateStatus.presentStateStatus, cellVoltageAndCurrent.stackVoltage, cellVoltageAndCurrent.CC2_Current,
 				maxCellVoltage, minCellVoltage, averageCellVoltage, controllerAccumulatedCharge, BMS_CycleCount,
 				BQ_WriteBalanceFlagFromSubCommand, IgnitionKeyStatus, chargeTerminationStatus, temperatureInCelsius.BQ_HDQ_Temp, temperatureInCelsius.BQ_CFETOFF_Temp,
 				temperatureInCelsius.BQ_TS1_Temp, temperatureInCelsius.controller_TS1_Temp, temperatureInCelsius.controller_TS2_Temp, temperatureInCelsius.controller_TS3_Temp, temperatureInCelsius.BQ_InternalTemp,
-				temperatureInCelsius.BQ_TS3_Temp, faultBits, BQ_ReedBack_CHGFET_Status, BQ_ReedBack_DSGFET_Status, RTC_Date.Date, RTC_Date.WeekDay, config_File.presentFileNumber);
+				temperatureInCelsius.BQ_TS3_Temp, faultBits, BQ_ReedBack_CHGFET_Status, BQ_ReedBack_DSGFET_Status, chargerConnectionStatus, RTC_Date.Date, config_File.presentFileNumber);
 
 		byteWriteRequest = WEC_STD_Library_strlen((const char *)buffer);
 		fresult = f_write(&data_File.fil, (uint8_t *)buffer, byteWriteRequest, &byteWritten);
@@ -200,11 +214,13 @@ static FRESULT SD_Card_OpenConfigFile(void)
 {
 	/*Check if config.txt file is not present or corrupted by the user then remove all the files*/
 	fresult = f_open((FIL *)&config_File.fil, "config.txt", FA_OPEN_EXISTING | FA_READ);
+	softwareDelay(1000);
 
 	if(fresult == FR_OK)
 	{
 		byteReadRequest = 2;
 		fresult = f_read((FIL *)&config_File.fil, (uint8_t *)&config_File.presentFileNumber, byteReadRequest, &byteRead);
+		softwareDelay(1000);
 
 		if(byteReadRequest == byteRead)
 		{
@@ -221,6 +237,8 @@ static FRESULT SD_Card_OpenConfigFile(void)
 		{
 			config_File.eraseDataFileStatus = FILE_ERASE;		/*Backup previous data and write from starting*/
 		}
+
+		f_close((FIL *)&config_File.fil);
 	}
 	else if((fresult == FR_NO_FILE) || (fresult == FR_NO_PATH))
 	{
@@ -237,6 +255,7 @@ static FRESULT SD_Card_OpenConfigFile(void)
 	if(config_File.fileUpdateStatus == 1)
 	{
 		f_close((FIL *)&data_File.fil);
+		softwareDelay(1000);
 
 		/*File number is updated*/
 		(config_File.presentFileNumber < SD_CARD_BACKUP_TOTAL_DAYS) ?
@@ -252,27 +271,36 @@ static FRESULT SD_Card_OpenConfigFile(void)
 		config_File.presentFileNumber = 1;
 	}
 
-	f_close((FIL *)&config_File.fil);
+	/*f_close((FIL *)&config_File.fil);*/
 
 	fresult = f_open((FIL *)&config_File.fil, "config.txt", FA_OPEN_APPEND | FA_OPEN_ALWAYS | FA_WRITE);
+	softwareDelay(1000);
 
-	fresult = f_lseek((FIL *)&config_File.fil, 0);
-
-	byteWriteRequest = 2;
-	fresult = f_write((FIL *)&config_File.fil, (uint8_t *)&config_File.presentFileNumber, byteWriteRequest, &byteWritten);
-
-	if(byteWritten != byteWriteRequest)
+	if(fresult == FR_OK)
 	{
-		config_File.presentFileNumber = 0;
-		config_File.fileOpenStatus = 0;
-		config_File.eraseDataFileStatus = FILE_ERASE;
-	}
-	else
-	{
-		config_File.fileOpenStatus = 1;
-	}
+		fresult = f_lseek((FIL *)&config_File.fil, 0);
+		softwareDelay(1000);
 
-	f_close((FIL *)&config_File.fil);
+		byteWriteRequest = 2;
+		fresult = f_write((FIL *)&config_File.fil, (uint8_t *)&config_File.presentFileNumber, byteWriteRequest, &byteWritten);
+		softwareDelay(1000);
+
+		if(byteWritten != byteWriteRequest)
+		{
+			config_File.presentFileNumber = 0;
+			config_File.fileOpenStatus = 0;
+			config_File.eraseDataFileStatus = FILE_ERASE;
+		}
+		else
+		{
+			config_File.fileOpenStatus = 1;
+		}
+		PF_LED_Set();
+		f_sync((FIL *)&config_File.fil);
+		softwareDelay(1000);
+		f_close((FIL *)&config_File.fil);
+		PF_LED_Clear();
+	}
 
 	/*BMS_RestartStatus = RUNNING;*/
 	byteReadRequest = 0;
@@ -288,13 +316,16 @@ static FRESULT SD_Card_DataBackup(void)
 	int16_t counter = 0;
 
 	fresult = f_unlink("/Backup");
+	softwareDelay(1000);
 	fresult = f_mkdir("/Backup");
+	softwareDelay(1000);
 
 	for(counter = 0; counter <= SD_CARD_BACKUP_TOTAL_DAYS; counter++)
 	{
 		WEC_STD_Library_sprintf((char *)oldPathName, "%d.csv", counter);
 		WEC_STD_Library_sprintf((char *)newPathName, "/Backup/%d.csv", counter);
 		fresult = f_rename((const TCHAR*)oldPathName, (const TCHAR*)newPathName);
+		softwareDelay(1000);
 	}
 	return fresult;
 }
@@ -306,7 +337,7 @@ static FRESULT SD_Card_OpenFiles(void)
 		WEC_STD_Library_sprintf((char *)newPathName, "%d.csv", config_File.presentFileNumber);
 		/* Open file to write/ create a file if it doesn't exist */
 		fresult = f_open((FIL *)&data_File.fil, (const TCHAR*)newPathName, FA_OPEN_APPEND | FA_OPEN_ALWAYS | FA_WRITE);
-
+		softwareDelay(1000);
 		if(fresult == FR_OK)
 		{
 			data_File.fileOpenStatus = 1;

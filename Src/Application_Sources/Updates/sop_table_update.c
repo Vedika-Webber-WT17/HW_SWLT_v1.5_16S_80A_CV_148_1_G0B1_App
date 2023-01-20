@@ -5,6 +5,10 @@
  *  Created on: Jul 8, 2022
  *      Author: Admin
  */
+#include <stdint.h>
+#include "bms_config.h"
+
+#if (SOP_TABLE_FEATURE_STATUS == FEATURE_ENABLE)
 #include "sop_table_update.h"
 
 
@@ -285,10 +289,14 @@ static int32_t SOP_HT_RangeFaultClearAccumulator = -1;	/*After this accumulator 
  * Written by @ampere_SOP and read by @send_BMS_DataToClientThrough_CAN*/
 volatile int32_t SOP_DischargeCurrentLimit = SOP_DEFAULT_CURRENT_THR;
 /***********************************************************************/
+#endif /*SOP_TABLE_FEATURE_STATUS*/
+
 
 /***********************************************************************/
 /*Written by @MCU_SOP_CurrentLimitAnalyze and read by @MCU_SOP_CurrentLimitAnalyze, @task_Handler*/
 volatile uint8_t MCU_SOP_CurrentLimitFaultStatus = 0;
+
+#if (SOP_TABLE_FEATURE_STATUS == FEATURE_ENABLE)
 
 static int32_t MCU_SOP_CurrentLimitFaultTriggerAccumulator = -1;
 static int32_t MCU_SOP_CurrentLimitFaultRecoveryAccumulator = -1;
@@ -458,7 +466,7 @@ uint8_t analyze_SOP_Table(int32_t current, int32_t loopSpeed)
 	return 0;
 }
 
-/*Motor controller should */
+/*If current is not reduced by motor controller then discharge current limit fault is triggered*/
 void MCU_SOP_CurrentLimitAnalyze(uint8_t HT_FaultStatus, uint8_t LT_FaultStatus, int32_t loopSpeed)
 {
 	if(MCU_SOP_CurrentLimitFaultStatus == 0)
@@ -493,4 +501,4 @@ void MCU_SOP_CurrentLimitAnalyze(uint8_t HT_FaultStatus, uint8_t LT_FaultStatus,
 		}
 	}
 }
-
+#endif /*SOP_TABLE_FEATURE_STATUS*/

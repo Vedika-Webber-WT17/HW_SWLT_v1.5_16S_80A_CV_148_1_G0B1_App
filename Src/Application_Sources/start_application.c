@@ -9,6 +9,7 @@
 *												*
 ************************************************/
 
+#include <charge_allow_update.h>
 #include <stdio.h>
 
 #include "main.h"
@@ -26,12 +27,10 @@
 #include "bodydiode_protection_update.h"
 #include "bq769xx_data_memory_config_update.h"
 #include "bq769xx_temperature_sensor_update.h"
-#include "charge_under_current_fault_update.h"
 #include "ssd1306_128_32_oled_display_update.h"
 #include "bms_serial_can_communication_update.h"
 #include "eeprom_update.h"
 #include "user_command_process_update.h"
-#include "cuv_fault_charge_allow_update.h"
 #include "sop_table_update.h"
 #include "sd_card_update.h"
 
@@ -45,7 +44,7 @@ volatile uint8_t IgnitionKeyStatus = 0;
 volatile uint8_t chargerDetectionFlag = 0;
 
 /*Written by @PendSV_Handler, @HAL_TIM_PeriodElapsedCallback, @HAL_GPIO_EXTI_Rising_Callback, @HAL_GPIO_EXTI_Falling_Callback,
- * and read by @PendSV_Handler, @HAL_TIM_PeriodElapsedCallback, @HAL_GPIO_EXTI_Rising_Callback, @HAL_GPIO_EXTI_Falling_Callback*/
+ * and read by @PendSV_Handler, @HAL_TIM_PeriodElapsedCallback, @HAL_GPIO_EXTI_Rising_Callback, @HAL_GPIO_EXTI_Falling_Callback, @analyzeRegenerationCurrent, @chargeAllowAnalyze*/
 volatile uint8_t chargeRelatedFaultStatus;
 volatile uint8_t dischargeRelatedFaultStatus;
 
@@ -58,7 +57,7 @@ volatile uint8_t new_DSGFET_Status		= DISABLE_FET;
 
 /*This status is implemented to toggle DSGFET to help in charger detection. when CUV fault is triggered and no other fault is present at that time.
  * written by @PendSV_Handler, and read by @PendSV_Handler, @HAL_TIM_PeriodElapsedCallback, @HAL_GPIO_EXTI_Rising_Callback*/
-volatile uint8_t CUV_ChargeAllowStatus;
+volatile uint8_t chargeAllowStatus;
 
 /*FET status read back from BQ, variable is used to transmit through CAN bus matrix, written by @PendSV_Handler, @userCommandProcess, read by @send_BMS_DataToClientThrough_CAN, @sendDiagnosticData*/
 volatile uint8_t BQ_ReedBack_CHGFET_Status, BQ_ReedBack_DSGFET_Status;
@@ -103,22 +102,23 @@ static Struct_Fault_Accumulators COV_FaultAccumulator = { -1, -1, -1 };
 
 static uint8_t CUV_FaultStatus = 0;                   /*Written by @PendSV_Handler, read by @PendSV_Handler, @start_BMS and @terminalPrintFunction*/
 
-/*************Charger Specific Fault section start******************/
-static Struct_Fault_Parameters COV_2_FaultConfig =
+/*************CAN Charger Specific current limit section start******************/
+/*written by @readUserConfigAndUpdateTo_BMS_Configuration and read by @task_Handler, @sendConfigurationData*/
+volatile Struct_Fault_Parameters CAN_CHG_CurrentlimitConfig =
 {
-	.faultThreshold			= COV_2_CURRENT_LIMIT_TRIGGER_THR,
-	.faultTriggerDelay		= COV_2_CURRENT_LIMIT_TRIGGER_DELAY,
+	.faultThreshold			= CAN_CHG_CURRENT_LIMIT_TRIGGER_THR,
+	.faultTriggerDelay		= CAN_CHG_CURRENT_LIMIT_TRIGGER_DELAY,
 
-	.recoveryThreshold_1	= COV_2_CURRENT_LIMIT_RECOVERY_THR,
-	.recoveryDelay_1		= COV_2_CURRENT_LIMIT_RECOVER_DELAY,
+	.recoveryThreshold_1	= CAN_CHG_CURRENT_LIMIT_RECOVERY_THR,
+	.recoveryDelay_1		= CAN_CHG_CURRENT_LIMIT_RECOVER_DELAY,
 
-	.recoveryThreshold_2	= COV_2_CURRENT_LIMIT_RECOVERY_THR,
-	.recoveryDelay_2		= COV_2_CURRENT_LIMIT_RECOVER_DELAY
+	.recoveryThreshold_2	= CAN_CHG_CURRENT_LIMIT_RECOVERY_THR,
+	.recoveryDelay_2		= CAN_CHG_CURRENT_LIMIT_RECOVER_DELAY
 };
-static Struct_Fault_Accumulators COV_2_FaultAccumulator = { -1, -1, -1 };
+static Struct_Fault_Accumulators CAN_CHG_CurrentlimitAccumulator = { -1, -1, -1 };
 
 /*written by @PendSV_Handler and read by @transfer_BMS_DataWith_CygniCharger*/
-volatile uint8_t COV_2_FaultStatus = 0;
+volatile uint8_t CAN_CHG_CurrentlimitStatus = 0;
 /**************Charger Specific Fault section end*****************/
 
 /*It is Written by @PendSV_Handler, @readFrom_EEPROM_AndUpdate_BMS_Config and @BMS_PresentStateCheckAndUpdate, read by @PendSV_Handler  and @updateUserConfigTo_EEPROM*/
@@ -165,22 +165,57 @@ volatile Struct_Fault_Parameters PUV_FaultConfig =
 
 static Struct_Fault_Accumulators PUV_FaultAccumulator = { -1, -1, -1 };
 
-/*Written by @task_Handler and read by @task_Handler, @sendRuntimeDataToSerialMonitor*/
-volatile Struct_Fault_Parameters OCC_FaultConfig =
+/*written by @readUserConfigAndUpdateTo_BMS_Configuration and read by @task_Handler, @sendConfigurationData, @sendRuntimeDataToSerialMonitor*/
+volatile Struct_Fault_Parameters OCC_L1_FaultConfig =
 {
-	.faultThreshold			= OCC_FAULT_THRESHOLD,
-	.faultTriggerDelay		= OCC_FAULT_TRIGGER_DELAY,
+	.faultThreshold			= OCC_L1_FAULT_THRESHOLD,
+	.faultTriggerDelay		= OCC_L1_FAULT_TRIGGER_DELAY,
 
-	.recoveryThreshold_1	= OCC_FAULT_RECOVERY_THRSHLD_1,
-	.recoveryDelay_1		= OCC_FAULT_RECOVERY_DELAY_1,
+	.recoveryThreshold_1	= OCC_L1_FAULT_RECOVERY_THRSHLD_1,
+	.recoveryDelay_1		= OCC_L1_FAULT_RECOVERY_DELAY_1,
 
-	.recoveryThreshold_2	= OCC_FAULT_RECOVERY_THRSHLD_2,
-	.recoveryDelay_2		= OCC_FAULT_RECOVERY_DELAY_2
+	.recoveryThreshold_2	= OCC_L1_FAULT_RECOVERY_THRSHLD_2,
+	.recoveryDelay_2		= OCC_L1_FAULT_RECOVERY_DELAY_2
 };
 
-static Struct_Fault_Accumulators OCC_FaultAccumulator = { -1, -1, -1 };
+static Struct_Fault_Accumulators OCC_L1_FaultAccumulator = { -1, -1, -1 };
 
-static uint8_t OCC_FaultStatus = 0;
+static uint8_t OCC_L1_FaultStatus = 0;
+
+volatile Struct_Fault_Parameters temp_60_Alarm_FaultConfig =
+{
+	.faultThreshold			= AUDIO_VISUAL_ALARM_60_DEGREE_TEMP_THRSHLD,
+	.faultTriggerDelay		= 1000,
+
+	.recoveryThreshold_1	= (AUDIO_VISUAL_ALARM_60_DEGREE_TEMP_THRSHLD - 1),
+	.recoveryDelay_1		= BQ_PROT_RECOVERY_TIME,
+
+	.recoveryThreshold_2	= (AUDIO_VISUAL_ALARM_60_DEGREE_TEMP_THRSHLD - 1),
+	.recoveryDelay_2		= BQ_PROT_RECOVERY_TIME
+};
+
+static Struct_Fault_Accumulators temp_60_Alarm_FaultAccumulator = { -1, -1, -1 };
+
+volatile uint8_t temp_60_Alarm_FaultStatus = 0;
+
+static uint8_t non_CAN_ChargerFaultStatus = 0;
+
+#if (NON_CAN_BASED_CHARGER_FAULT == FEATURE_ENABLE)
+
+static Struct_Fault_Parameters non_CAN_ChargerFaultConfig =
+{
+	.faultThreshold			= 500,
+	.faultTriggerDelay		= 60000,
+
+	.recoveryThreshold_1	= CHARGE_CURRENT_THRESHOLD,
+	.recoveryDelay_1		= BQ_PROT_RECOVERY_TIME,
+
+	.recoveryThreshold_2	= CHARGE_CURRENT_THRESHOLD,
+	.recoveryDelay_2		= BQ_PROT_RECOVERY_TIME
+};
+
+static Struct_Fault_Accumulators non_CAN_ChargerFaultAccumulator = { -1, -1, -1 };
+#endif /*NON_CAN_BASED_CHARGER_FAULT*/
 
 /*It is written by @PendSV_Handler, read by @terminalPrintFunction, @PendSV_Handler, @HAL_TIM_PeriodElapsedCallback, @HAL_GPIO_EXTI_Rising_Callback and @start_BMS,
  * @sendDiagnosticData, @send_BMS_DataToClientThrough_CAN, @SOC_LED_Indication, @CUV_FaultChargeAllowCycle*/
@@ -221,7 +256,7 @@ volatile uint8_t IWDG_RelodeStaus;
 /*writen by @PendSV_Handler, @HAL_TIM_PeriodElapsedCallback, @HAL_GPIO_EXTI_Falling_Callback and read by @PendSV_Handler, @HAL_TIM_PeriodElapsedCallback, @HAL_GPIO_EXTI_Rising_Callback, @HAL_GPIO_EXTI_Falling_Callback*/
 volatile uint8_t BQ_FaultAlertTriggerStatus;
 
-static uint8_t COV_PreviousFault, POV_PreviousFault, CHG_UC_PreviousFault, OCC_PreviousFault;
+static uint8_t COV_PreviousFault, POV_PreviousFault, OCC_PreviousFault;
 static uint8_t both_OFF_ControllerSide_BMS_FaultStatus = 0; /*This variable is used to turn OFF DSG MOSFET when charge related faults triggered, for 3000 mSec*/
 
 #if (ADC_SCAN_ALERT_FEATUERE == FEATURE_DISABLE)
@@ -240,10 +275,17 @@ static FDCAN_ErrorCountersTypeDef ErrorCounters;
 extern volatile uint16_t BMS_CycleCount;
 extern volatile uint8_t cycleCount_EEPROM_UpdateStatus;
 
+extern volatile uint8_t ignition_1_Status;
+extern volatile uint8_t ignition_2_Status;
+
 extern volatile uint8_t MCU_SOP_CurrentLimitFaultStatus;
-extern volatile uint16_t charger_ACK_Status;
+extern volatile uint8_t chargerConnectionStatus;
 
 extern volatile uint8_t regenerationCurrentAllowStatus;
+extern volatile uint8_t firmwareUpdateRequestStatus;
+
+extern volatile int16_t maxCellTemperature;
+extern volatile uint8_t thermalRunawayStatus;
 
 extern volatile uint8_t userExitConfigUpdateModeRequest;
 extern volatile Struct_ComandProcessing_Status commandProcessingStatus;
@@ -294,6 +336,7 @@ int16_t start_BMS(void)
 
 #if (CAN_PROTOCOL_FEATURE_STATUS == FEATURE_ENABLE)
     CAN_Initialization();
+    CAN_STB_LOW();
 #endif /*CAN_PROTOCOL_FEATURE_STATUS*/
 
     /*Reset the AFE*/
@@ -336,7 +379,9 @@ int16_t start_BMS(void)
 #endif /*OLED_DISPLAY_FEATURE_STATUS*/
 
 #if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
+    SF_LED_Set();
     config_File.SD_CardStatus = SD_Card_Initialize();
+    SF_LED_Clear();
 #endif /*MICRO_SD_CARD_FEATURE_STATUS*/
 
     allowPendSV_TriggerStatus = 1;
@@ -406,7 +451,7 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
 
 		getDataFromSubCommand(MANU_DATA, buffer, 1);
 
-		if(buffer[0] != (uint8_t)PRODUCTION_DATA_INTIGRITY)
+		if((buffer[0] != (uint8_t)PRODUCTION_DATA_INTIGRITY) || (firmwareUpdateRequestStatus == 1))
 		{
 			while(1)
 			{
@@ -496,7 +541,6 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
 		/**************Cell balance section start here******************/
 		if( ( BMS_PresentStateStatus.presentStateStatus == CHARGE_STATE ) || ( BMS_PresentStateStatus.presentStateStatus == IDLE_AFTER_CHG_STATE ) )
 		{
-
 			if(BMS_PresentStateStatus.idleAfterChargeBalancingTimeoutStatus == TIMEOUT_TRIGGERED_CELL_BALANCE_ON)
 			{
 				WEC_STD_Library_memset((uint8_t *)&cellBalanceStatus, 0, (size_t)sizeof(Struct_Cell_Balance_Status));
@@ -539,8 +583,8 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
 
 		COV_FaultStatus = analyseOverFault(COV_FaultStatus, maxCellVoltage, COV_FaultConfig, &COV_FaultAccumulator, BMS_LoopSpeed);
 
-		/*Charger specific fault, It does not participate in switching logic*/
-		COV_2_FaultStatus = analyseOverFault(COV_2_FaultStatus, maxCellVoltage, COV_2_FaultConfig, &COV_2_FaultAccumulator, BMS_LoopSpeed);
+		CAN_CHG_CurrentlimitStatus = analyseOverFault(CAN_CHG_CurrentlimitStatus, (cellVoltDifference >= CAN_CHG_CURRENT_LIMIT_MAX_MIN_CELL_DIFF) ? maxCellVoltage : 3000 /*mVolt*/,
+				CAN_CHG_CurrentlimitConfig, &CAN_CHG_CurrentlimitAccumulator, BMS_LoopSpeed);
 
         CUV_FaultStatus = analyseUnderFault(CUV_FaultStatus, minCellVoltage, CUV_FaultConfig, &CUV_FaultAccumulator, BMS_LoopSpeed);
 
@@ -548,7 +592,20 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
 
         BQ_Faults.PUV_Fault = analyseUnderFault(BQ_Faults.PUV_Fault, cellVoltageAndCurrent.stackVoltage, PUV_FaultConfig, &PUV_FaultAccumulator, BMS_LoopSpeed);
 
-        OCC_FaultStatus = analyseOverFault(OCC_FaultStatus, cellVoltageAndCurrent.CC2_Current, OCC_FaultConfig, &OCC_FaultAccumulator, BMS_LoopSpeed);
+        OCC_L1_FaultStatus = analyseOverFault(OCC_L1_FaultStatus, cellVoltageAndCurrent.CC2_Current, OCC_L1_FaultConfig, &OCC_L1_FaultAccumulator, BMS_LoopSpeed);
+
+        temp_60_Alarm_FaultStatus = analyseOverFault(temp_60_Alarm_FaultStatus, maxCellTemperature, temp_60_Alarm_FaultConfig, &temp_60_Alarm_FaultAccumulator, BMS_LoopSpeed);
+
+#if (NON_CAN_BASED_CHARGER_FAULT == FEATURE_ENABLE)
+        if(chargerConnectionStatus == 0)
+        {
+        	non_CAN_ChargerFaultStatus = analyseOverFault(non_CAN_ChargerFaultStatus, cellVoltageAndCurrent.CC2_Current, non_CAN_ChargerFaultConfig, &non_CAN_ChargerFaultAccumulator, BMS_LoopSpeed);
+        }
+        else if(non_CAN_ChargerFaultAccumulator.faultAccumulatedCounts > -1)
+        {
+        	WEC_STD_Library_memset((void *)&non_CAN_ChargerFaultAccumulator, -1, sizeof(non_CAN_ChargerFaultAccumulator));
+        }
+#endif /*NON_CAN_BASED_CHARGER_FAULT*/
 
 #if (BODY_DIODE_FEATURE_STATUS == FEATURE_ENABLE)
 		analyseBodyDiodeProtection(cellVoltageAndCurrent.CC2_Current, (Struct_FET_Body_Diode_Protection_Status *)&bodyDiodeProtectionStatus, BMS_LoopSpeed);
@@ -556,7 +613,11 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
 
 		read_BQ_TemperatureAndUpdateFaults((Struct_Tempearature_In_Celsius *)&temperatureInCelsius, (Struct_BQ769xx_Faults *)&BQ_Faults, cellVoltageAndCurrent.CC2_Current, BMS_LoopSpeed);
 
+		analyzeThermalRunaway(maxCellTemperature, BMS_LoopSpeed);
+
+#if (SOP_TABLE_FEATURE_STATUS == FEATURE_ENABLE)
 		analyze_SOP_Table(cellVoltageAndCurrent.CC2_Current, BMS_LoopSpeed);
+#endif /*SOP_TABLE_FEATURE_STATUS*/
 
 		/*Read FET status from AFE to transmit through CAN bus and send through user command request.*/
 		readWithDirectCommand(FET_STATUS, buffer, 1);
@@ -578,7 +639,7 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
 		/*set the @COV_Fault if any(BQ COV or controller COV) of the COV fault is triggered*/
 		BQ_Faults.COV_Fault 	= ( ((buffer[1] >> 3) & 0x1) || COV_FaultStatus );
 
-		BQ_Faults.OCC_Fault		= ( (buffer[1] >> 4) & 0x1 ) || OCC_FaultStatus;
+		BQ_Faults.OCC_Fault		= ( (buffer[1] >> 4) & 0x1 ) || OCC_L1_FaultStatus || non_CAN_ChargerFaultStatus;
 
 		BQ_Faults.SCD_Fault		= ( (buffer[1] >> 7) & 0x1 );
 
@@ -599,13 +660,11 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
 		BQ_Faults.DFETF_PF 		= ( (buffer[2] >> 1) & 0x1 );
 		BQ_Faults.SCDL_PF		= ( (buffer[2] >> 7) & 0x1 );
 
-		BQ_Faults.CHG_UC_Fault = analyseChargeUnderCurrentFault(BQ_Faults.CHG_UC_Fault, cellVoltageAndCurrent.CC2_Current, BMS_LoopSpeed);
-
 		analyzeRegenerationCurrent(cellVoltageAndCurrent.CC2_Current, BMS_LoopSpeed);
 
 		/*The below faults are controlled by the host controller so @SafetyStatus is not set by BQ769x2 for the below faults. So here @SafetyStatus is set if any fault is triggered. */
-		if( (BQ_Faults.OCC_Fault == 1) || (MCU_SOP_CurrentLimitFaultStatus == 1) || (BQ_Faults.COV_Fault == 1) || (BQ_Faults.CUV_Fault == 1) || (BQ_Faults.OTF_Fault == 1) || (BQ_Faults.UTF_Fault == 1) || (BQ_Faults.OTD_Fault == 1) || (BQ_Faults.OTC_Fault == 1) ||
-				(BQ_Faults.UTD_Fault == 1) ||(BQ_Faults.UTC_Fault == 1) || (BQ_Faults.CHG_UC_Fault == 1) || (BQ_Faults.POV_Fault == 1) || (BQ_Faults.PUV_Fault == 1))
+		if((temp_60_Alarm_FaultStatus == 1) || (BQ_Faults.OCC_Fault == 1) || (MCU_SOP_CurrentLimitFaultStatus == 1) || (BQ_Faults.COV_Fault == 1) || (BQ_Faults.CUV_Fault == 1) || (BQ_Faults.OTF_Fault == 1) || (BQ_Faults.UTF_Fault == 1) || (BQ_Faults.OTD_Fault == 1) || (BQ_Faults.OTC_Fault == 1) ||
+				(BQ_Faults.UTD_Fault == 1) ||(BQ_Faults.UTC_Fault == 1) || (BQ_Faults.POV_Fault == 1) || (BQ_Faults.PUV_Fault == 1) || (thermalRunawayStatus == 1))
 		{
 			BQ_Faults.SafetyStatus = 1;
 		}
@@ -653,16 +712,15 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
 		}
 		terminalPrintDelayAccumulator -= BMS_LoopSpeed;
 
-#if (CHARGE_ALLOW_DURING_CUV_FAULT_ON_DURATION != 0)
-		CUV_ChargeAllowStatus = CUV_FaultChargeAllowCycle(CUV_ChargeAllowStatus, cellVoltageAndCurrent.CC2_Current, BMS_LoopSpeed);
+#if (CHARGE_ALLOW_ON_DURATION != 0)
+		chargeAllowStatus = chargeAllowAnalyze(chargeAllowStatus, cellVoltageAndCurrent.CC2_Current, BMS_LoopSpeed);
 #endif
 
         if( ((BQ_Faults.COV_Fault == 1) && (BQ_Faults.COV_Fault != COV_PreviousFault)) || ((BQ_Faults.POV_Fault == 1) && (BQ_Faults.POV_Fault != POV_PreviousFault)) ||
-			((BQ_Faults.CHG_UC_Fault == 1) && (BQ_Faults.CHG_UC_Fault != CHG_UC_PreviousFault)) || ((BQ_Faults.OCC_Fault == 1) && (BQ_Faults.OCC_Fault != OCC_PreviousFault)) )
+			((BQ_Faults.OCC_Fault == 1) && (BQ_Faults.OCC_Fault != OCC_PreviousFault)) )
         {
         	COV_PreviousFault 						= COV_FaultStatus;
         	POV_PreviousFault 						= BQ_Faults.POV_Fault;
-        	CHG_UC_PreviousFault 					= BQ_Faults.CHG_UC_Fault;
         	OCC_PreviousFault						= BQ_Faults.OCC_Fault;
         	both_OFF_ControllerSide_BMS_FaultStatus = 1;
         }
@@ -670,12 +728,29 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
         {
         	COV_PreviousFault 						= COV_FaultStatus;
         	POV_PreviousFault 						= BQ_Faults.POV_Fault;
-        	CHG_UC_PreviousFault 					= BQ_Faults.CHG_UC_Fault;
         	OCC_PreviousFault						= BQ_Faults.OCC_Fault;
         }
 
+        ignition_1_Status = ( IGNITION_1_Get() == 1UL ) ? 0 : 1;
+        IgnitionKeyStatus = ((ignition_1_Status == 1) && (ignition_2_Status == 1)) ? 1 : 0;
+
+        /*FET status is forcefully checked, to avoid a bug in the code due to which DSGFET is turned OFF without any fault*/
+        if((dischargeRelatedFaultStatus == 0) && (BQ_Faults.SCD_Fault == 0) && (BQ_Faults.OTINT_Fault == 0) && (BQ_Faults.PermanentFail == 0) && (BQ_ReedBack_DSGFET_Status == 0))
+        {
+            current_DSGFET_Status = DISABLE_FET;
+
+            oldSwitchState = switchState ^ 0xFFFFFFFF;	/*@switchState bits are inverted and stored in @oldSwitchState, to enter into the switching control case.*/
+        }
+        else if((chargeRelatedFaultStatus == 0) && (BQ_Faults.SCD_Fault == 0) && (BQ_Faults.OTINT_Fault == 0) && (BQ_Faults.PermanentFail == 0) &&
+        		(BMS_PresentStateStatus.presentStateStatus != IDLE_AFTER_CHG_STATE) && (BQ_ReedBack_CHGFET_Status == 0))
+        {
+        	current_CHGFET_Status = DISABLE_FET;
+
+            oldSwitchState = switchState ^ 0xFFFFFFFF;	/*@switchState bits are inverted and stored in @oldSwitchState, to enter into the switching control case.*/
+        }
+
 		/*here bitwise operator is used to determine any change in state*/
-		switchState = ( (BQ_Faults.OCD_Fault << SOP_HANDLE_FAULT) | (CUV_ChargeAllowStatus << CUV_CHARGE_ALLOW)| (BQ_FaultAlertTriggerStatus << ALERT_FAULT_STATUS) | (chargerDetectionFlag << CHG_DETECTION) |
+		switchState = ( ((thermalRunawayStatus || temp_60_Alarm_FaultStatus) << THERMAL_RUNAWAY) | (chargeAllowStatus << CHARGE_ALLOW)| (BQ_FaultAlertTriggerStatus << ALERT_FAULT_STATUS) | (chargerDetectionFlag << CHG_DETECTION) |
 			(userExitConfigUpdateModeRequest << USER_CONFIG_UPDATE_MODE_REQUEST) | (regenerationCurrentAllowStatus << REGENERATION_ALLOW) | (BQ_Faults.OCC_Fault << OCC_FAULT) | (BQ_Faults.UTF_Fault << UTF_FAULT) | (BQ_Faults.PUV_Fault<< PUV_FAULT) | (BQ_Faults.POV_Fault << POV_FAULT) |
 			(bodyDiodeProtectionStatus.discharge_FET_BodyDiodeProtectionStatus << DSG_FET_BODY_DIODE_PROT) | (bodyDiodeProtectionStatus.charge_FET_BodyDiodeProtectionStatus << CHG_FET_BODY_DIODE_PROT) |
 			( (BMS_PresentStateStatus.presentStateStatus == IDLE_STATE) ? (1 << SWTCH_STATE_IDLE) : (0 << SWTCH_STATE_IDLE) ) |
@@ -683,7 +758,7 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
 			( (BMS_PresentStateStatus.presentStateStatus == DISCHARGE_STATE) ? (1 << SWTCH_STATE_DISCHARGE) : (0 << SWTCH_STATE_DISCHARGE) ) |
 			( (BMS_PresentStateStatus.presentStateStatus == IDLE_AFTER_CHG_STATE) ? (1 << SWTCH_STATE_IDLE_AFTER_CHG) : (0 << SWTCH_STATE_IDLE_AFTER_CHG) ) |
 			(IgnitionKeyStatus << HW_SWITCH_STATE) |
-			(BQ_Faults.CHG_UC_Fault << CHG_UC_FAULT) | (BQ_Faults.OTC_Fault << OTC_FAULT) | (BQ_Faults.OTD_Fault << OTD_FAULT) | (BQ_Faults.OTF_Fault << OTF_FAULT) |
+			(BQ_Faults.OTC_Fault << OTC_FAULT) | (BQ_Faults.OTD_Fault << OTD_FAULT) | (BQ_Faults.OTF_Fault << OTF_FAULT) |
 			(BQ_Faults.UTC_Fault << UTC_FAULT) | (BQ_Faults.UTD_Fault << UTD_FAULT) | (BQ_Faults.CUV_Fault<< CUV_FAULT) | (BQ_Faults.COV_Fault << COV_FAULT) );
 
 		if(oldSwitchState != switchState)
@@ -695,8 +770,10 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
                 userExitConfigUpdateModeRequest = 0;
             }
 
-            chargeRelatedFaultStatus = ((BQ_Faults.POV_Fault == 1) || (BQ_Faults.COV_Fault == 1) || (BQ_Faults.CHG_UC_Fault == 1) || (BQ_Faults.OTC_Fault == 1) || (BQ_Faults.OTF_Fault == 1) || (BQ_Faults.UTF_Fault == 1) || (BQ_Faults.UTC_Fault == 1) || (BQ_Faults.OCC_Fault == 1));
-            dischargeRelatedFaultStatus = ((BQ_Faults.PUV_Fault == 1) || (BQ_Faults.CUV_Fault == 1) || (BQ_Faults.OTD_Fault == 1) || (BQ_Faults.OTF_Fault == 1) || (BQ_Faults.UTF_Fault == 1) || (BQ_Faults.UTD_Fault == 1) || (BQ_Faults.OCD_Fault == 1));
+            chargeRelatedFaultStatus = ((BQ_Faults.POV_Fault == 1) || (BQ_Faults.COV_Fault == 1) || (BQ_Faults.OTC_Fault == 1) ||
+            		(BQ_Faults.OTF_Fault == 1) || (BQ_Faults.UTF_Fault == 1) || (BQ_Faults.UTC_Fault == 1) || (BQ_Faults.OCC_Fault == 1) || (thermalRunawayStatus == 1) || (temp_60_Alarm_FaultStatus == 1));
+            dischargeRelatedFaultStatus = ((BQ_Faults.PUV_Fault == 1) || (BQ_Faults.CUV_Fault == 1) || (BQ_Faults.OTD_Fault == 1) || (BQ_Faults.OTF_Fault == 1) ||
+            		(BQ_Faults.UTF_Fault == 1) || (BQ_Faults.UTD_Fault == 1) || (BQ_Faults.OCD_Fault == 1) || (thermalRunawayStatus == 1) || (temp_60_Alarm_FaultStatus == 1));
 
 			/*check any charge based fault is not triggered and hardware switch is turn ON, then switch ON the charge MOSFET*/
 			if( (chargeRelatedFaultStatus != 1)	&& (BMS_PresentStateStatus.presentStateStatus != IDLE_AFTER_CHG_STATE) )
@@ -722,7 +799,7 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
 				new_DSGFET_Status = DISABLE_FET;
 			}
 			/*check ignition if key is turn ON, then switch ON the discharge MOSFET*/
-			if((bodyDiodeProtectionStatus.discharge_FET_BodyDiodeProtectionStatus == 1) || (new_DSGFET_Status == ENABLE_FET) || (CUV_ChargeAllowStatus == 1) )
+			if((bodyDiodeProtectionStatus.discharge_FET_BodyDiodeProtectionStatus == 1) || (new_DSGFET_Status == ENABLE_FET) || (chargeAllowStatus == 1) )
 			{
 				new_DSGFET_Status = ENABLE_FET;
 			}
@@ -736,18 +813,20 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
 				buffer[0] = (new_CHGFET_Status << CHGFET_BIT_POS);
 
 				writeDataFromSubCommand(FET_CONTROL, buffer, 1);
+			}
 
-				if(both_OFF_ControllerSide_BMS_FaultStatus == 1)
-				{
-					DSG_OFF();
-					BQ_FaultAlertTriggerStatus = 1;
-					both_OFF_ControllerSide_BMS_FaultStatus = 0;
-				}
+			if(both_OFF_ControllerSide_BMS_FaultStatus == 1)
+			{
+				BQ_FaultAlertTriggerStatus = 1;
+
+				new_DSGFET_Status = DISABLE_FET;
+
+				both_OFF_ControllerSide_BMS_FaultStatus = 0;
 			}
 
 			if(new_DSGFET_Status != current_DSGFET_Status)
 			{
-				(new_DSGFET_Status == DISABLE_FET) ? (DSG_OFF() ) : DSG_ON();	//NOTE: Discharge FET is also controlled from @PORT_IRQHandler
+				(new_DSGFET_Status == DISABLE_FET) ? (DSG_OFF()) : (DSG_ON());	//NOTE: Discharge FET is also controlled from @PORT_IRQHandler
             }
 
 			oldSwitchState = switchState;
@@ -891,9 +970,6 @@ void terminalPrintFunction()
 		HAL_UART_Transmit(&huart2, (uint8_t *)buffer, (uint16_t)WEC_STD_Library_strlen((const char *)buffer), HAL_MAX_DELAY);
 #endif
 }
-
-extern volatile uint8_t ignition_1_Status;
-extern volatile uint8_t ignition_2_Status;
 
 void checkAndUpdate_MOSFET_InitialStatus(void)
 {

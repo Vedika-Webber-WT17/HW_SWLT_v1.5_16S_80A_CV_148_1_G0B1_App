@@ -16,7 +16,7 @@
 #include "fault_and_recovery.h"
 #include "bq769xx_temperature_sensor_update.h"
 
-#if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
+#if (SOP_TABLE_FEATURE_STATUS == FEATURE_ENABLE)
 
 #if 0
 #define SOP_LEVEL_1_THR				-65000
@@ -93,6 +93,6 @@ uint8_t analyze_SOP_Table(int32_t current, int32_t loopSpeed);
 
 void MCU_SOP_CurrentLimitAnalyze(uint8_t HT_FaultStatus, uint8_t LT_FaultStatus, int32_t loopSpeed);
 
-#endif /*MICRO_SD_CARD_FEATURE_STATUS*/
+#endif /*SOP_TABLE_FEATURE_STATUS*/
 
 #endif /* INC_APPLICATION_HEADERS_UPDATES_AMPERE_SOP_UPDATE_H_ */

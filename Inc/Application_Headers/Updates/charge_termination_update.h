@@ -22,6 +22,7 @@ typedef struct
 typedef struct
 {
 	int32_t maxMinCellVoltDifferenceAccumulatedTime;
+	int32_t triggerDelayAccumulator;
 
 } Struct_Charge_Termination_Accumulator;
 

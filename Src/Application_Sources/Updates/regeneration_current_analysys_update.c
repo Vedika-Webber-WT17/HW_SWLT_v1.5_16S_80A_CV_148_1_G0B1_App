@@ -13,6 +13,8 @@
 #define REGEN_CURRENT_DURING_CHG_FAULT_STOP_TRGR_DELAY			5000		/*In mSec*/
 
 extern volatile Struct_BQ769xx_Faults BQ_Faults;
+extern volatile uint8_t chargeRelatedFaultStatus;
+extern volatile uint8_t dischargeRelatedFaultStatus;
 
 /*Written by @analyzeRegenerationCurrent and read by @analyzeRegenerationCurrent*/
 volatile uint8_t regenerationCurrentAllowStatus = 0;
@@ -24,9 +26,7 @@ void analyzeRegenerationCurrent(int32_t current, int32_t loopSpeed)
 {
 	if(regenerationCurrentAllowStatus == 0)
 	{
-		if(((BQ_Faults.POV_Fault == 1) || (BQ_Faults.COV_Fault == 1) || (BQ_Faults.CHG_UC_Fault == 1) || (BQ_Faults.OTC_Fault == 1) || (BQ_Faults.UTC_Fault == 1) || (BQ_Faults.OCC_Fault == 1)) &&
-				((BQ_Faults.PUV_Fault == 0) && (BQ_Faults.CUV_Fault == 0) && (BQ_Faults.OTD_Fault == 0) && (BQ_Faults.OTF_Fault == 0) && (BQ_Faults.UTF_Fault == 0) && (BQ_Faults.UTD_Fault == 0) && (BQ_Faults.OCD_Fault == 0)) &&
-				(current <= DISCHARGE_CURRENT_THRESHOLD))
+		if(/*(chargeRelatedFaultStatus == 1) && */(dischargeRelatedFaultStatus == 0) && (current <= DISCHARGE_CURRENT_THRESHOLD))
 		{
 			(regenerationCurrentAllowAccumulator == -1) ?
 					(regenerationCurrentAllowAccumulator = 0) : (regenerationCurrentAllowAccumulator += loopSpeed);

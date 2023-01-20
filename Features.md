@@ -48,5 +48,15 @@ SW version **2.8.14.S** feature list
 35. CAN based charger current limiting fault is added.
 36. Buzzer is turned ON during thermal runaway condition.
 
+SW version **2.9.14.5.S** feature list
+--------------------------------------
+37. Thermal runaway feature is implemented according to ARAI 156 amendment.
+
+SW version **2.11.20.5.S** feature list
+---------------------------------------
+38. CAN based charger current limit feature is modified and now it is based on maximum cell voltage and cell voltage difference.
+39. Non CAN bases charger fault is implemented.
+40. SOC upgaradation though CAN Communication.
+41. Through CAN BMS can be restarted.
 
 

@@ -16,7 +16,8 @@ volatile Struct_Charge_Termination_Config chargeTerminationConfig = {
 
 /*It is written by @PendSV_Handler, read by @PendSV_Handler*/
 volatile Struct_Charge_Termination_Accumulator chargeTerminationAccumulator = {
-		.maxMinCellVoltDifferenceAccumulatedTime		= -1
+		.maxMinCellVoltDifferenceAccumulatedTime		= -1,
+		.triggerDelayAccumulator						= -1
 };
 
 volatile uint8_t chargeTerminationStatus;				/*It is written by @PendSV_Handler, read by @PendSV_Handler and @BMS_PresentStateCheckAndUpdate*/
@@ -29,7 +30,17 @@ void checkAndUpdateChargeTerminationCondition(uint8_t *chargeTerminationStatus, 
 		if( (currentValue >= CHARGE_CURRENT_THRESHOLD) && (currentValue <= chargeTerminationConfig.ChargeCurrentTaperingThershold)
 			&& (minCellVolt >= chargeTerminationConfig.minCellThreshold) )
 		{
-			*chargeTerminationStatus = 1;
+			chargeTerminationAccumulator->triggerDelayAccumulator += (chargeTerminationAccumulator->triggerDelayAccumulator == -1) ? 1 : loopSpeed;
+
+			if(chargeTerminationAccumulator->triggerDelayAccumulator >= CHG_TERMINATION_TRIGGER_DELAY)
+			{
+				chargeTerminationAccumulator->triggerDelayAccumulator = -1;
+				*chargeTerminationStatus = 1;
+			}
+		}
+		else if(chargeTerminationAccumulator->triggerDelayAccumulator != -1)
+		{
+			(chargeTerminationAccumulator->triggerDelayAccumulator > -1) ? (chargeTerminationAccumulator->triggerDelayAccumulator -= loopSpeed) : (chargeTerminationAccumulator->triggerDelayAccumulator = -1);
 		}
 	}
 

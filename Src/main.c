@@ -701,7 +701,8 @@ static void MX_GPIO_Init(void)
   HAL_GPIO_WritePin(GPIOA, BUZZER_Pin|SPI2_CS_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOB, DFETOFF_Pin|HEART_BEAT_LED_Pin|SF_LED_Pin|PF_LED_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOB, CAN_STB_Pin|DFETOFF_Pin|HEART_BEAT_LED_Pin|SF_LED_Pin
+                          |PF_LED_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin : BQ_RST_IN_Pin */
   GPIO_InitStruct.Pin = BQ_RST_IN_Pin;
@@ -729,6 +730,15 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Pull = GPIO_PULLUP;
   HAL_GPIO_Init(IGNITION_2_GPIO_Port, &GPIO_InitStruct);
 
+  /*Configure GPIO pins : CAN_STB_Pin DFETOFF_Pin HEART_BEAT_LED_Pin SF_LED_Pin
+                           PF_LED_Pin */
+  GPIO_InitStruct.Pin = CAN_STB_Pin|DFETOFF_Pin|HEART_BEAT_LED_Pin|SF_LED_Pin
+                          |PF_LED_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+
   /*Configure GPIO pin : CHG_DETECT_Pin */
   GPIO_InitStruct.Pin = CHG_DETECT_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
@@ -746,13 +756,6 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
   GPIO_InitStruct.Pull = GPIO_PULLUP;
   HAL_GPIO_Init(ALERT_GPIO_Port, &GPIO_InitStruct);
-
-  /*Configure GPIO pins : DFETOFF_Pin HEART_BEAT_LED_Pin SF_LED_Pin PF_LED_Pin */
-  GPIO_InitStruct.Pin = DFETOFF_Pin|HEART_BEAT_LED_Pin|SF_LED_Pin|PF_LED_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
   /* EXTI interrupt init*/
   HAL_NVIC_SetPriority(EXTI4_15_IRQn, 3, 0);
