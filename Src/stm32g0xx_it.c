@@ -57,7 +57,7 @@
 /* External variables --------------------------------------------------------*/
 extern ADC_HandleTypeDef hadc1;
 extern FDCAN_HandleTypeDef hfdcan2;
-extern I2C_HandleTypeDef hi2c2;
+extern I2C_HandleTypeDef hi2c1;
 extern SPI_HandleTypeDef hspi2;
 extern TIM_HandleTypeDef htim2;
 extern TIM_HandleTypeDef htim3;
@@ -155,10 +155,9 @@ void EXTI4_15_IRQHandler(void)
   /* USER CODE BEGIN EXTI4_15_IRQn 0 */
 
   /* USER CODE END EXTI4_15_IRQn 0 */
+  HAL_GPIO_EXTI_IRQHandler(ALERT_Pin);
   HAL_GPIO_EXTI_IRQHandler(CHG_DETECT_Pin);
   HAL_GPIO_EXTI_IRQHandler(IGNITION_1_Pin);
-  HAL_GPIO_EXTI_IRQHandler(BQ_RST_IN_Pin);
-  HAL_GPIO_EXTI_IRQHandler(ALERT_Pin);
   /* USER CODE BEGIN EXTI4_15_IRQn 1 */
 
   /* USER CODE END EXTI4_15_IRQn 1 */
@@ -236,21 +235,21 @@ void TIM17_FDCAN_IT1_IRQHandler(void)
 }
 
 /**
-  * @brief This function handles I2C2, I2C3 Interrupt (combined with EXTI 24 and EXTI 22).
+  * @brief This function handles I2C1 event global interrupt / I2C1 wake-up interrupt through EXTI line 23.
   */
-void I2C2_3_IRQHandler(void)
+void I2C1_IRQHandler(void)
 {
-  /* USER CODE BEGIN I2C2_3_IRQn 0 */
+  /* USER CODE BEGIN I2C1_IRQn 0 */
 
-  /* USER CODE END I2C2_3_IRQn 0 */
-  if (hi2c2.Instance->ISR & (I2C_FLAG_BERR | I2C_FLAG_ARLO | I2C_FLAG_OVR)) {
-    HAL_I2C_ER_IRQHandler(&hi2c2);
+  /* USER CODE END I2C1_IRQn 0 */
+  if (hi2c1.Instance->ISR & (I2C_FLAG_BERR | I2C_FLAG_ARLO | I2C_FLAG_OVR)) {
+    HAL_I2C_ER_IRQHandler(&hi2c1);
   } else {
-    HAL_I2C_EV_IRQHandler(&hi2c2);
+    HAL_I2C_EV_IRQHandler(&hi2c1);
   }
-  /* USER CODE BEGIN I2C2_3_IRQn 1 */
+  /* USER CODE BEGIN I2C1_IRQn 1 */
 
-  /* USER CODE END I2C2_3_IRQn 1 */
+  /* USER CODE END I2C1_IRQn 1 */
 }
 
 /**

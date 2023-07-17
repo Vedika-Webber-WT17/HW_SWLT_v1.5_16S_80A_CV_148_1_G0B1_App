@@ -16,65 +16,78 @@ volatile uint8_t thermalRunawayStatus;
 
 /*Written by @ and read by @analyzeThermalRunaway*/
 volatile uint8_t thermalRunawayThreshold = THERMAL_RUNAWAY_CHANGE_IN_TEMP_THRSHLD;
-volatile uint32_t thermalRunawayRecoveryDelay = BQ_PROT_RECOVERY_TIME;
+volatile uint32_t thermalRunawayRecoveryDelay = THERMAL_RUNAWAY_RECOVERY_DELAY;
 
-static int16_t previousMaxCellTemp = -50; /*Default initialization*/
+static int16_t previousMaxCellTemp;
 
-static uint8_t thermalRunawayChangeInTempThreshold = THERMAL_RUNAWAY_CHANGE_IN_TEMP_PER_SEC;
+static int32_t thermalRunawayChangeInTimeThreshold = THERMAL_RUNAWAY_CHANGE_IN_TIME_THRSHLD;
 
-static uint8_t changeInTemperatureDetectionStatus = 0;
-static uint8_t changeInTemperatureCounter;
+/*Written by @analyzeThermalRunaway and read by @analyzeThermalRunaway, @send_BMS_DataToClientThrough_CAN,
+ * @permanentFailAndSafetyStatus_LED_And_Buzzer_Indication, @sendRuntimeDataToSerialMonitor*/
+volatile uint8_t changeInTemperatureDetectionStatus;
+static int32_t changeInTemperatureAccumulator = -1;
 
 static int32_t thermalRunawayFaultTriggerAccumulator = -1;
 static int32_t thermalRunawayFaultRecoveryAccumulator = -1;
 
-extern volatile int16_t maxCellTemperature;
+extern volatile int16_t maxCellTemperature, minCellTemperature;
+
+uint8_t previousThermalRunawayStatus = 0;
+
+/*written by @  and @send_BMS_DataToClientThrough_CAN*/
+volatile uint32_t thermalRunawayEventCounter = 0;
 
 void analyzeThermalRunaway(int16_t maxCellTemp, int32_t loopSpeed)
 {
-	/*Initialization*/
-	if(previousMaxCellTemp == -50)
-	{
-		previousMaxCellTemp = maxCellTemp;
-	}
-
-	/*For higher temperature, thermal runaway fault is enabled irrespective of any conditions*/
-	if(maxCellTemperature > THERMAL_RUNAWAY_LEVEL_2_TEMP_THRSHLD)
-	{
-		thermalRunawayStatus = 1;
-	}
+	static int32_t loopSpeedAccumulator = 0;
 
 	if(thermalRunawayStatus == 0)
 	{
-		if((changeInTemperatureDetectionStatus == 0) && (previousMaxCellTemp < maxCellTemp) && (maxCellTemp >= thermalRunawayThreshold))
-		{
-			changeInTemperatureDetectionStatus = 1;
-		}
-		else if((changeInTemperatureDetectionStatus == 1) && (previousMaxCellTemp < maxCellTemp) && (maxCellTemp >= thermalRunawayThreshold))
-		{
-			changeInTemperatureCounter++;
-		}
+		/******dT/dt section for thermal runaway detection start******/
+		loopSpeedAccumulator += loopSpeed;
 
-		if(changeInTemperatureDetectionStatus == 1)
+		if(loopSpeedAccumulator >= thermalRunawayChangeInTimeThreshold)
+		{
+			if((previousMaxCellTemp < maxCellTemp) && (maxCellTemp >= thermalRunawayThreshold))
+			{
+				changeInTemperatureAccumulator += (changeInTemperatureAccumulator == -1) ? 1 : loopSpeedAccumulator;
+			}
+			else if(changeInTemperatureAccumulator != -1)
+			{
+				(changeInTemperatureAccumulator >= loopSpeed) ? (changeInTemperatureAccumulator -= loopSpeed) : (changeInTemperatureAccumulator = -1);
+			}
+
+			if(changeInTemperatureAccumulator >= THERMAL_RUNAWAY_EVENT_ACCUMULATOR_THR)
+			{
+				changeInTemperatureAccumulator = -1;
+				changeInTemperatureDetectionStatus = 1;
+			}
+
+			loopSpeedAccumulator = 0;
+			previousMaxCellTemp = maxCellTemp;
+		}
+		/******dT/dt section for thermal runaway detection end******/
+
+		if((maxCellTemperature > THERMAL_RUNAWAY_LEVEL_2_TEMP_THRSHLD) || (changeInTemperatureDetectionStatus == 1) || ((maxCellTemperature - minCellTemperature) >= (int16_t)THERMAL_RUNAWAY_FAULT_DELTA_TEMP_THR))
 		{
 			thermalRunawayFaultTriggerAccumulator += (thermalRunawayFaultTriggerAccumulator == -1) ? 1 : loopSpeed;
 
-			if(thermalRunawayFaultTriggerAccumulator >= 1000/*mSec*/)
+			if(thermalRunawayFaultTriggerAccumulator >= THERMAL_RUNAWAY_FAULT_TRIGGER_DELAY)
 			{
-				if(changeInTemperatureCounter >= thermalRunawayChangeInTempThreshold)
-				{
-					thermalRunawayStatus = 1;
-				}
+				thermalRunawayStatus = 1;
 
 				thermalRunawayFaultTriggerAccumulator = -1;
-				changeInTemperatureCounter = 0;
 				changeInTemperatureDetectionStatus = 0;
 			}
+		}
+		else if(thermalRunawayFaultTriggerAccumulator != -1)
+		{
+			(thermalRunawayFaultTriggerAccumulator >= loopSpeed) ? (thermalRunawayFaultTriggerAccumulator -= loopSpeed) : (thermalRunawayFaultTriggerAccumulator = -1);
 		}
 	}
 	else
 	{
-		if(maxCellTemp < thermalRunawayThreshold)
+		if(maxCellTemp < THERMAL_RUNAWAY_RECOVERY_THRESHOLD)
 		{
 			thermalRunawayFaultRecoveryAccumulator += (thermalRunawayFaultRecoveryAccumulator == -1) ? 1 : loopSpeed;
 
@@ -90,7 +103,12 @@ void analyzeThermalRunaway(int16_t maxCellTemp, int32_t loopSpeed)
 		}
 	}
 
-	previousMaxCellTemp = maxCellTemp;
+	/*Number of thermal runaway event is detected.*/
+	if((previousThermalRunawayStatus != thermalRunawayStatus) && (thermalRunawayStatus == 1))
+	{
+		thermalRunawayEventCounter++;
+	}
+	previousThermalRunawayStatus = thermalRunawayStatus;
 
 	return;
 }

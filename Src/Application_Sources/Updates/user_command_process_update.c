@@ -905,8 +905,10 @@ extern volatile uint16_t charger_ACK_Status;
 #if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
 extern volatile Struct_Config_File config_File;
 #endif
-extern volatile int16_t maxCellTemperature;
 extern volatile uint8_t thermalRunawayStatus;
+extern volatile uint8_t temp_60_Alarm_FaultStatus;
+extern volatile uint8_t changeInTemperatureDetectionStatus;
+extern volatile int16_t maxCellTemperature, minCellTemperature;
 
 int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 {
@@ -1290,8 +1292,8 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 
 	/*Frame : 2, Sub frame : 12*/
 	USART_Command_TX_Buffer[0]  = '+';
-	USART_Command_TX_Buffer[1] = thermalRunawayStatus;/*(maxCellTemperature >= 60) ? 1 : 0;*/
-	USART_Command_TX_Buffer[2] = (maxCellTemperature >= AUDIO_VISUAL_ALARM_60_DEGREE_TEMP_THRSHLD) ? 1 : 0;
+	USART_Command_TX_Buffer[1] = ((maxCellTemperature >= THERMAL_RUNAWAY_LEVEL_2_TEMP_THRSHLD) || thermalRunawayStatus || changeInTemperatureDetectionStatus || ((maxCellTemperature - minCellTemperature) >= (int16_t)THERMAL_RUNAWAY_FAULT_DELTA_TEMP_THR));
+	USART_Command_TX_Buffer[2] = temp_60_Alarm_FaultStatus;
 	USART_Command_TX_Buffer[3] = ((BQ_WriteBalanceFlagFromSubCommand >> 8) & 0xFF);
 	USART_Command_TX_Buffer[4] = (BQ_WriteBalanceFlagFromSubCommand & 0xFF);
 	USART_Command_TX_Buffer[5] = (uint8_t)SOC_ChargePercentage & 0xFF;

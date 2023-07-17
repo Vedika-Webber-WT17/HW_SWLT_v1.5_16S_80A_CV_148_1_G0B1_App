@@ -45,7 +45,7 @@ volatile Struct_Charger_Faults chargerFaults;
 volatile uint8_t cellDisconnectStatus = 0;
 
 /*written by @ and read by @charger_CAN_CommunicationSetup, @sendConfigurationData, @sendRuntimeDataToSerialMonitor, @readUserConfigAndUpdateTo_BMS_Configuration*/
-volatile uint16_t CAN_chargerSetVolatge = CAN_CHGR_SET_VOLTAGE;
+volatile uint16_t CAN_chargerSetVolatge;
 
 /**********extern symbol section start**********/
 extern FDCAN_HandleTypeDef * HAL_CAN;
@@ -73,11 +73,12 @@ extern volatile uint8_t BQ_ReedBack_CHGFET_Status, BQ_ReedBack_DSGFET_Status;
 extern volatile Struct_Fault_Parameters PUV_FaultConfig;
 extern volatile Struct_Fault_Parameters POV_FaultConfig;
 extern volatile uint8_t CAN_CHG_CurrentlimitStatus;
-extern volatile int16_t maxCellTemperature;
+extern volatile int16_t maxCellTemperature, minCellTemperature;
 extern volatile Struct_Config_File config_File;
 extern volatile uint8_t chargeFrameTransmitStatus;
 extern volatile uint8_t thermalRunawayStatus;
 extern volatile uint8_t temp_60_Alarm_FaultStatus;
+extern volatile uint8_t changeInTemperatureDetectionStatus;
 /**********extern symbol section end**********/
 
 /*wait for the transfer complete, using dirty delay*/
@@ -115,10 +116,10 @@ int16_t send_BMS_DataToClientThrough_CAN(void)
 		CAN_Tx_Data[1] = (user_BMS_SerialNumber >> 8) & 0xff;
 		CAN_Tx_Data[2] = (user_BMS_SerialNumber >> 16) & 0xff;
 		CAN_Tx_Data[3] = (user_BMS_SerialNumber >> 24) & 0xff;
-		CAN_Tx_Data[4] = (BMS_ConfigUpdateAccumulator & 0xFF);
-		CAN_Tx_Data[5] = ((BMS_ConfigUpdateAccumulator >> 8) & 0xFF);
-		CAN_Tx_Data[6] = 0;	/*Reserved*/
-		CAN_Tx_Data[7] = 0;	/*Reserved*/
+		CAN_Tx_Data[4] = (cellVoltageAndCurrent.PACK_PinVoltage & 0xFF);
+		CAN_Tx_Data[5] = ((cellVoltageAndCurrent.PACK_PinVoltage >> 8) & 0xFF);
+		CAN_Tx_Data[6] = ((cellVoltageAndCurrent.PACK_PinVoltage >> 16) & 0xFF);
+		CAN_Tx_Data[7] = ((cellVoltageAndCurrent.PACK_PinVoltage >> 24) & 0xFF);
 
 		TxHeader.Identifier = (EXTD_TX_ID + 0);			/*Extended transmit ID : 0x1801A1F0 */
 		HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
@@ -252,7 +253,7 @@ int16_t send_BMS_DataToClientThrough_CAN(void)
 		CAN_Tx_Data[3] = *( (char *)( &cellVoltageAndCurrent.CC2_Current) + 1 );
 		CAN_Tx_Data[4] = *( (char *)( &cellVoltageAndCurrent.CC2_Current) + 2 );
 		CAN_Tx_Data[5] = *( (char *)( &cellVoltageAndCurrent.CC2_Current) + 3 );
-		CAN_Tx_Data[6] = thermalRunawayStatus;
+		CAN_Tx_Data[6] = ((maxCellTemperature >= THERMAL_RUNAWAY_LEVEL_2_TEMP_THRSHLD) || thermalRunawayStatus || changeInTemperatureDetectionStatus || ((maxCellTemperature - minCellTemperature) >= (int16_t)THERMAL_RUNAWAY_FAULT_DELTA_TEMP_THR));
 		CAN_Tx_Data[7] = temp_60_Alarm_FaultStatus;
 
 		TxHeader.Identifier = (EXTD_TX_ID + 0xC);			/*Extended transmit ID : 0x1801A1FC */
@@ -428,6 +429,8 @@ int16_t charger_CAN_CommunicationSetup(void)
 {
 	int16_t returnStatus = 0;
 
+	CAN_chargerSetVolatge = (activeCells.totalNumberOfCellsUsed * (chargeTerminationConfig.minCellThreshold + 50)) / 100;
+
 	if((chargerWakeUp == 0xAA) || (charger_ACK_Status == 0))
 	{
 		chargerConnectionStatus = 1;
@@ -450,8 +453,8 @@ int16_t charger_CAN_CommunicationSetup(void)
 		}
 		else
 		{
-			CAN_Tx_Data[4] = (maxChargerCurrent >> 8) & 0xFF;	/*Ex:25Amp*/
-			CAN_Tx_Data[5] = (maxChargerCurrent & 0xFF);
+			CAN_Tx_Data[4] = ((maxChargerCurrent + 20) >> 8) & 0xFF;	/*Ex:25Amp*/
+			CAN_Tx_Data[5] = ((maxChargerCurrent + 20) & 0xFF);
 		}
 
 		CAN_Tx_Data[6] = 0;	/*Reserved*/
@@ -483,8 +486,8 @@ int16_t charger_CAN_CommunicationSetup(void)
 			}
 			else
 			{
-				CAN_Tx_Data[2] = ((maxChargerCurrent - 20) >> 8) & 0xFF;
-				CAN_Tx_Data[3] = ((maxChargerCurrent - 20) & 0xFF);
+				CAN_Tx_Data[2] = ((maxChargerCurrent - 10) >> 8) & 0xFF;
+				CAN_Tx_Data[3] = ((maxChargerCurrent - 10) & 0xFF);
 			}
 		}
 		else

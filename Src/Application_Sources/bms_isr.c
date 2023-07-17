@@ -85,10 +85,16 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 		chargerWakeUp 		= RxData[0];
 		maxChargerVoltage 	= ((uint16_t)RxData[1] << 8) | RxData[2];
 		maxChargerCurrent 	= ((uint16_t)RxData[3] << 8) | RxData[4];
+
+		chargerFrameReceiveStatus = 1;
+		chargerFrameReceiveIntervalAccumulator = -1;
 	}
 	else if(RxHeader.Identifier == 0x1806B2C2U)
 	{
 		charger_ACK_Status = ((uint16_t)RxData[1] << 8) | RxData[0];
+
+		chargerFrameReceiveStatus = 1;
+		chargerFrameReceiveIntervalAccumulator = -1;
 	}
 	else if(RxHeader.Identifier == 0x1806B4C4U)
 	{
@@ -568,7 +574,7 @@ void HAL_GPIO_EXTI_Rising_Callback(uint16_t GPIO_Pin)
 	/*check for Ignition pin interrupt*/
 	if(GPIO_Pin == IGNITION_1_Pin)
 	{
-		ignition_1_Status = 0;
+		ignition_1_Status = 1;
 
 	    /*check and update final Ignition status*/
 		IgnitionKeyStatus = ((ignition_1_Status == 1) && (ignition_2_Status == 1)) ? 1 : 0;
@@ -630,7 +636,7 @@ void HAL_GPIO_EXTI_Falling_Callback(uint16_t GPIO_Pin)
 	/*check for Ignition pin interrupt*/
 	if(GPIO_Pin == IGNITION_1_Pin)
 	{
-		ignition_1_Status = 1;
+		ignition_1_Status = 0;
 
 	    /*check and update final Ignition status*/
 		IgnitionKeyStatus = ((ignition_1_Status == 1) && (ignition_2_Status == 1)) ? 1 : 0;

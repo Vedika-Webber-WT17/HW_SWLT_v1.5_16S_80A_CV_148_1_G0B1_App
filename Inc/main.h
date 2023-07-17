@@ -57,11 +57,12 @@ void Error_Handler(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
-#define BQ_RST_IN_Pin GPIO_PIN_13
-#define BQ_RST_IN_GPIO_Port GPIOC
-#define BQ_RST_IN_EXTI_IRQn EXTI4_15_IRQn
-#define BQ_RST_SHTDWN_Pin GPIO_PIN_1
-#define BQ_RST_SHTDWN_GPIO_Port GPIOF
+#define HEART_BEAT_LED_Pin GPIO_PIN_13
+#define HEART_BEAT_LED_GPIO_Port GPIOC
+#define SF_LED_Pin GPIO_PIN_14
+#define SF_LED_GPIO_Port GPIOC
+#define PF_LED_Pin GPIO_PIN_15
+#define PF_LED_GPIO_Port GPIOC
 #define BUZZER_Pin GPIO_PIN_0
 #define BUZZER_GPIO_Port GPIOA
 #define IGNITION_2_Pin GPIO_PIN_1
@@ -82,17 +83,15 @@ void Error_Handler(void);
 #define IGNITION_1_EXTI_IRQn EXTI4_15_IRQn
 #define SPI2_CS_Pin GPIO_PIN_8
 #define SPI2_CS_GPIO_Port GPIOA
-#define ALERT_Pin GPIO_PIN_15
-#define ALERT_GPIO_Port GPIOA
+#define BQ_RST_IN_Pin GPIO_PIN_9
+#define BQ_RST_IN_GPIO_Port GPIOA
+#define BQ_RST_SHTDWN_Pin GPIO_PIN_15
+#define BQ_RST_SHTDWN_GPIO_Port GPIOA
+#define DFETOFF_Pin GPIO_PIN_0
+#define DFETOFF_GPIO_Port GPIOD
+#define ALERT_Pin GPIO_PIN_9
+#define ALERT_GPIO_Port GPIOB
 #define ALERT_EXTI_IRQn EXTI4_15_IRQn
-#define DFETOFF_Pin GPIO_PIN_6
-#define DFETOFF_GPIO_Port GPIOB
-#define HEART_BEAT_LED_Pin GPIO_PIN_7
-#define HEART_BEAT_LED_GPIO_Port GPIOB
-#define SF_LED_Pin GPIO_PIN_8
-#define SF_LED_GPIO_Port GPIOB
-#define PF_LED_Pin GPIO_PIN_9
-#define PF_LED_GPIO_Port GPIOB
 /* USER CODE BEGIN Private defines */
 
 /* USER CODE END Private defines */

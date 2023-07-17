@@ -184,13 +184,13 @@ static uint8_t OCC_L1_FaultStatus = 0;
 
 volatile Struct_Fault_Parameters temp_60_Alarm_FaultConfig =
 {
-	.faultThreshold			= AUDIO_VISUAL_ALARM_60_DEGREE_TEMP_THRSHLD,
+	.faultThreshold			= HIGH_TEMP_AUDIO_VISUAL_INDICATION_THRSHLD,
 	.faultTriggerDelay		= 1000,
 
-	.recoveryThreshold_1	= (AUDIO_VISUAL_ALARM_60_DEGREE_TEMP_THRSHLD - 1),
+	.recoveryThreshold_1	= 55,
 	.recoveryDelay_1		= BQ_PROT_RECOVERY_TIME,
 
-	.recoveryThreshold_2	= (AUDIO_VISUAL_ALARM_60_DEGREE_TEMP_THRSHLD - 1),
+	.recoveryThreshold_2	= 55,
 	.recoveryDelay_2		= BQ_PROT_RECOVERY_TIME
 };
 
@@ -305,7 +305,7 @@ extern Struct_Protection_SCD prot_SCD;
 extern Struct_Settings_Configuration configurationRead;
 extern Struct_Protection_SCD prot_SCD_Read;
 
-extern I2C_HandleTypeDef hi2c2;
+extern I2C_HandleTypeDef hi2c1;
 extern FDCAN_HandleTypeDef * HAL_CAN;
 extern UART_HandleTypeDef huart2;
 
@@ -365,6 +365,10 @@ int16_t start_BMS(void)
         }
     }
 
+    CAN_CHG_CurrentlimitConfig.faultThreshold = (COV_FaultConfig.faultThreshold - 50);
+    CAN_CHG_CurrentlimitConfig.recoveryThreshold_1 = (CAN_CHG_CurrentlimitConfig.faultThreshold - 30);
+    CAN_CHG_CurrentlimitConfig.recoveryThreshold_2 = (CAN_CHG_CurrentlimitConfig.faultThreshold - 30);
+
     HEART_BEAT_LED_Clear();		/*LED is cleared to indicate that configuration is done.*/
 
     checkAndUpdate_MOSFET_InitialStatus();
@@ -398,10 +402,10 @@ int16_t start_BMS(void)
 		/*Below section is used for forcefully call the @PendSV_Handler after @BQ_AlertTimeoutAccumulator expires.*/
 		if( (BQ_AlertTimeoutAccumulator >= (int32_t)BQ_ALERT_TIMEOUT_DELAY))
 		{
-			HAL_I2C_Master_Abort_IT(&hi2c2, SLAVE_ADDRESS);
-            HAL_I2C_DeInit(&hi2c2);
+			HAL_I2C_Master_Abort_IT(&hi2c1, SLAVE_ADDRESS);
+            HAL_I2C_DeInit(&hi2c1);
             HAL_Delay(5);
-            HAL_I2C_Init(&hi2c2);
+            HAL_I2C_Init(&hi2c1);
 
             BQ_AlertTimeoutAccumulator = 0;
 			I2C_FaultTriggerAccumulator++;	/*It indicates number of time I2C communication is failed*/
@@ -731,8 +735,13 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
         	OCC_PreviousFault						= BQ_Faults.OCC_Fault;
         }
 
-        ignition_1_Status = ( IGNITION_1_Get() == 1UL ) ? 0 : 1;
+        ignition_1_Status = ( IGNITION_1_Get() == 1UL ) ? 1 : 0;
         IgnitionKeyStatus = ((ignition_1_Status == 1) && (ignition_2_Status == 1)) ? 1 : 0;
+
+        chargeRelatedFaultStatus = ((BQ_Faults.POV_Fault == 1) || (BQ_Faults.COV_Fault == 1) || (BQ_Faults.OTC_Fault == 1) ||
+        		(BQ_Faults.OTF_Fault == 1) || (BQ_Faults.UTF_Fault == 1) || (BQ_Faults.UTC_Fault == 1) || (BQ_Faults.OCC_Fault == 1) || (thermalRunawayStatus == 1) || (temp_60_Alarm_FaultStatus == 1));
+        dischargeRelatedFaultStatus = ((BQ_Faults.PUV_Fault == 1) || (BQ_Faults.CUV_Fault == 1) || (BQ_Faults.OTD_Fault == 1) || (BQ_Faults.OTF_Fault == 1) ||
+        		(BQ_Faults.UTF_Fault == 1) || (BQ_Faults.UTD_Fault == 1) || (BQ_Faults.OCD_Fault == 1) || (thermalRunawayStatus == 1) || (temp_60_Alarm_FaultStatus == 1));
 
         /*FET status is forcefully checked, to avoid a bug in the code due to which DSGFET is turned OFF without any fault*/
         if((dischargeRelatedFaultStatus == 0) && (BQ_Faults.SCD_Fault == 0) && (BQ_Faults.OTINT_Fault == 0) && (BQ_Faults.PermanentFail == 0) && (BQ_ReedBack_DSGFET_Status == 0))
@@ -745,6 +754,12 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
         		(BMS_PresentStateStatus.presentStateStatus != IDLE_AFTER_CHG_STATE) && (BQ_ReedBack_CHGFET_Status == 0))
         {
         	current_CHGFET_Status = DISABLE_FET;
+
+            oldSwitchState = switchState ^ 0xFFFFFFFF;	/*@switchState bits are inverted and stored in @oldSwitchState, to enter into the switching control case.*/
+        }
+        else if((bodyDiodeProtectionStatus.discharge_FET_BodyDiodeProtectionStatus == 0) && (chargeAllowStatus == 0) && (IgnitionKeyStatus == 0) && (BQ_ReedBack_DSGFET_Status == 1))
+        {
+            current_DSGFET_Status = ENABLE_FET;
 
             oldSwitchState = switchState ^ 0xFFFFFFFF;	/*@switchState bits are inverted and stored in @oldSwitchState, to enter into the switching control case.*/
         }
@@ -843,12 +858,12 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
 
 
         /*check I2C transfer error*/
-        if(HAL_I2C_GetError(&hi2c2) == HAL_I2C_STATE_ERROR)
+        if(HAL_I2C_GetError(&hi2c1) == HAL_I2C_STATE_ERROR)
         {
-            HAL_I2C_Master_Abort_IT(&hi2c2, SLAVE_ADDRESS);
-            HAL_I2C_DeInit(&hi2c2);
+            HAL_I2C_Master_Abort_IT(&hi2c1, SLAVE_ADDRESS);
+            HAL_I2C_DeInit(&hi2c1);
             HAL_Delay(5);
-            HAL_I2C_Init(&hi2c2);
+            HAL_I2C_Init(&hi2c1);
 
             sendCommandOnlySubCommand(RESET_PASSQ);
 
@@ -974,7 +989,7 @@ void terminalPrintFunction()
 void checkAndUpdate_MOSFET_InitialStatus(void)
 {
 	/*Check ignition switch state during initial condition*/
-    ignition_1_Status = ( IGNITION_1_Get() == 1UL ) ? 0 : 1;
+    ignition_1_Status = ( IGNITION_1_Get() == 1UL ) ? 1 : 0;
 
 #if (OLED_DISPLAY_FEATURE_STATUS == FEATURE_ENABLE)
     ignition_2_Status = ( IGNITION_2_Get() == 1UL ) ? 0 : 1;

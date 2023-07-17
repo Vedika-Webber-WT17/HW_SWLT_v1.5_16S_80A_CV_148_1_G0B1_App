@@ -16,9 +16,9 @@
 
 #include "bq769xx.h"
 
-extern I2C_HandleTypeDef hi2c2;
+extern I2C_HandleTypeDef hi2c1;
 
-static I2C_HandleTypeDef * HAL_I2C = &hi2c2;
+static I2C_HandleTypeDef * HAL_I2C = &hi2c1;
 
 /*counter & status  variable for dirty delay*/
 uint32_t I2C_StatusCheckCounter;

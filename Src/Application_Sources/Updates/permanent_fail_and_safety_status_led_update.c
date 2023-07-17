@@ -9,9 +9,10 @@ volatile uint8_t PF_BuzzerAlertFlag = 0;
 volatile int32_t buzzerTurn_ON_TimePeriod = PF_BUZZER_ON_TIME;
 volatile int32_t buzzerTurn_OFF_TimePeriod = PF_BUZZER_OFF_TIME;
 
-extern volatile int16_t maxCellTemperature;
+extern volatile int16_t maxCellTemperature, minCellTemperature;
 extern volatile uint8_t thermalRunawayStatus;
 extern volatile uint8_t temp_60_Alarm_FaultStatus;
+extern volatile uint8_t changeInTemperatureDetectionStatus;
 
 void permanentFailAndSafetyStatus_LED_And_Buzzer_Indication(Struct_BQ769xx_Faults *BQ_Faults)
 {
@@ -26,7 +27,7 @@ void permanentFailAndSafetyStatus_LED_And_Buzzer_Indication(Struct_BQ769xx_Fault
 		buzzerTurn_ON_TimePeriod  = PF_BUZZER_ON_TIME;
 		buzzerTurn_OFF_TimePeriod = PF_BUZZER_OFF_TIME;
 	}
-	else if(thermalRunawayStatus == 1)
+	else if((maxCellTemperature >= THERMAL_RUNAWAY_LEVEL_2_TEMP_THRSHLD) || thermalRunawayStatus || changeInTemperatureDetectionStatus || ((maxCellTemperature - minCellTemperature) >= (int16_t)THERMAL_RUNAWAY_FAULT_DELTA_TEMP_THR))
 	{
 		PF_BuzzerAlertFlag = 1;
 		buzzerTurn_ON_TimePeriod  = 500;
