@@ -9,6 +9,9 @@
 /*write by @BMS_SOC_Update and @readFrom_EEPROM_AndUpdate_BMS_Config, read by @BMS_SOC_Update*/
 volatile int32_t BMS_Max_Ah_Capacity = BMS_MAX_MILLIAMPERE_HOUR;
 
+/*Written by @readUserConfigAndUpdateTo_BMS_Configuration and read by @SOH_Calaculation*/
+volatile int32_t BMS_Initial_Ah_Capacity = BMS_MAX_MILLIAMPERE_HOUR;
+
 /*Variable is written by @HAL_TIM_PeriodElapsedCallback and @BMS_SOC_Update, read by @BMS_SOC_Update*/
 volatile uint32_t SOC_BoardOffsetTimeAccumulator = 0;
 static uint32_t SOC_BoardOffsetTimeThreshold 	 = BMS_ACCUMULATED_CHARGE_OFFSET_TIME;
@@ -35,7 +38,7 @@ volatile int16_t SOC_ChargePercentage;
 volatile uint32_t cycleCount_PresentAccumulatedDischarge = 0;
 
 /*written by @readFrom_EEPROM_AndUpdate_BMS_Config, @BMS_SOC_Update, read by @send_BMS_DataToClientThrough_CAN*/
-volatile uint16_t BMS_CycleCount;
+volatile uint32_t BMS_CycleCount;
 static uint16_t temp_BMS_CycleCount = 0;
 /*written by @PendSV_Handler, @readFrom_EEPROM_AndUpdate_BMS_Config, @BMS_SOC_Update, read by @readFrom_EEPROM_AndUpdate_BMS_Config*/
 volatile uint8_t cycleCount_EEPROM_UpdateStatus;
@@ -50,6 +53,21 @@ volatile int16_t SOC_UserUpdateRequestValue;
 extern volatile Struct_BMS_CellVolt_And_Current cellVoltageAndCurrent;
 extern volatile Struct_BQ769xx_Faults BQ_Faults;
 extern volatile uint8_t chargerConnectionStatus;
+
+extern volatile uint8_t Ah_BasedchargeTerminationStatus;
+
+volatile uint16_t SOH_DropPercentage;
+
+void SOH_Calaculation(void)
+{
+	SOH_DropPercentage = BMS_CycleCount / 100;
+	if(SOH_DropPercentage >= 50)
+	{
+		SOH_DropPercentage = 50;
+	}
+	BMS_Max_Ah_Capacity = BMS_Initial_Ah_Capacity - ((BMS_Initial_Ah_Capacity / 100) * SOH_DropPercentage);
+}
+
 
 void BMS_SOC_Update(volatile int32_t BQ_AccumulatedDischarge, volatile uint8_t chargeTerminationStatus, volatile uint8_t presentStateStatus, volatile uint8_t CUV_Fault)
 {
@@ -116,7 +134,8 @@ void BMS_SOC_Update(volatile int32_t BQ_AccumulatedDischarge, volatile uint8_t c
 
 		SOC_ChargePercentage = (SOC_ChargePercentage > 100) ? 100 : SOC_ChargePercentage;
 		SOC_ChargePercentage = (SOC_ChargePercentage < 0) ? 0 : SOC_ChargePercentage;
-		SOC_ChargePercentage = ((chargerConnectionStatus == 1) && (SOC_ChargePercentage >= 98) && (BMS_PresentStateStatus.presentStateStatus == CHARGE_STATE)) ? 98 : SOC_ChargePercentage;
+
+		SOH_Calaculation();
 
     }
 
@@ -141,10 +160,12 @@ void BMS_SOC_Update(volatile int32_t BQ_AccumulatedDischarge, volatile uint8_t c
     	SOC_UserUpdateRequestValue = 0;
     }
 
-    if( (CUV_Fault == 1) || (chargeTerminationStatus == 1) )
+    if((BQ_Faults.PUV_Fault == 1) || (CUV_Fault == 1) || (chargeTerminationStatus == 1) )
 	{
 		if( (BMS_SOC_CalibrationFlag == SOC_INITIALIZED) || (BMS_SOC_CalibrationFlag == SOC_RESET_ALLOWED) )
 		{
+			SOH_Calaculation();
+
 			sendCommandOnlySubCommand(RESET_PASSQ);
 
 			BQ_AccumulatedDischargePreviousValue = 0;
@@ -152,9 +173,9 @@ void BMS_SOC_Update(volatile int32_t BQ_AccumulatedDischarge, volatile uint8_t c
 
 			if(chargeTerminationStatus == 1)
 			{
-				controllerAccumulatedDischarge = 0;
+				controllerAccumulatedDischarge = (Ah_BasedchargeTerminationStatus == 0) ? 0 : controllerAccumulatedDischarge;
 			}
-			else if(CUV_Fault == 1)
+			else if((CUV_Fault == 1) || (BQ_Faults.PUV_Fault == 1))
 			{
 				controllerAccumulatedDischarge = BMS_Max_Ah_Capacity * -1;
 			}
@@ -163,7 +184,7 @@ void BMS_SOC_Update(volatile int32_t BQ_AccumulatedDischarge, volatile uint8_t c
         }
 	}
 
-    if((BMS_SOC_CalibrationFlag != SOC_INITIALIZED) && (CUV_Fault == 0) && (chargeTerminationStatus == 0) )
+    if((BMS_SOC_CalibrationFlag != SOC_INITIALIZED) && (CUV_Fault == 0) && (chargeTerminationStatus == 0) && (BQ_Faults.PUV_Fault == 0))
     {
     	BMS_SOC_CalibrationFlag = SOC_RESET_ALLOWED;
     }

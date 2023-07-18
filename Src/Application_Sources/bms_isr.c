@@ -5,6 +5,7 @@
  *      Author: Admin
  */
 
+#include <sd_card_data_retrieve_update.h>
 #include "main.h"
 #include "bms_config.h"
 
@@ -16,6 +17,7 @@
 #include "bms_serial_can_communication_update.h"
 #include "user_command_process_update.h"
 #include "sd_card_update.h"
+#include "eeprom_update.h"
 
 #define UART_RX_BUFFER_SIZE			40
 
@@ -59,6 +61,10 @@ extern volatile int16_t maxChargerVoltage;
 extern volatile int16_t maxChargerCurrent;
 extern volatile Struct_Charger_Faults chargerFaults;
 
+extern volatile uint8_t IWDG_RelodeStaus;
+static int32_t IWDG_RelodeTimeAccumulator = 0;
+extern IWDG_HandleTypeDef hiwdg;
+
 /*written by @HAL_FDCAN_RxFifo0Callback, and read by @charger_CAN_CommunicationSetup*/
 volatile uint8_t chargeFrameTransmitStatus = 0;
 static int16_t chargerFrameTransmitIntervalAccumulator = -1;
@@ -71,6 +77,40 @@ volatile uint8_t firmwareUpdateRequestStatus = 0;
 extern volatile uint8_t SOC_UserUpdateRequestStatus;
 extern volatile int16_t SOC_UserUpdateRequestValue;
 
+extern volatile float CAN_Updated_CC_GainValue;
+extern volatile uint8_t CAN_Updated_CC_GainStatus;
+extern volatile uint8_t CAN_CC_Gain_ReadRequestStatus;
+extern volatile uint8_t cycleCountUpdateRequest;
+extern volatile uint32_t cycleCountUpdateValue;
+
+extern volatile uint32_t user_BMS_SerialNumber;
+extern volatile uint8_t user_BMS_SerialNumberUpdateStatus;
+
+#if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
+/*uSD Card data retrieve section start*/
+extern volatile Struct_uSD_Card_Status uSD_Card_MasterStatus;
+extern volatile uint8_t uSD_CardDataRetrievRequestStatus;
+extern volatile int32_t uSD_CardDataRetrieveTimeoutAccumulator;
+/*uSD Card data retrieve section end*/
+#endif /*MICRO_SD_CARD_FEATURE_STATUS*/
+
+extern volatile Struct_EEPROM_User_Config_Data tempUserConfig;
+extern volatile Struct_CAN_Based_ConfigUpdate CAN_Based_ConfigUpdate;
+
+extern volatile uint8_t IgnitionKeyStatus;
+extern volatile uint8_t chargerDetectionFlag;
+extern volatile uint8_t CAN_IgnitionKeySignal;
+extern volatile uint8_t ignitionControlSignalSource;
+
+extern volatile uint8_t chargerConnectionStatus;
+
+extern volatile int8_t configUpdateFrameIndex;
+
+/*written by @HAL_GPIO_EXTI_Rising_Callback, @HAL_GPIO_EXTI_Falling_Callback  and read by @HAL_TIM_PeriodElapsedCallback, @HAL_GPIO_EXTI_Rising_Callback, @HAL_GPIO_EXTI_Falling_Callback, @checkAndUpdate_MOSFET_InitialStatus*/
+volatile uint8_t ignition_1_Status = 0;   /*Ignition switch connected to on-board*/
+/*written by @ HAL_TIM_PeriodElapsedCallback and read by @HAL_TIM_PeriodElapsedCallback, @checkAndUpdate_MOSFET_InitialStatus*/
+volatile uint8_t ignition_2_Status = 0;   /*Ignition switch connected to OLED display*/
+
 void HAL_FDCAN_ErrorCallback(FDCAN_HandleTypeDef *hfdcan)
 {
 
@@ -80,6 +120,7 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 {
 	HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO0, &RxHeader, RxData);
 
+	/*******************CAN Based Charger Section Start********************/
 	if(RxHeader.Identifier == 0x1806B0C0U)
 	{
 		chargerWakeUp 		= RxData[0];
@@ -118,18 +159,232 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 		chargerFaults.outputOverVoltage 		= (RxData[6] >> 1) & 0x1;
 		chargerFaults.outputUnderCurrent 		= (RxData[6] >> 2) & 0x1;
 	}
+	/*******************CAN Based Charger Section End********************/
+	/*******************Firmware Update Section Start********************/
 	else if(RxHeader.Identifier == 0x18000200U)
 	{
-		   firmwareUpdateRequestStatus = 1;
+		if((RxData[0] == 1) && (RxData[3] == 0x0A))
+		{
+			firmwareUpdateRequestStatus = 1;
+		}
+
 	}
-	else if(RxHeader.Identifier == 0x18100000U)
+	/*******************Firmware Update Section end********************/
+
+	/*******************Runtime Configuration Update Section Start********************/
+	if(RxHeader.Identifier == 0x18000203U)
 	{
-		   if((RxData[0] == 0x10) && (RxData[7] == 0x1A) && (RxData[1] <= 100))
-		   {
-				   SOC_UserUpdateRequestValue = RxData[1];
-				   SOC_UserUpdateRequestStatus = 1;
-		   }
+		CAN_Updated_CC_GainStatus = 1;
+		CAN_Updated_CC_GainValue = (float)(((uint32_t)RxData[3] << 24) | ((uint32_t)RxData[2] << 16) | ((uint32_t)RxData[1] << 8) | (uint32_t)RxData[0]) / 1000000;
 	}
+	else if(RxHeader.Identifier == 0x18000204U)
+	{
+		CAN_CC_Gain_ReadRequestStatus = 1;
+	}
+
+	if(RxHeader.Identifier == 0x18100000U)
+	{
+	   if((RxData[0] == 0x10) && (RxData[7] == 0x1A) && (RxData[1] <= 100))
+	   {
+			   SOC_UserUpdateRequestValue = RxData[1];
+			   SOC_UserUpdateRequestStatus = 1;
+	   }
+	}
+	else if(RxHeader.Identifier == 0x18100001U)
+	{
+		cycleCountUpdateRequest = RxData[0];
+		cycleCountUpdateValue = (((uint32_t)RxData[4] << 24) | ((uint32_t)RxData[3] << 16) | ((uint32_t)RxData[2] << 8) | (uint32_t)RxData[1]);
+	}
+	else if(RxHeader.Identifier == 0x18100002U)
+	{
+		if(RxData[0] == 2)
+		{
+			user_BMS_SerialNumberUpdateStatus = 1;
+			user_BMS_SerialNumber = (((uint32_t)RxData[7] << 24) | ((uint32_t)RxData[6] << 16) | ((uint32_t)RxData[5] << 8) | (uint32_t)RxData[4]);
+		}
+		else if(RxData[0] == 1)
+		{
+			ignitionControlSignalSource 		= SIGNAL_FROM_CAN_COMMAND;
+
+			CAN_IgnitionKeySignal 				= RxData[1] & 0x01;
+
+#if (IGITION_ASSERT_ENABLE_FEATURE == FEATURE_ENABLE)
+			ignition_1_Status = (ignitionControlSignalSource == SIGNAL_FROM_GPIO_PIN) ? !IGNITION_1_Get() : CAN_IgnitionKeySignal;
+#else
+			ignition_1_Status = (ignitionControlSignalSource == SIGNAL_FROM_GPIO_PIN) ? IGNITION_1_Get() : CAN_IgnitionKeySignal;
+#endif	/*SIGNAL_CONTROL_THROUGH_SERIAL*/
+			IgnitionKeyStatus = ((ignition_1_Status == 1) && (ignition_2_Status == 1)) ? 1 : 0;
+		}
+
+	}
+	/*******************Runtime Configuration Update Section End********************/
+
+	/*******uSD card data Retrieval functionality section start*******/
+#if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
+	if(RxHeader.Identifier == SD_CARD_SLAVE_STATUS_ID)
+	{
+		uSD_Card_MasterStatus.connectionStatus 		= RxData[0];
+		uSD_Card_MasterStatus.frameAckStatus		= RxData[1];
+		uSD_Card_MasterStatus.dataStatus			= RxData[2];
+		uSD_Card_MasterStatus.days					= RxData[3];
+		uSD_Card_MasterStatus.totalFileSize			= ((uint16_t)RxData[5] << 8) | RxData[4];
+		uSD_Card_MasterStatus.transferedFileSize	= ((uint16_t)RxData[7] << 8) | RxData[6];
+
+		uSD_CardDataRetrievRequestStatus = 1;
+		uSD_CardDataRetrieveTimeoutAccumulator = 0;
+	}
+#endif /*MICRO_SD_CARD_FEATURE_STATUS*/
+	/*******uSD card data Retrieval functionality section end*******/
+
+
+	/*****************Configuration update section start*****************/
+	if(CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 1)
+	{
+		if(RxHeader.Identifier == 0x18100005U)
+		{
+	        tempUserConfig.numberOfCell         	= RxData[0];
+	        tempUserConfig.bms_Ah_Capacity      	= (((uint16_t)RxData[1] << 8) | (uint16_t)RxData[2]);
+	        tempUserConfig.COV_Threshold        	= (((uint16_t)RxData[3] << 8) | (uint16_t)RxData[4]);
+	        tempUserConfig.COV_TriggerDelay     	= RxData[5];
+	        tempUserConfig.COV_RecoveryThreshold	= (((uint16_t)RxData[6] << 8) | (uint16_t)RxData[7]);
+
+	        configUpdateFrameIndex = 0;
+
+	        CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameReceiveStart = 1;
+		}
+		else if(RxHeader.Identifier == 0x18100006U)
+		{
+			tempUserConfig.COV_RecoveryDelay     = (((uint16_t)RxData[0] << 8) | (uint16_t)RxData[1]);
+			tempUserConfig.CUV_Threshold         = (((uint16_t)RxData[2] << 8) | (uint16_t)RxData[3]);
+			tempUserConfig.CUV_TriggerDelay      = *((uint8_t *)&RxData[4]);
+			tempUserConfig.CUV_RecoveryThreshold = (((uint16_t)RxData[5] << 8) | (uint16_t)RxData[6]);
+
+			configUpdateFrameIndex = 1;
+
+			CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameReceiveStart = 1;
+		}
+		else if(RxHeader.Identifier == 0x18100007U)
+		{
+	       	tempUserConfig.cellDeepDischargeThreshold 			= (((uint16_t)RxData[0] << 8) | (uint16_t)RxData[1]);
+	       	tempUserConfig.chargeTerminationMinCellThreshold 	= (((uint16_t)RxData[5] << 8) | (uint16_t)RxData[6]);
+	       	tempUserConfig.OCC_1_TriggerDelay					= RxData[7];
+
+	       	configUpdateFrameIndex = 2;
+
+	        CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameReceiveStart = 1;
+		}
+		else if(RxHeader.Identifier == 0x18100008U)
+		{
+			tempUserConfig.chargeTerminationCurrent	= (((uint16_t)RxData[0] << 8) | (uint16_t)RxData[1]);
+			tempUserConfig.OTC_Threshold         	= RxData[2];
+			tempUserConfig.OTC_RecoveryThreshold 	= RxData[3];
+			tempUserConfig.OTC_TriggerDelay      	= RxData[4];
+			tempUserConfig.OTD_Threshold         	= RxData[5];
+			tempUserConfig.OTD_RecoveryThreshold 	= RxData[6];
+			tempUserConfig.OTD_TriggerDelay      	= RxData[7];
+
+			configUpdateFrameIndex = 3;
+
+	        CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameReceiveStart = 1;
+		}
+		else if(RxHeader.Identifier == 0x18100009U)
+		{
+	        tempUserConfig.OTM_Threshold         = RxData[0];
+	        tempUserConfig.OTM_RecoveryThreshold = RxData[1];
+	        tempUserConfig.OTM_TriggerDelay      = RxData[2];
+	        tempUserConfig.UTC_Threshold         = RxData[3];
+	        tempUserConfig.UTC_RecoveryThreshold = RxData[4];
+	        tempUserConfig.UTC_TriggerDelay      = RxData[5];
+	        tempUserConfig.highTempFaultRecoveryThr  = RxData[6];
+	        tempUserConfig.temperatureSensorMaxIgnore  = RxData[7];
+
+	        configUpdateFrameIndex = 4;
+
+	        CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameReceiveStart = 1;
+		}
+		else if(RxHeader.Identifier == 0x1810000AU)
+		{
+	       	tempUserConfig.UTD_Threshold			= RxData[0];
+			tempUserConfig.UTD_RecoveryThreshold	= RxData[1];
+			tempUserConfig.UTD_TriggerDelay			= RxData[2];
+			tempUserConfig.faultRecoveryDelay		= RxData[3];
+			tempUserConfig.SOV_Threshold			= (((uint16_t)RxData[4] << 8) | (uint16_t)RxData[5]);
+			tempUserConfig.SUV_Threshold			= (((uint16_t)RxData[6] << 8) | (uint16_t)RxData[7]);
+
+			configUpdateFrameIndex = 5;
+
+	        CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameReceiveStart = 1;
+		}
+		else if(RxHeader.Identifier == 0x1810000BU)
+		{
+	        tempUserConfig.CB_maxVoltThreshold   = (((uint16_t)RxData[0] << 8) | (uint16_t)RxData[1]);
+	        tempUserConfig.CB_minVoltThreshold   = (((uint16_t)RxData[2] << 8) | (uint16_t)RxData[3]);
+	        tempUserConfig.CB_startDelta         = RxData[4];
+	        tempUserConfig.CB_stopDelta          = RxData[5];
+	        tempUserConfig.CB_balancingON_Time   = RxData[6];
+	        tempUserConfig.CB_balancingOFF_Time  = RxData[7];
+
+	        configUpdateFrameIndex = 6;
+
+	        CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameReceiveStart = 1;
+		}
+		else if(RxHeader.Identifier == 0x1810000CU)
+		{
+	        tempUserConfig.thermalRunawayMaxTempThreshold   = RxData[0];
+	        tempUserConfig.thermalRunaway_dT_Threshold   	= RxData[1];
+	        tempUserConfig.thermalRunawayTriggerDelay       = (((uint16_t)RxData[2] << 8) | (uint16_t)RxData[3]);
+	        tempUserConfig.highTempFaultThreshold          	= RxData[4];
+	        tempUserConfig.highTempFaultTriggerDelay   		= (((uint16_t)RxData[5] << 8) | (uint16_t)RxData[6]);
+	        tempUserConfig.thermalRunawayRecoveryThreshold  = RxData[7];
+
+	        configUpdateFrameIndex = 7;
+
+	        CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameReceiveStart = 1;
+		}
+		else if(RxHeader.Identifier == 0x1810000DU)
+		{
+	        configUpdateFrameIndex = 8;
+
+	        CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameReceiveStart = 1;
+		}
+		else if(RxHeader.Identifier == 0x1810000EU)
+		{
+	        tempUserConfig.POV_Threshold            = (((uint16_t)RxData[0] << 8) | (uint16_t)RxData[1]);
+	        tempUserConfig.POV_RecoveryThreshold    = (((uint16_t)RxData[2] << 8) | (uint16_t)RxData[3]);
+	        tempUserConfig.PUV_Threshold   			= (((uint16_t)RxData[4] << 8) | (uint16_t)RxData[5]);
+	        tempUserConfig.PUV_RecoveryThreshold    = (((uint16_t)RxData[6] << 8) | (uint16_t)RxData[7]);
+
+			configUpdateFrameIndex = 9;
+
+			CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameReceiveStart = 1;
+		}
+		else if(RxHeader.Identifier == 0x1810000FU)
+		{
+			configUpdateFrameIndex = 10;
+
+			CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameReceiveStart = 1;
+		}
+		else if(RxHeader.Identifier == 0x18100010U)
+		{
+			tempUserConfig.OCD_1_Threshold      = (((uint16_t)RxData[0] << 8) | (uint16_t)RxData[1]);
+			tempUserConfig.OCD_1_TriggerDelay   = RxData[2];
+			tempUserConfig.OCD_2_Threshold   	= (((uint16_t)RxData[3] << 8) | (uint16_t)RxData[4]);
+			tempUserConfig.OCC_2_Threshold   	= (((uint16_t)RxData[5] << 8) | (uint16_t)RxData[6]);
+			tempUserConfig.OCC_1_Threshold 		= RxData[7];
+
+			configUpdateFrameIndex = 11;
+
+			CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameReceiveStart = 1;
+		}
+	}
+
+	if(RxHeader.Identifier == 0x18100020U)
+	{
+		CAN_Based_ConfigUpdate.configurationRequest = RxData[0];
+
+		configUpdateFrameIndex = 0x20;
+	}
+	/*****************Configuration update section end*****************/
 }
 
 volatile uint8_t USART_Data_RX_Temp_Buffer;	/*written by @HAL_UART_RxCpltCallback, @start_BMS and read by @HAL_UART_RxCpltCallback*/
@@ -211,17 +466,9 @@ extern volatile Struct_BQ769xx_Faults BQ_Faults;
 static uint8_t shutDownFlag = 0;   /*Written by @TC0_Handler_Callback , read by @TC0_Handler_Callback*/
 static int32_t shutDownAccumulator = 0;
 
-/*written by @HAL_GPIO_EXTI_Rising_Callback, @HAL_GPIO_EXTI_Falling_Callback  and read by @HAL_TIM_PeriodElapsedCallback, @HAL_GPIO_EXTI_Rising_Callback, @HAL_GPIO_EXTI_Falling_Callback, @checkAndUpdate_MOSFET_InitialStatus*/
-volatile uint8_t ignition_1_Status = 0;   /*Ignition switch connected to on-board*/
-/*written by @ HAL_TIM_PeriodElapsedCallback and read by @HAL_TIM_PeriodElapsedCallback, @checkAndUpdate_MOSFET_InitialStatus*/
-volatile uint8_t ignition_2_Status = 0;   /*Ignition switch connected to OLED display*/
-
 #if (OLED_DISPLAY_FEATURE_STATUS == FEATURE_ENABLE)
 static uint8_t ignition_2_StatusLock  = 0;
 #endif
-
-extern volatile uint8_t IgnitionKeyStatus;
-extern volatile uint8_t chargerDetectionFlag;
 
 extern volatile uint8_t current_DSGFET_Status;
 extern volatile uint8_t new_DSGFET_Status;
@@ -252,10 +499,6 @@ volatile static int32_t BQ_FaultAlertRecoveryAccumulator = -1;
 extern volatile int16_t loopTimeCompensationAccumulator;
 #endif
 
-extern volatile uint8_t IWDG_RelodeStaus;
-static int32_t IWDG_RelodeTimeAccumulator = 0;
-extern IWDG_HandleTypeDef hiwdg;
-
 extern volatile uint8_t reset_BMS_Status;
 
 extern TIM_HandleTypeDef htim3;
@@ -267,7 +510,7 @@ extern volatile int32_t buzzerTurn_ON_TimePeriod;
 /*SD Card related variable section start*/
 static volatile uint8_t FAT_FsCounter = 0;
 /*Written by @HAL_TIM_PeriodElapsedCallback and read by @HAL_TIM_PeriodElapsedCallback, @SD_RxDataBlock, @SD_disk_initialize*/
-volatile uint8_t Timer1, Timer2;
+volatile uint16_t Timer1, Timer2;
 /*Written by @HAL_TIM_PeriodElapsedCallback, @SD_Card_Initialize and read by @SD_Card_Initialize*/
 volatile uint32_t uSD_CardRetryAccumulator;
 extern volatile Struct_Config_File config_File;
@@ -290,12 +533,12 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 
 			if(Timer1 > 0)
 			{
-				Timer1 -= 2;
+				Timer1 -= (Timer1 >= 2) ? 2 : Timer1;
 			}
 
 			if(Timer2 > 0)
 			{
-				Timer2 -= 2;
+				Timer2 -= (Timer2 >= 2) ? 2 : Timer2;
 			}
 		}
 #endif /*MICRO_SD_CARD_FEATURE_STATUS*/
@@ -306,7 +549,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 	{
 		HAL_TIM_Base_Stop_IT(&htim3);
 #if (ADC_SCAN_ALERT_FEATUERE == FEATURE_ENABLE)
-	    if(commandProcessingStatus.BMS_ConfigModeStateStatus == 0)
+	    if((commandProcessingStatus.BMS_ConfigModeStateStatus == 0) && (CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 0))
 	    {
 			/*set the flag to indicate cell voltage scan complete*/
 			BQ_ADC_ScanCompleteFlag = 1;
@@ -321,17 +564,6 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 #if (ADC_SCAN_ALERT_FEATUERE == FEATURE_ENABLE)
 	    BQ_AlertTimeoutAccumulator += 100;	/*LPIT interrupt trigger in every 100 mSec*/
 #else
-
-#if(MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
-	    if(config_File.SD_CardStatus != FR_OK)
-	    {
-	    	uSD_CardRetryAccumulator += 100;
-	    }
-	    else
-	    {
-	    	uSD_CardRetryAccumulator = 0;
-	    }
-#endif /*MICRO_SD_CARD_FEATURE_STATUS*/
 		/******Alert fault recovery section start******/
 		if(BQ_FaultAlertTriggerStatus == 1)
 		{
@@ -370,6 +602,23 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 		}
 		/******Alert fault recovery section end******/
 #endif
+#if(MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
+	    if(config_File.SD_CardStatus != FR_OK)
+	    {
+	    	uSD_CardRetryAccumulator += 100;
+	    }
+	    else
+	    {
+	    	uSD_CardRetryAccumulator = 0;
+	    }
+
+	    /******uSD Card Data Retrieve section start******/
+	    if(uSD_CardDataRetrievRequestStatus == 1)
+	    {
+	    	uSD_CardDataRetrieveTimeoutAccumulator += 100;
+	    }
+	    /******uSD Card Data Retrieve section end******/
+#endif /*MICRO_SD_CARD_FEATURE_STATUS*/
 
 		/******CAN charger frame transmit allow section start******/
 		if(charger_ACK_Status == 0)
@@ -472,10 +721,12 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 	        ignition_2_StatusLock = 1;
 	        ignition_2_Status ^= 1;
 
+#if SIGNAL_CONTROL_THROUGH_SERIAL == FEATURE_DISABLE)
 	        /*check and update final Ignition status*/
 	        ((ignition_1_Status == 1) && (ignition_2_Status == 1)) ? (IgnitionKeyStatus = 1) : (IgnitionKeyStatus = 0);
+#endif /*SIGNAL_CONTROL_THROUGH_SERIAL*/
 
-	        if(commandProcessingStatus.BMS_ConfigModeStateStatus == 0)
+	        if((commandProcessingStatus.BMS_ConfigModeStateStatus == 0) && (CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 0))
 	        {
 	        	if( (dischargeRelatedFaultStatus != 1) & (IgnitionKeyStatus == 1) & (BQ_FaultAlertTriggerStatus == 0))
 				{
@@ -521,7 +772,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 			IWDG_RelodeTimeAccumulator = 0;
 			IWDG_RelodeStaus = 0;
 		}
-		else if( (IWDG_RelodeStaus == 0) && (IWDG_RelodeTimeAccumulator <= 60000))
+		else if((IWDG_RelodeStaus == 0) && (IWDG_RelodeTimeAccumulator <= 60000))
 		{
 			/*Reloads IWDG counter*/
 			hiwdg.Instance->KR = IWDG_KEY_RELOAD;
@@ -558,7 +809,14 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 	    	commandProcessingAccumulator.configUpdateModeTimeoutAccumulator += (commandProcessingAccumulator.configUpdateModeTimeoutAccumulator == -1) ? 1 : 100;
 	    }
 
-	    if((commandProcessingStatus.BMS_ConfigModeStateStatus == 1) && (reset_BMS_Status == 0))
+		/*Timeout handling after partially or corrupted or wrong configuration is received.*/
+		if(CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 1)
+		{
+			CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameTimeoutAccumulator +=
+					(CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameTimeoutAccumulator == -1) ? 1: 100;
+		}
+
+	    if(((CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 1) || (commandProcessingStatus.BMS_ConfigModeStateStatus == 1)) && (reset_BMS_Status == 0))
 	    {
 	    	IWDG_RelodeStaus = 1; /*Set the @IWDG_RelodeStaus if BMS is in config update mode, @PendSV_Handler will not be triggerd, so @IWDG_RelodeStaus can not be updated from @PendSV_Handler*/
 	    }
@@ -574,12 +832,17 @@ void HAL_GPIO_EXTI_Rising_Callback(uint16_t GPIO_Pin)
 	/*check for Ignition pin interrupt*/
 	if(GPIO_Pin == IGNITION_1_Pin)
 	{
-		ignition_1_Status = 1;
+		ignitionControlSignalSource = SIGNAL_FROM_GPIO_PIN;
 
-	    /*check and update final Ignition status*/
+#if (IGITION_ASSERT_ENABLE_FEATURE == FEATURE_ENABLE)
+		ignition_1_Status = (ignitionControlSignalSource == SIGNAL_FROM_GPIO_PIN) ? !IGNITION_1_Get() : CAN_IgnitionKeySignal;
+#else
+		ignition_1_Status = (ignitionControlSignalSource == SIGNAL_FROM_GPIO_PIN) ? IGNITION_1_Get() : CAN_IgnitionKeySignal;
+#endif	/*SIGNAL_CONTROL_THROUGH_SERIAL*/
+
 		IgnitionKeyStatus = ((ignition_1_Status == 1) && (ignition_2_Status == 1)) ? 1 : 0;
 
-	    if(commandProcessingStatus.BMS_ConfigModeStateStatus == 0)
+	    if((commandProcessingStatus.BMS_ConfigModeStateStatus == 0) && (CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 0))
 	    {
 	    	if( (dischargeRelatedFaultStatus != 1) && (IgnitionKeyStatus == 1) && (BQ_FaultAlertTriggerStatus == 0))
 			{
@@ -636,12 +899,17 @@ void HAL_GPIO_EXTI_Falling_Callback(uint16_t GPIO_Pin)
 	/*check for Ignition pin interrupt*/
 	if(GPIO_Pin == IGNITION_1_Pin)
 	{
-		ignition_1_Status = 0;
+		ignitionControlSignalSource = SIGNAL_FROM_GPIO_PIN;
 
-	    /*check and update final Ignition status*/
+#if (IGITION_ASSERT_ENABLE_FEATURE == FEATURE_ENABLE)
+		ignition_1_Status = (ignitionControlSignalSource == SIGNAL_FROM_GPIO_PIN) ? !IGNITION_1_Get() : CAN_IgnitionKeySignal;
+#else
+		ignition_1_Status = (ignitionControlSignalSource == SIGNAL_FROM_GPIO_PIN) ? IGNITION_1_Get() : CAN_IgnitionKeySignal;
+#endif	/*SIGNAL_CONTROL_THROUGH_SERIAL*/
+
 		IgnitionKeyStatus = ((ignition_1_Status == 1) && (ignition_2_Status == 1)) ? 1 : 0;
 
-	    if(commandProcessingStatus.BMS_ConfigModeStateStatus == 0)
+	    if((commandProcessingStatus.BMS_ConfigModeStateStatus == 0) && (CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 0))
 	    {
 	    	if( (dischargeRelatedFaultStatus != 1) && (IgnitionKeyStatus == 1) && (BQ_FaultAlertTriggerStatus == 0))
 			{

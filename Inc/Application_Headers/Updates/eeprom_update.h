@@ -54,26 +54,22 @@
 #define EEEPROM_RUNTIME_PARAM_META_DATA_SECTION_END		(EEEPROM_RUNTIME_PARAM_META_DATA_SECTION_START + (EEEPROM_SOFTWARE_SUB_PAGE_SIZE * 1) - 1)
 /*EEPROM Section 2 end*/
 
-
-//#define EMULATED_EEPROM_FAULT_RING_BUFFER_START       	0x0801F8A0U   /*1216 byte*/
-//#define EMULATED_EEPROM_FAULT_RING_BUFFER_END         	0x0801FD60U
-
-
  typedef struct
  {
-	uint8_t numberOfCell;          		/*Dependency : @activeCells.activeCells*/
-	int32_t bms_Ah_Capacity;
-	int16_t COV_Threshold ;
-	int8_t  COV_TriggerDelay;				/*Dependency : @POV_TriggerDelay*/
+	uint8_t numberOfCell;          			/*Dependencies : @activeCells.activeCells and @configuration.vCell_Mode*/
+	int32_t bms_Ah_Capacity;				/*Dependencies : @BMS_Max_Ah_Capacity, @BMS_Initial_Ah_Capacity*/
+	int16_t COV_Threshold;					/*Dependencies : @COV_FaultConfig.faultThreshold, @prot_COV.threshold, @cali_VCellOffset.VCellOffset*/
+	int8_t  COV_TriggerDelay;				/*Dependencies : @COV_FaultConfig.faultTriggerDelay, @POV_FaultConfig.POV_TriggerDelay*/
 	int16_t COV_RecoveryThreshold;			/*Dependencies : @COV_FaultConfig.recoveryThreshold_1 and @COV_FaultConfig.recoveryThreshold_2*/
 
-	int16_t COV_RecoveryDelay;
-	int16_t CUV_Threshold;					/*Dependency : @PUV_TriggerDelay*/
-	int8_t  CUV_TriggerDelay;
+	int16_t COV_RecoveryDelay;				/*Dependencies : @COV_FaultConfig.recoveryDelay_1 and @COV_FaultConfig.recoveryDelay_2*/
+	int16_t CUV_Threshold;					/*Dependencies : @CUV_FaultConfig.faultThreshold */
+	int8_t  CUV_TriggerDelay;				/*Dependencies : @CUV_FaultConfig.faultTriggerDelay, @PUV_FaultConfig.faultTriggerDelay*/
 	int16_t CUV_RecoveryThreshold;			/*Dependencies : @CUV_FaultConfig.recoveryThreshold_1 and @CUV_FaultConfig.recoveryThreshold_2*/
 
-	int16_t cellDeepDischargeThreshold;	/*power shutdown*/
+	int16_t cellDeepDischargeThreshold;		/*power shutdown*/
 	int16_t chargeTerminationMinCellThreshold;
+	uint8_t OCC_1_TriggerDelay;
 
 	int32_t chargeTerminationCurrent;
 	int8_t  OTC_Threshold;
@@ -89,65 +85,49 @@
 	int8_t  UTC_Threshold;
 	int8_t  UTC_RecoveryThreshold;
 	int16_t UTC_TriggerDelay;
+	int8_t highTempFaultRecoveryThr;
+	uint8_t temperatureSensorMaxIgnore;
 
 	int8_t  UTD_Threshold ;
 	int8_t  UTD_RecoveryThreshold;
 	int16_t UTD_TriggerDelay;
 	int16_t faultRecoveryDelay;    	/*Dependencies : @OTC_Config.recoveryDelay_1, @OTC_Config.recoveryDelay_2, @OTD_Config.recoveryDelay_1,
 									 *  @OTD_Config.recoveryDelay_2, @OTF_Config.recoveryDelay_1, @OTF_Config.recoveryDelay_2, @UTC_Config.recoveryDelay_1,
-									 @UTC_Config.recoveryDelay_2, @UTD_Config.recoveryDelay_1, @UTD_Config.recoveryDelay_2*/
+									 @UTC_Config.recoveryDelay_2, @UTD_Config.recoveryDelay_1, @UTD_Config.recoveryDelay_2, @PUV_DOD_ControlFaultConfig, @non_CAN_ChargerFaultConfig*/
 	int16_t SOV_Threshold;
 	int16_t SUV_Threshold;
 
-	int16_t charge_CB_maxVoltThreshold;	/*dependency : @cellBalanceConfig*/
-	int16_t charge_CB_minVoltThreshold;	/*dependency : @cellBalanceConfig*/
-	int8_t  charge_CB_startDelta;		/*dependency : @cellBalanceConfig*/
-	int8_t  charge_CB_stopDelta;		/*dependency : @cellBalanceConfig*/
-	int8_t  charge_CB_balancingON_Time; /*dependency : @cellBalanceConfig*/
-	int8_t  charge_CB_balancingOFF_Time;/*dependency : @cellBalanceConfig*/
+	int16_t CB_maxVoltThreshold;	/*dependency : @cellBalanceConfig*/
+	int16_t CB_minVoltThreshold;	/*dependency : @cellBalanceConfig*/
+	int8_t  CB_startDelta;			/*dependency : @cellBalanceConfig*/
+	int8_t  CB_stopDelta;			/*dependency : @cellBalanceConfig*/
+	int8_t  CB_balancingON_Time; 	/*dependency : @cellBalanceConfig*/
+	int8_t  CB_balancingOFF_Time;	/*dependency : @cellBalanceConfig*/
 
-	int16_t relax_CB_maxVoltThreshold;	/*dependency : @cellBalanceConfig*/
-	int16_t relax_CB_minVoltThreshold;	/*dependency : @cellBalanceConfig*/
-	int8_t relax_CB_startDelta;			/*dependency : @cellBalanceConfig*/
-	int8_t relax_CB_stopDelta;			/*dependency : @cellBalanceConfig*/
-	int8_t relax_CB_balancingON_Time;   /*dependency : @cellBalanceConfig*/
-	int8_t relax_CB_balancingOFF_Time;  /*dependency : @cellBalanceConfig*/
-
-	int32_t chargeToIdleTimeout;
-	int32_t idleafterChargeToIdleTimeout;
-	int16_t idleAfterChargeToidleVoltageSwitch;
-	int32_t idleAfterChargebalancingTimeout;
-
-	uint32_t currentgain;      			/*dependency : @cali_Current.capacityGain*/
-	int8_t cellVoltageOffset;
-	int16_t cycleCountOffset;
+	uint8_t thermalRunawayMaxTempThreshold;
+	uint8_t thermalRunaway_dT_Threshold;
+	uint16_t thermalRunawayTriggerDelay;
+	uint8_t highTempFaultThreshold;
+	uint16_t highTempFaultTriggerDelay;
+	uint8_t thermalRunawayRecoveryThreshold;
 
 	int32_t POV_Threshold;
 	int32_t POV_RecoveryThreshold;
-
 	int32_t PUV_Threshold;
 	int32_t PUV_RecoveryThreshold;
-
-	uint32_t BMS_SerialNumber;
-	uint16_t BMS_ConfigUpdateCount;	/*Read Only parameter*/
-	uint16_t BMS_SoftwareVersion;	/*Read Only parameter*/
 
 	uint16_t OCD_1_Threshold;
 	uint8_t OCD_1_TriggerDelay;
 	uint16_t OCD_2_Threshold;
-	uint16_t chargeOverCurrent;
-
-	int16_t chargerCurrentLimitMaxCellThreshold;
-	uint8_t chargeOverCurrentTriggerDelayLevel_1;
-	uint8_t chargeOverCurrentThresholdLevel_1;
-	uint16_t CAN_BasedChargerSetVoltage;
+	uint16_t OCC_2_Threshold;
+	uint8_t OCC_1_Threshold;
 
  }Struct_EEPROM_User_Config_Data;
 
  typedef struct
  {
 	uint8_t userConfigData_CRC8;
-	uint8_t userConfigUpdateStatus;    /*255: means config is not updated, 1: means config is updated*/
+	uint8_t userConfigUpdateStatus;    /*0xFF: means config is not updated, 1: means config is updated*/
 	uint16_t userConfigUpdateAccumulator;
 	uint8_t userConfigMetadata_CRC8;
 
@@ -157,6 +137,9 @@
  {
 	uint32_t BMS_AccumulatedCycleCount;
 	uint32_t BMS_restartCount;
+	uint8_t CAN_Updated_CC_GainStatus;
+	float CAN_Updated_CC_GainValue;
+	uint32_t BMS_SerialNumber;
 
  } Struct_EEPROM_Runtime_Parameter_Data;
 

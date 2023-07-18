@@ -59,4 +59,15 @@ SW version **2.11.20.5.S** feature list
 40. SOC upgaradation though CAN Communication.
 41. Through CAN BMS can be restarted.
 
+SW version **3.0.0.6.S** feature list
+---------------------------------------
+1. Variable PUV controlled DOD feature is implemented.
+2. Ah based charge termination is implemented.
+3. CC-CV charge control feature is implemented and disabled by default.
+4. Failure temperature sensor detection and compensation feature is implemented.
+5. CAN based configuration update & parameter update feature is implemented.
+6. Ignition control from CAN feature is implemented.
+7. Filter current feature is implmented and disabled by default.
+8. Cycle count based SOH feature is implemented.
+9. NON CAN based charger fault is implemented.
 

@@ -5,9 +5,9 @@
  *      Author: Admin
  */
 
+#include <temperature_sensor_update.h>
 #include "main.h"
 #include "peripherals.h"
-#include "bq769xx_temperature_sensor_update.h"
 
 /***********************************LOOK UP TABLE***************************************/
 
@@ -143,6 +143,200 @@ extern ADC_HandleTypeDef hadc1;
 
 int16_t BQ_TemperatureGain[2] = {1014/*less than equal 50 C*/, 1056/*greater than 52 C*/};
 int16_t ST_TemperatureGain[2] = {1082/*less than equal 46 C*/, 1178/*greater than 46 C*/};
+
+/****************Failure sensor warning section start**********************/
+/*Written by @readUserConfigAndUpdateTo_BMS_Configuration and read by @temperatureSensorFailureWarningAndValueCompensation*/
+volatile uint8_t temperatureSensorMaxIgnore = TEMPERATURE_SENSOR_WARNING_MAX_IGNORE;
+
+volatile uint8_t BMS_WarningFalg = 0;
+
+static uint8_t failureSensorCounter, WorkingSensorCounter, failureSensorReplacedCounter;
+static int16_t averageCellTemp;
+
+/*Written by @temperatureSensorFailureWarningAndValueCompensation and read by @temperatureSensorFailureWarningAndValueCompensation, @send_BMS_DataToClientThrough_CAN*/
+volatile uint8_t cellTemperatureSensorFailureEventCounter[TOTAL_TEMP_SENSOR - 1];
+volatile uint8_t FET_TemperatureSensorFailureEventCounter;
+
+static int32_t	temperatureSensorWarningTriggerAaccumulator[TOTAL_TEMP_SENSOR - 1] = {-1, -1, -1, -1, -1};
+static int32_t	temperatureSensorWarningRecoverAaccumulator[TOTAL_TEMP_SENSOR - 1] = {-1, -1, -1, -1, -1};
+
+volatile int16_t tmperatureFluctuationTrackerRingBuffer[TOTAL_TEMP_SENSOR - 1][FAILURE_SENSOR_RING_BUFFER_LOOP_COUNT];
+volatile int16_t tmperatureFluctuationAccumulatorBuffer[TOTAL_TEMP_SENSOR - 1];
+volatile int16_t tmperatureSensorPreviousValue[TOTAL_TEMP_SENSOR - 1];
+volatile uint8_t ringBufferIndexPointer;
+
+static int32_t	MOSFET_TemperatureSensorWarningTriggerAaccumulator = -1;
+static int32_t	MOSFET_TemperatureSensorWarningRecoverAaccumulator = -1;
+
+/*Written by @temperatureSensorFailureWarningAndValueCompensation and read by @send_BMS_DataToClientThrough_CAN*/
+volatile int16_t MOSFET_TemperatureActualValue;
+
+extern volatile float filteredCurrentValue;
+
+void analyzeCellTemperatureSensorPartialFailure(const int16_t temperatureArray[])
+{
+
+	/*Ring buffer index update*/
+    ringBufferIndexPointer = (ringBufferIndexPointer >= FAILURE_SENSOR_RING_BUFFER_LOOP_COUNT) ? 0 : ringBufferIndexPointer;
+
+    for(uint8_t counter = 0; counter < (TOTAL_TEMP_SENSOR - 1)/*As one sensor is used for MOSFET*/; counter ++)
+	{
+	    /*Present negative spikes is verified*/
+	    tmperatureFluctuationTrackerRingBuffer[counter][ringBufferIndexPointer] = ((tmperatureSensorPreviousValue[counter] - temperatureArray[counter]) > 0) ?
+	        (tmperatureSensorPreviousValue[counter] - temperatureArray[counter]) : 0;
+
+	    tmperatureFluctuationAccumulatorBuffer[counter] = 0;
+	    for(uint8_t counter2 = 0; counter2 < FAILURE_SENSOR_RING_BUFFER_LOOP_COUNT; counter2 ++)
+	    {
+	        tmperatureFluctuationAccumulatorBuffer[counter] += tmperatureFluctuationTrackerRingBuffer[counter][counter2];
+	    }
+
+	    /*Previous cell temperature value is updated*/
+	    tmperatureSensorPreviousValue[counter] = temperatureArray[counter];
+	}
+
+	ringBufferIndexPointer++;
+}
+
+void temperatureSensorFailureWarningAndValueCompensation(int16_t temperatureArray[], Struct_Tempearature_In_Celsius * temperatureInCelsius, int32_t loopSpeed)
+{
+
+    analyzeCellTemperatureSensorPartialFailure((const int16_t *)temperatureArray);
+
+    /*Loop below is used to check & detect warning if any sensor get failed and also recovered from the warning if any sensor shows correct value*/
+	for(volatile uint8_t counter = 0; counter < (TOTAL_TEMP_SENSOR - 1)/*As one sensor is used for MOSFET*/; counter ++)
+	{
+		/*If warning is not triggered, then code below will find & trigger the warning*/
+		if(((BMS_WarningFalg >> counter) & 0x01) == 0)
+		{
+			if((temperatureArray[counter] <= FAILURE_SENSOR_ABSOLUTE_VALUE) || (tmperatureFluctuationAccumulatorBuffer[counter] >= FAILURE_SENSOR_NEGATIVE_FLUCTUATION_ACCM_THR))
+			{
+				temperatureSensorWarningTriggerAaccumulator[counter] += (temperatureSensorWarningTriggerAaccumulator[counter] == -1) ? 1 : loopSpeed;
+
+				if((temperatureSensorWarningTriggerAaccumulator[counter] >= (int32_t)TEMPERATURE_SENSOR_WARNING_TRIGGER_DELAY) ||
+				    (tmperatureFluctuationAccumulatorBuffer[counter] >= FAILURE_SENSOR_NEGATIVE_FLUCTUATION_ACCM_THR))
+				{
+					temperatureSensorWarningTriggerAaccumulator[counter] = -1;
+					BMS_WarningFalg |= 1 << counter;
+					failureSensorCounter++;
+
+					if(cellTemperatureSensorFailureEventCounter[counter] < 250)
+					{
+						cellTemperatureSensorFailureEventCounter[counter] += 1;
+					}
+
+				}
+			}
+			else if(temperatureSensorWarningTriggerAaccumulator[counter] != -1)
+			{
+			    (temperatureSensorWarningTriggerAaccumulator[counter] > -1) ? (temperatureSensorWarningTriggerAaccumulator[counter] -= loopSpeed) : (temperatureSensorWarningTriggerAaccumulator[counter] = -1);
+			}
+		}
+		/*If warning is triggered, then code below will find & recover from the warning*/
+		else
+		{
+			if(temperatureArray[counter] >= (maxCellTemperature - (int16_t)FAILURE_SENSOR_RECOVERY_OFFSET_WITH_MAX_CELL))
+			{
+				temperatureSensorWarningRecoverAaccumulator[counter] += (temperatureSensorWarningRecoverAaccumulator[counter] == -1) ? 1 : loopSpeed;
+
+				if(temperatureSensorWarningRecoverAaccumulator[counter] >= (int32_t)TEMPERATURE_SENSOR_WARNING_RECOVERY_DELAY)
+				{
+					temperatureSensorWarningRecoverAaccumulator[counter] = -1;
+					BMS_WarningFalg &= ~(1 << counter);
+					failureSensorCounter--;
+				}
+			}
+			else if(temperatureSensorWarningRecoverAaccumulator[counter] != -1)
+			{
+				temperatureSensorWarningRecoverAaccumulator[counter] = -1;
+			}
+		}
+	}
+
+    /*Average temperature sensor value is calculated only from working cell temperature sensors*/
+	averageCellTemp = 0;
+	WorkingSensorCounter = 0;
+	for(volatile uint8_t counter = 0; counter < (TOTAL_TEMP_SENSOR - 1)/*As one sensor is used for MOSFET*/; counter ++)
+	{
+        if((((BMS_WarningFalg >> counter) & 0x01) == 0) && (temperatureArray[counter] > FAILURE_SENSOR_ABSOLUTE_VALUE))
+		{
+		    WorkingSensorCounter++;
+			averageCellTemp += temperatureArray[counter];
+		}
+	}
+
+	if(WorkingSensorCounter > 0)
+	{
+	    averageCellTemp /= WorkingSensorCounter;
+    }
+    else
+    {
+        /*averageCellTemp = -25;*/
+    	averageCellTemp = 25;
+    }
+
+    /*Failure sensor value is replaced by average cell temperature sensor value*/
+    failureSensorReplacedCounter = 0;
+	for(volatile uint8_t counter = 0; counter < (TOTAL_TEMP_SENSOR - 1)/*As one sensor is used for MOSFET*/; counter ++)
+	{
+        if(((BMS_WarningFalg >> counter) & 0x01) == 1)
+        {
+            if(failureSensorReplacedCounter < temperatureSensorMaxIgnore)
+            {
+                temperatureArray[counter] = averageCellTemp;
+                failureSensorReplacedCounter++;
+            }
+        }
+	}
+
+	/*Special case for MOSFET sensor*/
+	MOSFET_TemperatureActualValue = temperatureInCelsius->BQ_TS3_Temp;
+
+	if(((BMS_WarningFalg >> 6) & 0x01) == 0)
+	{
+		if((temperatureInCelsius->BQ_TS3_Temp <= FAILURE_SENSOR_ABSOLUTE_VALUE))
+		{
+			MOSFET_TemperatureSensorWarningTriggerAaccumulator += (MOSFET_TemperatureSensorWarningTriggerAaccumulator == -1) ? 1 : loopSpeed;
+
+			if(MOSFET_TemperatureSensorWarningTriggerAaccumulator >= (int32_t)TEMPERATURE_SENSOR_WARNING_TRIGGER_DELAY)
+			{
+				MOSFET_TemperatureSensorWarningTriggerAaccumulator = -1;
+				BMS_WarningFalg |= (1 << 6);
+
+				if(FET_TemperatureSensorFailureEventCounter < 250)
+				{
+					FET_TemperatureSensorFailureEventCounter += 1;
+				}
+			}
+		}
+		else if(MOSFET_TemperatureSensorWarningTriggerAaccumulator != -1)
+		{
+		    (MOSFET_TemperatureSensorWarningTriggerAaccumulator > -1) ? (MOSFET_TemperatureSensorWarningTriggerAaccumulator -= loopSpeed) : (MOSFET_TemperatureSensorWarningTriggerAaccumulator = -1);
+		}
+	}
+	else
+	{
+		if(temperatureInCelsius->BQ_TS3_Temp >= (temperatureInCelsius->BQ_InternalTemp - (int16_t)10))
+		{
+			MOSFET_TemperatureSensorWarningRecoverAaccumulator += (MOSFET_TemperatureSensorWarningRecoverAaccumulator == -1) ? 1 : loopSpeed;
+
+			if(MOSFET_TemperatureSensorWarningRecoverAaccumulator >= (int32_t)TEMPERATURE_SENSOR_WARNING_RECOVERY_DELAY)
+			{
+				MOSFET_TemperatureSensorWarningRecoverAaccumulator = -1;
+				BMS_WarningFalg &= ~(1 << 6);
+			}
+		}
+		else if(MOSFET_TemperatureSensorWarningRecoverAaccumulator != -1)
+		{
+			MOSFET_TemperatureSensorWarningRecoverAaccumulator = -1;
+		}
+
+		/*Replace the value with Internal + 18 degree*/
+		//temperatureInCelsius->BQ_TS3_Temp = temperatureInCelsius->BQ_InternalTemp + 18;
+		temperatureInCelsius->BQ_TS3_Temp = (((temperatureInCelsius->BQ_InternalTemp >= 49) && (temperatureInCelsius->BQ_InternalTemp <= 55)) ? 52: temperatureInCelsius->BQ_InternalTemp) + ((0.13 * ((filteredCurrentValue < 0) ? (filteredCurrentValue * -1) / 1000 : filteredCurrentValue / 1000)) + 5);
+	}
+}
+/****************Failure sensor warning section end**********************/
 
 static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * temperatureInCelsius)
 {
@@ -322,13 +516,30 @@ static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * 
 
 	tmperatureOffsetAndGainCalibration(temperatureInCelsius);
 
+	temperatureInCelsius->BQ_HDQ_Temp = (temperatureInCelsius->BQ_HDQ_Temp > (int16_t)127) ? 127 :
+										((temperatureInCelsius->BQ_HDQ_Temp < (int16_t)-25) ? -25 : temperatureInCelsius->BQ_HDQ_Temp);
+	temperatureInCelsius->BQ_CFETOFF_Temp = (temperatureInCelsius->BQ_CFETOFF_Temp > (int16_t)127) ? 127 :
+										((temperatureInCelsius->BQ_CFETOFF_Temp < (int16_t)-25) ? -25 : temperatureInCelsius->BQ_CFETOFF_Temp);
+	temperatureInCelsius->BQ_TS1_Temp = (temperatureInCelsius->BQ_TS1_Temp > (int16_t)127) ? 127 :
+										((temperatureInCelsius->BQ_TS1_Temp < (int16_t)-25) ? -25 : temperatureInCelsius->BQ_TS1_Temp);
+	temperatureInCelsius->BQ_TS3_Temp = (temperatureInCelsius->BQ_TS3_Temp > (int16_t)127) ? 127 :
+										((temperatureInCelsius->BQ_TS3_Temp < (int16_t)-25) ? -25 : temperatureInCelsius->BQ_TS3_Temp);
+	temperatureInCelsius->controller_TS1_Temp = (temperatureInCelsius->controller_TS1_Temp > (int16_t)127) ? 127 :
+										((temperatureInCelsius->controller_TS1_Temp < (int16_t)-25) ? -25 : temperatureInCelsius->controller_TS1_Temp);
+	temperatureInCelsius->controller_TS2_Temp = (temperatureInCelsius->controller_TS2_Temp > (int16_t)127) ? 127 :
+										((temperatureInCelsius->controller_TS2_Temp < (int16_t)-25) ? -25 : temperatureInCelsius->controller_TS2_Temp);
+	temperatureInCelsius->controller_TS3_Temp = (temperatureInCelsius->controller_TS3_Temp > (int16_t)127) ? 127 :
+										((temperatureInCelsius->controller_TS3_Temp < (int16_t)-25) ? -25 : temperatureInCelsius->controller_TS3_Temp);
+
 	/*store all cell temperature in one array to find minimum and maximum temperature*/
-	temperatureArray[0] = temperatureInCelsius->BQ_CFETOFF_Temp;
-	temperatureArray[1] = temperatureInCelsius->BQ_TS1_Temp;
-	temperatureArray[2] = temperatureInCelsius->BQ_HDQ_Temp;
+	temperatureArray[0] = temperatureInCelsius->BQ_HDQ_Temp;
+	temperatureArray[1] = temperatureInCelsius->BQ_CFETOFF_Temp;
+	temperatureArray[2] = temperatureInCelsius->BQ_TS1_Temp;
 	temperatureArray[3] = temperatureInCelsius->controller_TS1_Temp;
 	temperatureArray[4] = temperatureInCelsius->controller_TS2_Temp;
 	temperatureArray[5] = temperatureInCelsius->controller_TS3_Temp;
+
+	temperatureSensorFailureWarningAndValueCompensation(temperatureArray, temperatureInCelsius, loopSpeed);
 
 	/*find minimum and maximum temperature*/
 	for(volatile uint8_t counter = 0; counter < (TOTAL_TEMP_SENSOR - 1)/*As one sensor is used for MOSFET*/; counter ++)
@@ -372,57 +583,71 @@ static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * 
 	return 0;
  }
 
-int32_t convertDataIntoVolt(int32_t ADC_Value)
-{
-	int32_t voltage;
+ int32_t convertDataIntoVolt(int32_t ADC_Value)
+ {
+ 	int32_t voltage;
 
-	voltage = ((double)ADC_Value * (double)BQ_ADC_LSB_COUNT_ADCIN_MEASUREMENT) / 1000;    /*multiply 1000 to convert to millivolt*/
+ 	voltage = ((double)ADC_Value * (double)BQ_ADC_LSB_COUNT_ADCIN_MEASUREMENT) / 1000;    /*multiply 1000 to convert to millivolt*/
 
-	return voltage;
-}
+ 	return voltage;
+ }
 
-int32_t getResistanceFromVolt(int32_t dataInVolt)
-{
-	int32_t thermResister;
+ int32_t getResistanceFromVolt(int32_t dataInVolt)
+ {
+ 	int32_t thermResister;
 
-	/*Voltage divider formula for sense resistor connect to ground and pull up resistor is connected to positive terminal*/
-	thermResister = (PULL_UP_RESISTOR * (((EXTERNAL_REF_VOLTAGE * 1000) / (EXTERNAL_REF_VOLTAGE - dataInVolt)) - (1 * 1000))) / 1000;		// multiplying 1000 & dividing 1000 for getting the accuracy in division, so in total result there will be no change
+ 	/*To protect from overflow*/
+ 	if(dataInVolt >= EXTERNAL_REF_VOLTAGE)
+ 	{
+ 		dataInVolt = dataInVolt - 5;
+ 	}
 
-	return thermResister;
-}
-int32_t getTemperatureFromResistance(int32_t thermResister)
-{
-	int32_t  centigradeValue, i,checkTable = 0;     //y=m*x+b is the equation for two point from a line.
-	int32_t b = 0, m1 = 0;
-	for(i = 0; i < 32; i++)		//32 is the limit because final index is 33 and calculate 2 data at a time.so in 32 index we will check 32 and 33 index value
-    {
-        if(	( thermResister < resisterTable[i] ) && ( thermResister > resisterTable[i+1] )	)	//check the range in Lookup table
-        {
-            /*get slope m=y2-y1/x2-x1, but calculate m1=1/m for accuracy in our calculation*/
-            m1 =(resisterTable[i] - resisterTable[i+1]) / (tempTable[i] - tempTable[i+1]);
+ 	/*Voltage divider formula for sense resistor connect to ground and pull up resistor is connected to positive terminal*/
+ 	thermResister = (PULL_UP_RESISTOR * (((EXTERNAL_REF_VOLTAGE * 1000) / (EXTERNAL_REF_VOLTAGE - dataInVolt)) - (1 * 1000))) / 1000;		// multiplying 1000 & dividing 1000 for getting the accuracy in division, so in total result there will be no change
 
-            /*get interface b=y-m*x; but multiply 10 for getting accuracy*/
-            b = (tempTable[i] * 10)-((resisterTable[i] * 10) / m1);
+ 	thermResister = thermResister - 100; /*ESD resistance value is subtracted*/
 
-            /*Convert centigrade into deci-centigrade*/
-            centigradeValue = ( ((thermResister * 10) / m1) + b);
+ 	/*To avoid negative resistance value*/
+ 	if(thermResister < (int32_t)0)
+ 	{
+ 		thermResister = 1;
+ 	}
 
-            /*Make checkTable equal to 1 to indicate that correct data is received*/
-            checkTable = 1;
+ 	return thermResister;
+ }
+ int32_t getTemperatureFromResistance(int32_t thermResister)
+ {
+ 	int32_t  centigradeValue, i,checkTable = 0;     //y=m*x+b is the equation for two point from a line.
+ 	int32_t b = 0, m1 = 0;
+ 	for(i = 0; i < 32; i++)		//32 is the limit because final index is 33 and calculate 2 data at a time.so in 32 index we will check 32 and 33 index value
+     {
+         if(	( thermResister < resisterTable[i] ) && ( thermResister > resisterTable[i+1] )	)	//check the range in Lookup table
+         {
+             /*get slope m=y2-y1/x2-x1, but calculate m1=1/m for accuracy in our calculation*/
+             m1 =(resisterTable[i] - resisterTable[i+1]) / (tempTable[i] - tempTable[i+1]);
 
-            break;		//Break the loop after getting data from lookup table
-        }
-    }
-    if(checkTable == 0)
-    {
-        if(thermResister > 337503)
-        {
-            centigradeValue = -1280;		//If we receive wrong value then we give our predefined value to check error in output.
-        }
-        else
-        {
-            centigradeValue = 1280;		//If we receive wrong value then we give our predefined value to check error in output.
-        }
-    }
-    return centigradeValue;
-}
+             /*get interface b=y-m*x; but multiply 10 for getting accuracy*/
+             b = (tempTable[i] * 10)-((resisterTable[i] * 10) / m1);
+
+             /*Convert centigrade into deci-centigrade*/
+             centigradeValue = ( ((thermResister * 10) / m1) + b);
+
+             /*Make checkTable equal to 1 to indicate that correct data is received*/
+             checkTable = 1;
+
+             break;		//Break the loop after getting data from lookup table
+         }
+     }
+     if(checkTable == 0)
+     {
+         if(thermResister > 337503)
+         {
+             centigradeValue = -250;		//If we receive wrong value then we give our predefined value to check error in output.
+         }
+         else
+         {
+             centigradeValue = 1270;		//If we receive wrong value then we give our predefined value to check error in output.
+         }
+     }
+     return centigradeValue;
+ }

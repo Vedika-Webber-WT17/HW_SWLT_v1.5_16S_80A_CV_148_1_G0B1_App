@@ -38,13 +38,6 @@ typedef struct
 
 }Struct_Client_Data;
 
-typedef enum
-{
-	FRAME_CYCLE_1	= 0,
-	FRAME_CYCLE_2	= 1
-
-} BMS_CAN_Frame_Cycle;
-
 typedef struct
 {
 	uint8_t hardwareFault;
@@ -61,9 +54,23 @@ typedef struct
 
 }Struct_Charger_Faults;
 
-int16_t charger_CAN_CommunicationSetup(void);
+typedef struct
+{
+	uint8_t CAN_BasedConfigUpdateEachFrameStatus[CAN_BASED_CONFIG_UPDATE_TOTAL_FRAME];
+	uint8_t CAN_BasedConfigUpdateFrameCounter;
+	uint8_t CAN_BasedConfigUpdateFrameReceiveStart;
+	int32_t CAN_BasedConfigUpdateFrameTimeoutAccumulator;
+	uint8_t commandProcessingError;
+	uint8_t configurationRequest;
+	uint8_t enterConfigurationUpdateModeStatus;
+	uint8_t frameAnalyzeLockStatus;
+}Struct_CAN_Based_ConfigUpdate;
 
-int16_t send_BMS_DataToClientThrough_CAN(void);
+int16_t charger_CAN_Communication(void);
+
+int16_t serial_CAN_Communication(int32_t);
+
+void update_BMS_ConfigurationThrough_CAN(void);
 #endif /*CAN_PROTOCOL_FEATURE_STATUS*/
 
 #endif /* INC_APPLICATION_HEADERS_UPDATES_BMS_SERIAL_CAN_COMMUNICATION_UPDATE_H_ */

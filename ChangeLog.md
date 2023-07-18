@@ -35,5 +35,16 @@ SW version **2.11.20.5.S** change list
 8. CAN matrix is modified.
 9. Ignition key bug is fixed.
 
-
+SW version **3.0.0.6.S** change list
+-------------------------------------
+1. dT/dt feature is removed.
+2. EEPROM cycle count update changed from 10 cycle to 5 cycle.
+3. MOSFET temperature fault threshold is modified from 85 to 90 degree.
+4. Internal temperature fault threshold is modified from 75 to 85 degree.
+5. Configuration storage format is modified in EEPROM section.
+6. BMS unique ID & current calibration can be modified from CAN.
+7. UART frame & CAn frame is improvised.
+8. uSD card timer1 & timer2 data type is modified from uint8_t to uint16_t.
+9. Buzzer beeping frequency is modified.
+10. Cell voltage & balancing status is printed sequentially i.e. for 14S BMS, C15 & C16 will be 0V & 0V.
 

@@ -11,8 +11,7 @@ volatile int32_t buzzerTurn_OFF_TimePeriod = PF_BUZZER_OFF_TIME;
 
 extern volatile int16_t maxCellTemperature, minCellTemperature;
 extern volatile uint8_t thermalRunawayStatus;
-extern volatile uint8_t temp_60_Alarm_FaultStatus;
-extern volatile uint8_t changeInTemperatureDetectionStatus;
+extern volatile uint8_t highTemperatureAlarmStatus;
 
 void permanentFailAndSafetyStatus_LED_And_Buzzer_Indication(Struct_BQ769xx_Faults *BQ_Faults)
 {
@@ -27,23 +26,22 @@ void permanentFailAndSafetyStatus_LED_And_Buzzer_Indication(Struct_BQ769xx_Fault
 		buzzerTurn_ON_TimePeriod  = PF_BUZZER_ON_TIME;
 		buzzerTurn_OFF_TimePeriod = PF_BUZZER_OFF_TIME;
 	}
-	else if((maxCellTemperature >= THERMAL_RUNAWAY_LEVEL_2_TEMP_THRSHLD) || thermalRunawayStatus || changeInTemperatureDetectionStatus || ((maxCellTemperature - minCellTemperature) >= (int16_t)THERMAL_RUNAWAY_FAULT_DELTA_TEMP_THR))
+	else if((maxCellTemperature >= THERMAL_RUNAWAY_MAX_TEMP_THRSHLD) || thermalRunawayStatus || ((maxCellTemperature - minCellTemperature) >= (int16_t)THERMAL_RUNAWAY_DELTA_TEMP_THR))
 	{
 		PF_BuzzerAlertFlag = 1;
-		buzzerTurn_ON_TimePeriod  = 500;
-		buzzerTurn_OFF_TimePeriod = 2000;
+		buzzerTurn_ON_TimePeriod  = 375;
+		buzzerTurn_OFF_TimePeriod = 1125;
 	}
-	/*else if(maxCellTemperature >= (int16_t)AUDIO_VISUAL_ALARM_60_DEGREE_TEMP_THRSHLD)*/
-	else if(temp_60_Alarm_FaultStatus == 1)
+	else if(highTemperatureAlarmStatus == 1)
 	{
 		PF_BuzzerAlertFlag = 1;
-		buzzerTurn_ON_TimePeriod  = 500;
-		buzzerTurn_OFF_TimePeriod = 5000;
+		buzzerTurn_ON_TimePeriod  = 1250;
+		buzzerTurn_OFF_TimePeriod = 3750;
 	}
 	else
 	{
 		PF_BuzzerAlertFlag = 0;
 		buzzerTurn_ON_TimePeriod = 0;
-		buzzerTurn_OFF_TimePeriod = 3600000;/*Very high time OFF period to avoid false alarm in case any bug is there*/
+		buzzerTurn_OFF_TimePeriod = PF_BUZZER_OFF_TIME;
 	}
 }

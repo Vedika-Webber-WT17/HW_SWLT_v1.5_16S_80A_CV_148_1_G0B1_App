@@ -5,6 +5,7 @@
  *      Author: Admin
  */
 
+
 #include "main.h"
 #include "bms_config.h"
 #include "fault_and_recovery.h"
@@ -12,17 +13,28 @@
 #include "state_update.h"
 #include "cellbalancing_update.h"
 #include "bms_serial_can_communication_update.h"
-#include "bq769xx_temperature_sensor_update.h"
 #include "charge_termination_update.h"
+#include "temperature_sensor_update.h"
 #include "sd_card_update.h"
+#include "can_charger_cv_control_loop_update.h"
+#include "eeprom_update.h"
+#include "bq769xx_data_memory_config_update.h"
 
 #if (CAN_PROTOCOL_FEATURE_STATUS == FEATURE_ENABLE)
+
+static int16_t send_BMS_ConfigurationThrough_CAN(void);
+static int16_t send_BMS_BroadcastMessageThrough_CAN(void);
+static void runtimeParameterUpdateThrough_CAN();
 
 static uint32_t CAN_StatusCheckCounter;
 static uint32_t CAN_TransferStatus;
 
+static FDCAN_ProtocolStatusTypeDef ProtocolStatus;
+static FDCAN_ErrorCountersTypeDef ErrorCounters;
+
 static uint8_t CAN_Tx_Data[CLIENT_DATA_LENGTH];
-static uint8_t CAN_PresentFrameCycleStatus = FRAME_CYCLE_1;
+
+static int16_t returnStatus = 0;
 
 /*Written by @charger_CAN_CommunicationSetup and read by @task_Handler, @BMS_SOC_Update, @CUV_FaultChargeAllowCycle, @SD_Card_DataUpdate*/
 volatile uint8_t chargerConnectionStatus = 0;
@@ -34,7 +46,7 @@ volatile uint8_t chargerWakeUp;
  * read by @transfer_BMS_DataWith_Charger*/
 volatile uint16_t charger_ACK_Status = 1;
 
-/*written by @HAL_FDCAN_RxFifo0Callback, and read by HAL_FDCAN_RxFifo0Callback, @transfer_BMS_DataWith_charger*/
+/*written by @HAL_FDCAN_RxFifo0Callback, and read by HAL_FDCAN_RxFifo0Callback, @transfer_BMS_DataWith_charger, @CAN_Charger_CV_ControlLoopAnalyze*/
 volatile int16_t maxChargerVoltage;
 volatile int16_t maxChargerCurrent;
 
@@ -46,6 +58,27 @@ volatile uint8_t cellDisconnectStatus = 0;
 
 /*written by @ and read by @charger_CAN_CommunicationSetup, @sendConfigurationData, @sendRuntimeDataToSerialMonitor, @readUserConfigAndUpdateTo_BMS_Configuration*/
 volatile uint16_t CAN_chargerSetVolatge;
+
+/*Written by @HAL_FDCAN_RxFifo0Callback, @runtimeParameterUpdateThrough_CAN and read by @runtimeParameterUpdateThrough_CAN, @runtimeParamterUpdate*/
+volatile float CAN_Updated_CC_GainValue = 0;
+volatile uint8_t CAN_Updated_CC_GainStatus = 0;
+volatile uint8_t CAN_CC_Gain_ReadRequestStatus = 0;
+
+/*Written by @HAL_FDCAN_RxFifo0Callback, @ and read by @HAL_FDCAN_RxFifo0Callback*/
+volatile Struct_CAN_Based_ConfigUpdate CAN_Based_ConfigUpdate =
+{
+	.CAN_BasedConfigUpdateEachFrameStatus 			= {0},
+	.CAN_BasedConfigUpdateFrameCounter				= 0,
+	.CAN_BasedConfigUpdateFrameReceiveStart			= 0,
+	.CAN_BasedConfigUpdateFrameTimeoutAccumulator	= -1,
+	.commandProcessingError							= 0,
+	.configurationRequest							= 0,
+	.enterConfigurationUpdateModeStatus				= 0
+};
+
+/*written by @HAL_FDCAN_RxFifo0Callback, @runtimeParameterUpdateThrough_CAN and read by @runtimeParamterUpdate, @runtimeParameterUpdateThrough_CAN*/
+volatile uint8_t cycleCountUpdateRequest;
+volatile uint32_t cycleCountUpdateValue;
 
 /**********extern symbol section start**********/
 extern FDCAN_HandleTypeDef * HAL_CAN;
@@ -63,7 +96,7 @@ extern volatile Struct_BQ769xx_Faults BQ_Faults;
 extern volatile int16_t maxCellVoltage, minCellVoltage, cellVoltDifference;
 extern volatile int32_t averageCellVoltage;
 extern volatile int32_t controllerAccumulatedCharge;
-extern volatile uint16_t BMS_CycleCount;
+extern volatile uint32_t BMS_CycleCount;
 extern volatile uint16_t BQ_WriteBalanceFlagFromSubCommand;
 extern volatile uint16_t timeToCharge;
 extern volatile uint8_t IgnitionKeyStatus;
@@ -72,14 +105,84 @@ extern volatile uint8_t read_BQ_SleepStateStatus;
 extern volatile uint8_t BQ_ReedBack_CHGFET_Status, BQ_ReedBack_DSGFET_Status;
 extern volatile Struct_Fault_Parameters PUV_FaultConfig;
 extern volatile Struct_Fault_Parameters POV_FaultConfig;
-extern volatile uint8_t CAN_CHG_CurrentlimitStatus;
 extern volatile int16_t maxCellTemperature, minCellTemperature;
 extern volatile Struct_Config_File config_File;
 extern volatile uint8_t chargeFrameTransmitStatus;
 extern volatile uint8_t thermalRunawayStatus;
-extern volatile uint8_t temp_60_Alarm_FaultStatus;
-extern volatile uint8_t changeInTemperatureDetectionStatus;
+extern volatile uint8_t highTemperatureAlarmStatus;
+
+extern volatile Struct_Calibration_Current cali_Current;
+extern volatile int32_t charger_CV_SetCurrent;
+
+extern volatile int16_t MOSFET_TemperatureActualValue;
+extern volatile uint8_t cellTemperatureSensorFailureEventCounter[TOTAL_TEMP_SENSOR - 1];
+extern volatile uint8_t FET_TemperatureSensorFailureEventCounter;
+extern volatile uint8_t BMS_WarningFalg;
+
+extern volatile int16_t serialPrintCellVoltages[];
+extern volatile uint16_t serialPrintBalanceStatus;
+
+/*Configuration variables*/
+extern volatile Struct_Present_Active_Cells activeCells;
+extern volatile int32_t BMS_Initial_Ah_Capacity;
+extern volatile Struct_Fault_Parameters COV_FaultConfig;
+
+extern volatile Struct_Fault_Parameters CUV_FaultConfig;
+extern volatile Struct_Protection_OCC prot_OCC;
+extern volatile Struct_Power_Shutdown powerShutdown;
+extern volatile Struct_Fault_Parameters OCC_L1_FaultConfig;
+extern volatile Struct_Protection_OCD1 prot_OCD1;
+extern volatile Struct_Protection_OCD3 prot_OCD3;
+
+extern volatile Struct_Charge_Termination_Config chargeTerminationConfig;
+extern volatile Struct_Fault_Parameters OTC_Config;
+
+extern volatile Struct_Fault_Parameters OTD_Config;
+extern volatile Struct_Fault_Parameters OTF_Config;
+extern volatile Struct_Fault_Parameters UTC_Config;
+extern volatile Struct_Fault_Parameters highTemperatureAlarm_Config;
+extern volatile uint8_t temperatureSensorMaxIgnore;
+
+extern volatile Struct_Fault_Parameters UTD_Config;
+extern volatile Struct_Protection_Recovery prot_Recovery;
+extern volatile Struct_Permanent_Fail_SOV permanentFail_SOV;
+extern volatile Struct_Permanent_Fail_SUV permanentFail_SUV;
+
+extern volatile Struct_Cell_Balance_Config EEPROM_ChargeCellBalanceConfig;
+
+extern volatile uint8_t thermalRunawayMaxCellThreshold;
+extern volatile uint8_t thermalRunaway_dT_Threshold;
+extern volatile uint8_t thermalRunawayRecoveryThreshold;
+extern volatile int32_t thermalRunawayRecoveryDelay;
+extern volatile int32_t thermalRunawayTriggerDelay;
+
+extern Struct_Calibration_Current cali_CurrentRead;
+
+extern volatile Struct_Fault_Parameters POV_FaultConfig;
+extern volatile Struct_Fault_Parameters PUV_FaultConfig;
+
+extern volatile uint16_t BMS_RestartCounter;
+extern volatile uint8_t cycleCount_EEPROM_UpdateStatus;
+
+extern volatile Struct_EEPROM_User_Config_Data userConfig;
+extern volatile Struct_EEPROM_Runtime_Parameter_Data EEPROM_RuntimeParameter;
+
+extern volatile Struct_EEPROM_User_Config_Data tempUserConfig;
+
+extern volatile uint32_t user_BMS_SerialNumber;
+extern volatile uint8_t user_BMS_SerialNumberUpdateStatus;
+extern volatile int32_t BQ_AccumulatedChargeIntegralPart;
+
+extern volatile uint8_t current_CHGFET_Status;
+extern volatile uint8_t current_DSGFET_Status;
+
+extern volatile uint8_t userExitConfigUpdateModeRequest;
+
+extern volatile uint16_t SOH_DropPercentage;
 /**********extern symbol section end**********/
+
+static int32_t configurationUpdateDelayAccumulator = -1;
+static uint8_t tempBuffer[1];
 
 /*wait for the transfer complete, using dirty delay*/
 int16_t check_CAN_StatusUsingDirtydelay(uint32_t loopCounts, uint32_t waitCounts)
@@ -103,332 +206,937 @@ int16_t check_CAN_StatusUsingDirtydelay(uint32_t loopCounts, uint32_t waitCounts
 	return CAN_TransferStatus;
 }
 
-int16_t send_BMS_DataToClientThrough_CAN(void)
+int16_t serial_CAN_Communication(int32_t loopSpeed)
 {
-	int16_t returnStatus = 0;
+	configurationUpdateDelayAccumulator += (configurationUpdateDelayAccumulator == -1) ? 1 : loopSpeed;
 
-	if(CAN_PresentFrameCycleStatus == FRAME_CYCLE_1)
+	if(configurationUpdateDelayAccumulator >= 10000)
 	{
-		CAN_PresentFrameCycleStatus = FRAME_CYCLE_2;
+		send_BMS_ConfigurationThrough_CAN();
 
-		/*Cycle-1, 0th frame*/
-		CAN_Tx_Data[0] = (user_BMS_SerialNumber & 0xFF);
-		CAN_Tx_Data[1] = (user_BMS_SerialNumber >> 8) & 0xff;
-		CAN_Tx_Data[2] = (user_BMS_SerialNumber >> 16) & 0xff;
-		CAN_Tx_Data[3] = (user_BMS_SerialNumber >> 24) & 0xff;
-		CAN_Tx_Data[4] = (cellVoltageAndCurrent.PACK_PinVoltage & 0xFF);
-		CAN_Tx_Data[5] = ((cellVoltageAndCurrent.PACK_PinVoltage >> 8) & 0xFF);
-		CAN_Tx_Data[6] = ((cellVoltageAndCurrent.PACK_PinVoltage >> 16) & 0xFF);
-		CAN_Tx_Data[7] = ((cellVoltageAndCurrent.PACK_PinVoltage >> 24) & 0xFF);
-
-		TxHeader.Identifier = (EXTD_TX_ID + 0);			/*Extended transmit ID : 0x1801A1F0 */
-		HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
-
-		/*check for dirty delay to complete the CAN data transfer*/
-		returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
-
-		if(returnStatus == 0) 	/*Check the status of immediate previous frame, if error is detected then skip further data transmit*/
-		{
-			/*Cycle-1, 1st frame*/
-			CAN_Tx_Data[0] = (BMS_RestartCounter & 0xFF);
-			CAN_Tx_Data[1] = ((BMS_RestartCounter >> 8) & 0xFF);
-			CAN_Tx_Data[2] = (RTC_TimeAccumulator & 0xFF);
-			CAN_Tx_Data[3] = ((RTC_TimeAccumulator >> 8) & 0xFF);
-			CAN_Tx_Data[4] = ((RTC_TimeAccumulator >> 16) & 0xFF);
-			CAN_Tx_Data[5] = ((RTC_TimeAccumulator >> 24) & 0xFF);
-			CAN_Tx_Data[6] = 0;	/*Reserved*/
-			CAN_Tx_Data[7] = 0;	/*Reserved*/
-
-			TxHeader.Identifier = (EXTD_TX_ID + 1);			/*Extended transmit ID : 0x1801A1F1 */
-			HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
-
-			/*check for dirty delay to complete the CAN data transfer*/
-			returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
-		}
-
-		if(returnStatus == 0)	/*Check the status of immediate previous frame, if error is detected then skip further data transmit*/
-		{
-			/*Cycle-1, 2nd frame*/
-			CAN_Tx_Data[0] = *( (char *)( &controllerAccumulatedCharge));
-			CAN_Tx_Data[1] = *( (char *)( &controllerAccumulatedCharge) + 1 );
-			CAN_Tx_Data[2] = *( (char *)( &controllerAccumulatedCharge) + 2 );
-			CAN_Tx_Data[3] = *( (char *)( &controllerAccumulatedCharge) + 3 );
-			CAN_Tx_Data[4] = 0;	/*Reserved*/
-			CAN_Tx_Data[5] = 0;	/*Reserved*/
-			CAN_Tx_Data[6] = 0;
-			CAN_Tx_Data[7] = 0;
-
-			TxHeader.Identifier = (EXTD_TX_ID + 2);			/*Extended transmit ID : 0x1801A1F2 */
-			HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
-
-			/*check for dirty delay to complete the CAN data transfer*/
-			returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
-		}
-
-		if(returnStatus == 0)	/*Check the status of immediate previous frame, if error is detected then skip further data transmit*/
-		{
-			/*Cycle-1, 3rd frame*/
-			CAN_Tx_Data[0]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[0]));
-			CAN_Tx_Data[1]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[0]) + 1 );
-			CAN_Tx_Data[2]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[1]));
-			CAN_Tx_Data[3]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[1]) + 1 );
-			CAN_Tx_Data[4]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[2]));
-			CAN_Tx_Data[5]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[2]) + 1 );
-			CAN_Tx_Data[6]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[3]));
-			CAN_Tx_Data[7]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[3]) + 1 );
-
-			TxHeader.Identifier = (EXTD_TX_ID + 3);			/*Extended transmit ID : 0x1801A1F3 */
-			HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
-
-			/*check for dirty delay to complete the CAN data transfer*/
-			returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
-		}
-
-		if(returnStatus == 0)	/*Check the status of immediate previous frame, if error is detected then skip further data transmit*/
-		{
-			/*Cycle-1, 4th frame*/
-			CAN_Tx_Data[0]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[4]));
-			CAN_Tx_Data[1]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[4]) + 1 );
-			CAN_Tx_Data[2]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[5]));
-			CAN_Tx_Data[3]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[5]) + 1 );
-			CAN_Tx_Data[4]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[6]));
-			CAN_Tx_Data[5]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[6]) + 1 );
-			CAN_Tx_Data[6]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[7]));
-			CAN_Tx_Data[7]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[7]) + 1 );
-
-			TxHeader.Identifier = (EXTD_TX_ID + 4);			/*Extended transmit ID : 0x1801A1F4 */
-			HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
-
-			/*check for dirty delay to complete the CAN data transfer*/
-			returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
-		}
-
-		if(returnStatus == 0)	/*Check the status of immediate previous frame, if error is detected then skip further data transmit*/
-		{
-			/*Cycle-1, 5th frame*/
-			CAN_Tx_Data[0]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[8]));
-			CAN_Tx_Data[1]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[8]) + 1 );
-			CAN_Tx_Data[2]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[9]));
-			CAN_Tx_Data[3]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[9]) + 1 );
-			CAN_Tx_Data[4]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[10]));
-			CAN_Tx_Data[5]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[10]) + 1 );
-			CAN_Tx_Data[6]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[11]));
-			CAN_Tx_Data[7]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[11]) + 1 );
-
-			TxHeader.Identifier = (EXTD_TX_ID + 5);			/*Extended transmit ID : 0x1801A1F5 */
-			HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
-
-			/*check for dirty delay to complete the CAN data transfer*/
-			returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
-		}
-
-
-		if(returnStatus == 0)	/*Check the status of immediate previous frame, if error is detected then skip further data transmit*/
-		{
-			/*Cycle-1, 6th frame*/
-			CAN_Tx_Data[0]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[12]));
-			CAN_Tx_Data[1]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[12]) + 1 );
-			CAN_Tx_Data[2]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[13]));
-			CAN_Tx_Data[3]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[13]) + 1 );
-			CAN_Tx_Data[4]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[14]));
-			CAN_Tx_Data[5]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[14]) + 1 );
-			CAN_Tx_Data[6]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[15]));
-			CAN_Tx_Data[7]  = *( (char *)( &cellVoltageAndCurrent.cellVoltage[15]) + 1 );
-
-			TxHeader.Identifier = (EXTD_TX_ID + 6);			/*Extended transmit ID : 0x1801A1F6 */
-			HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
-
-			/*check for dirty delay to complete the CAN data transfer*/
-			returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
-		}
+		configurationUpdateDelayAccumulator = 0;
 	}
-	else if(CAN_PresentFrameCycleStatus == FRAME_CYCLE_2)
+	else
 	{
-		CAN_PresentFrameCycleStatus = FRAME_CYCLE_1;
-
-		/*Cycle-2, 1th frame*/
-		CAN_Tx_Data[0] = (cellVoltageAndCurrent.stackVoltage / 10) & 0xff;
-		CAN_Tx_Data[1] = ((cellVoltageAndCurrent.stackVoltage / 10) >> 8) & 0xff;
-		CAN_Tx_Data[2] = *( (char *)( &cellVoltageAndCurrent.CC2_Current));
-		CAN_Tx_Data[3] = *( (char *)( &cellVoltageAndCurrent.CC2_Current) + 1 );
-		CAN_Tx_Data[4] = *( (char *)( &cellVoltageAndCurrent.CC2_Current) + 2 );
-		CAN_Tx_Data[5] = *( (char *)( &cellVoltageAndCurrent.CC2_Current) + 3 );
-		CAN_Tx_Data[6] = ((maxCellTemperature >= THERMAL_RUNAWAY_LEVEL_2_TEMP_THRSHLD) || thermalRunawayStatus || changeInTemperatureDetectionStatus || ((maxCellTemperature - minCellTemperature) >= (int16_t)THERMAL_RUNAWAY_FAULT_DELTA_TEMP_THR));
-		CAN_Tx_Data[7] = temp_60_Alarm_FaultStatus;
-
-		TxHeader.Identifier = (EXTD_TX_ID + 0xC);			/*Extended transmit ID : 0x1801A1FC */
-		HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
-
-		/*check for dirty delay to complete the CAN data transfer*/
-		returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
-
-		if(returnStatus == 0)	/*Check the status of immediate previous frame, if error is detected then skip further data transmit*/
-		{
-			/*Cycle-2, 2nd frame*/
-			CAN_Tx_Data[0] = (maxCellVoltage & 0xFF);
-			CAN_Tx_Data[1] = (maxCellVoltage >> 8);
-
-			/*If @minCellVoltage is negative value then send 0*/
-			if(minCellVoltage < 0)
-			{
-				CAN_Tx_Data[2] = 0;
-				CAN_Tx_Data[3] = 0;
-			}
-			else
-			{
-				CAN_Tx_Data[2] = (minCellVoltage & 0xFF);
-				CAN_Tx_Data[3] = (minCellVoltage >> 8);
-			}
-
-			/*If @minCellVoltage is negative value then send average cell voltage = (@maxCellVoltage - 0) i.e. @maxCellVoltage*/
-			if(minCellVoltage < 0)
-			{
-				CAN_Tx_Data[4] = (maxCellVoltage & 0xFF);
-				CAN_Tx_Data[5] = (maxCellVoltage >> 8);
-			}
-			else
-			{
-				CAN_Tx_Data[4] = (cellVoltDifference & 0xFF);
-				CAN_Tx_Data[5] = (cellVoltDifference >> 8);
-			}
-
-			CAN_Tx_Data[6] = ((int16_t)averageCellVoltage & 0xFF);
-			CAN_Tx_Data[7] = ((int16_t)averageCellVoltage >> 8);
-
-			TxHeader.Identifier = (EXTD_TX_ID + 0xD);			/*Extended transmit ID : 0x1801A1FD */
-			HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
-
-			/*check for dirty delay to complete the CAN data transfer*/
-			returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
-		}
-
-		if(returnStatus == 0)	/*Check the status of immediate previous frame, if error is detected then skip further data transmit*/
-		{
-			/*Cycle-2, 3rd frame*/
-			CAN_Tx_Data[0] = config_File.SD_CardStatus;
-			CAN_Tx_Data[1] = chargerConnectionStatus;
-			CAN_Tx_Data[2] = (BQ_WriteBalanceFlagFromSubCommand & 0xFF); 			/*C0 to C7*/
-			CAN_Tx_Data[3] = ((BQ_WriteBalanceFlagFromSubCommand >> 8) & 0xFF); 	/*C8 to C16*/
-			CAN_Tx_Data[4] = (uint8_t)(SOC_ChargePercentage & 0xFF);
-			CAN_Tx_Data[5] = 100;		/*SOH is not implemented so default value is 100%*/
-			CAN_Tx_Data[6] = (BMS_CycleCount & 0xFF);
-			CAN_Tx_Data[7] = (BMS_CycleCount >> 0x8);
-
-			TxHeader.Identifier = (EXTD_TX_ID + 0xE);			/*Extended transmit ID : 0x1801A1FE */
-			HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
-
-			/*check for dirty delay to complete the CAN data transfer*/
-			returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
-		}
-
-		if(returnStatus == 0)	/*Check the status of immediate previous frame, if error is detected then skip further data transmit*/
-		{
-			/*Cycle-2, 4th frame*/
-			CAN_Tx_Data[0] = IgnitionKeyStatus;
-
-			CAN_Tx_Data[1] = ((cellVoltageAndCurrent.CC2_Current > DISCHARGE_CURRENT_THRESHOLD ) && (cellVoltageAndCurrent.CC2_Current < CHARGE_CURRENT_THRESHOLD)) ?
-					0x00 : ((cellVoltageAndCurrent.CC2_Current <= DISCHARGE_CURRENT_THRESHOLD ) ? 0x01 : 0x02);
-
-			CAN_Tx_Data[2] = BMS_PresentStateStatus.presentStateStatus;
-			CAN_Tx_Data[3] = chargeTerminationStatus;
-			CAN_Tx_Data[4] = BMS_PresentStateStatus.idleAfterChargeBalancingTimeoutStatus;
-			CAN_Tx_Data[5] = read_BQ_SleepStateStatus;
-			CAN_Tx_Data[6] = 0;	/*Reserved for hand break*/
-			CAN_Tx_Data[7] = chargerDetectionFlag;
-
-			TxHeader.Identifier = (EXTD_TX_ID + 0xF);			/*Extended transmit ID : 0x1801A1FF */
-			HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
-
-			/*check for dirty delay to complete the CAN data transfer*/
-			returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
-		}
-
-		if(returnStatus == 0)	/*Check the status of immediate previous frame, if error is detected then skip further data transmit*/
-		{
-			/*Cycle-2, 5th frame*/
-			CAN_Tx_Data[0] = temperatureInCelsius.BQ_CFETOFF_Temp;
-			CAN_Tx_Data[1] = temperatureInCelsius.BQ_TS1_Temp;
-			CAN_Tx_Data[2] = temperatureInCelsius.BQ_HDQ_Temp;
-			CAN_Tx_Data[3] = temperatureInCelsius.controller_TS1_Temp;
-			CAN_Tx_Data[4] = temperatureInCelsius.controller_TS2_Temp;
-			CAN_Tx_Data[5] = temperatureInCelsius.controller_TS3_Temp;
-			CAN_Tx_Data[6] = temperatureInCelsius.BQ_InternalTemp;
-			CAN_Tx_Data[7] = temperatureInCelsius.BQ_TS3_Temp;
-
-			TxHeader.Identifier = (EXTD_TX_ID + 0x10);			/*Extended transmit ID : 0x1801A200 */
-			HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
-
-			/*check for dirty delay to complete the CAN data transfer*/
-			returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
-		}
-
-		if(returnStatus == 0)	/*Check the status of immediate previous frame, if error is detected then skip further data transmit*/
-		{
-			/*Cycle-2, 6th frame*/
-			CAN_Tx_Data[0] = BQ_ReedBack_CHGFET_Status;
-			CAN_Tx_Data[1] = BQ_ReedBack_DSGFET_Status;
-			CAN_Tx_Data[2] = BQ_Faults.SafetyStatus;
-			CAN_Tx_Data[3] = BQ_Faults.PermanentFail;
-			CAN_Tx_Data[4] = ((BQ_Faults.OTC_Fault << 7) | (BQ_Faults.SCD_Fault << 6) |  (BQ_Faults.OCD_Fault << 5) |  (BQ_Faults.OCC_Fault << 4) | (BQ_Faults.PUV_Fault << 3) | (BQ_Faults.POV_Fault << 2) | (BQ_Faults.CUV_Fault << 1) | BQ_Faults.COV_Fault);
-			CAN_Tx_Data[5] = ((BQ_Faults.UTF_Fault << 6) | (0 << 5) |  (BQ_Faults.UTD_Fault << 4) | (BQ_Faults.UTC_Fault << 3) | (BQ_Faults.OTINT_Fault << 2) | (BQ_Faults.OTF_Fault << 1) | BQ_Faults.OTD_Fault);
-
-			/*Beyond BQ cell voltage reading limit, the cell voltage is converted to negative as BQ cell voltage reading limit ranges from -0.2 V to 5.5 V*/
-			cellDisconnectStatus = ((minCellVoltage < -5800) || (BQ_Faults.SOV_PF == 1)) ? 1 : 0;
-
-			CAN_Tx_Data[6] = ((BQ_Faults.OCDL_PF << 6) |  (BQ_Faults.SCDL_PF << 5) |  (cellDisconnectStatus << 4) | (BQ_Faults.SUV_PF << 3) | (BQ_Faults.SOV_PF << 2) | (BQ_Faults.DFETF_PF << 1) | BQ_Faults.CFETF_PF);
-			CAN_Tx_Data[7] = 0;
-			TxHeader.Identifier = (EXTD_TX_ID + 0x11);			/*Extended transmit ID : 0x1801A201*/
-			HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
-
-			/*check for dirty delay to complete the CAN data transfer*/
-			returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
-		}
-
-		if(returnStatus == 0)	/*Check the status of immediate previous frame, if error is detected then skip further data transmit*/
-		{
-			/*Cycle-2, 7th frame*/
-			CAN_Tx_Data[0] = (BMS_HW_VERSION & 0xFF);
-			CAN_Tx_Data[1] = (BMS_HW_VERSION >> 8);
-			CAN_Tx_Data[2] = (BMS_SW_VERSION_MAJOR & 0xFF);
-			CAN_Tx_Data[3] = (BMS_SW_VERSION_MAJOR >> 8);
-			CAN_Tx_Data[4] = BMS_SW_VERSION_MINOR;
-			CAN_Tx_Data[5] = BMS_SW_VERSION_PATCH;
-			CAN_Tx_Data[6] = BMS_SW_VERSION_FEATURE;
-			CAN_Tx_Data[7] = BMS_SW_VERSION_STATUS;
-
-			TxHeader.Identifier = (EXTD_TX_ID + 0x12);			/*Extended transmit ID : 0x1801A202 */
-			HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
-
-			/*check for dirty delay to complete the CAN data transfer*/
-			returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
-		}
-
-		if(returnStatus == 0)	/*Check the status of immediate previous frame, if error is detected then skip further data transmit*/
-		{
-			/*Cycle-2, 8th frame*/
-			CAN_Tx_Data[0] = (CLIENT_UNQ_NUMBER & 0xFF);
-			CAN_Tx_Data[1] = (CLIENT_UNQ_NUMBER >> 8);
-			CAN_Tx_Data[2] = BMS_SERIES;
-			CAN_Tx_Data[3] = (BMS_SOFTWARE_UPDATE & 0xFF);
-			CAN_Tx_Data[4] = (BMS_SOFTWARE_UPDATE >> 8);
-			CAN_Tx_Data[5] = BMS_CONFIG_MODIFY_COUNT;
-			CAN_Tx_Data[6] = 0;
-			CAN_Tx_Data[7] = 0;
-
-			TxHeader.Identifier = (EXTD_TX_ID + 0x13);			/*Extended transmit ID : 0x1801A203 */
-			HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
-
-			/*check for dirty delay to complete the CAN data transfer*/
-			returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
-		}
+		send_BMS_BroadcastMessageThrough_CAN();
 	}
+
+	runtimeParameterUpdateThrough_CAN();
+
+	charger_CAN_Communication();
+
+    /*CAN protocol error handling start*/
+    HAL_FDCAN_GetErrorCounters(HAL_CAN, &ErrorCounters);
+    HAL_FDCAN_GetProtocolStatus(HAL_CAN, &ProtocolStatus);
+
+    if(ProtocolStatus.BusOff == 1)
+    {
+    	/*Abort transmission*/
+    	(ProtocolStatus.Activity == FDCAN_COM_STATE_TX) ? HAL_FDCAN_AbortTxRequest(HAL_CAN, FDCAN_FILTER_TO_RXFIFO0) : 0;
+
+    	HAL_FDCAN_DeInit(HAL_CAN);
+
+    	HAL_FDCAN_Init(HAL_CAN);
+
+    	CAN_Initialization();
+    }
+    /*CAN protocol error handling end*/
+
 	return returnStatus;
 }
 
-int16_t charger_CAN_CommunicationSetup(void)
-{
-	int16_t returnStatus = 0;
+volatile int8_t configUpdateFrameIndex = -1;
 
+void update_BMS_ConfigurationThrough_CAN(void)
+{
+	uint8_t temp_CHGFET_Status = 0;
+
+	/*Enter configuration update mode request*/
+	if(CAN_Based_ConfigUpdate.configurationRequest == 1)
+	{
+		CAN_Based_ConfigUpdate.frameAnalyzeLockStatus = 1;
+
+		if(CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 0)
+		{
+			/*set to configuration update mode*/
+			CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus = 1;
+
+			DSG_OFF();
+
+			temp_CHGFET_Status = (1 << CHGFET_BIT_POS);
+			writeDataFromSubCommand(FET_CONTROL, &temp_CHGFET_Status, 1);
+
+			current_CHGFET_Status = DISABLE_FET;
+			current_DSGFET_Status = DISABLE_FET;
+
+			enter_CONFIG_UPDATE_Mode();
+
+			/*Read back both FET status from AFE*/
+			readWithDirectCommand(FET_STATUS, tempBuffer, 1);
+			BQ_ReedBack_CHGFET_Status = ( (tempBuffer[0] >> 0) & 0x1 );
+			BQ_ReedBack_DSGFET_Status = ( (tempBuffer[0] >> 2) & 0x1 );
+		}
+
+		CAN_Based_ConfigUpdate.commandProcessingError = 0;
+	}
+	/*Configuration update parameters*/
+	else if((CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 1) && (CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameReceiveStart == 1) && (CAN_Based_ConfigUpdate.configurationRequest == 0) && (configUpdateFrameIndex != -1))
+	{
+		CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameReceiveStart = 0;
+		CAN_Based_ConfigUpdate.frameAnalyzeLockStatus = 1;
+		/*******************Frame filter section start*******************/
+		if(configUpdateFrameIndex == 0)
+		{
+	        /*Error handling*/
+	        if((tempUserConfig.numberOfCell > 16) || (tempUserConfig.numberOfCell < 3) || (tempUserConfig.bms_Ah_Capacity > 65000) || (tempUserConfig.bms_Ah_Capacity < 100) ||
+	            (tempUserConfig.COV_Threshold > 4300) || (tempUserConfig.COV_Threshold < 3100) || (tempUserConfig.COV_TriggerDelay > 10) || (tempUserConfig.COV_TriggerDelay < 1) ||
+	            (tempUserConfig.COV_RecoveryThreshold > 4300) || (tempUserConfig.COV_RecoveryThreshold < 3000))
+	        {
+	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 0;
+	        	CAN_Based_ConfigUpdate.commandProcessingError = 1;
+	        }
+	        else
+	        {
+	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 1;
+	        	CAN_Based_ConfigUpdate.commandProcessingError = 0;
+	        }
+		}
+		else if(configUpdateFrameIndex == 1)
+		{
+			/*Error handling*/
+			if( (tempUserConfig.COV_RecoveryDelay > 1800) || (tempUserConfig.COV_RecoveryDelay < 120) || (tempUserConfig.CUV_Threshold > 3400) || (tempUserConfig.CUV_Threshold < 2000) ||
+					(tempUserConfig.CUV_TriggerDelay > 10) || (tempUserConfig.CUV_TriggerDelay < 1) || (tempUserConfig.CUV_RecoveryThreshold > 3500) || (tempUserConfig.CUV_RecoveryThreshold < 2000))
+	        {
+	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 0;
+	        	CAN_Based_ConfigUpdate.commandProcessingError = 1;
+	        }
+	        else
+	        {
+	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 1;
+	        	CAN_Based_ConfigUpdate.commandProcessingError = 0;
+	        }
+		}
+		else if(configUpdateFrameIndex == 2)
+		{
+	        /*Error handling*/
+	        if( (tempUserConfig.cellDeepDischargeThreshold > 3300) || (tempUserConfig.cellDeepDischargeThreshold < 2000) ||
+	        		(tempUserConfig.chargeTerminationMinCellThreshold > 4250) || (tempUserConfig.chargeTerminationMinCellThreshold < 3350)/* ||
+					(tempUserConfig.OCC_1_TriggerDelay > 240) || (tempUserConfig.OCC_1_TriggerDelay < 1)*/)
+	        {
+	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 0;
+	        	CAN_Based_ConfigUpdate.commandProcessingError = 1;
+	        }
+	        else
+	        {
+	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 1;
+	        	CAN_Based_ConfigUpdate.commandProcessingError = 0;
+	        }
+		}
+		else if(configUpdateFrameIndex == 3)
+		{
+	        /*Error handling*/
+	        if( (tempUserConfig.chargeTerminationCurrent > 65000) || (tempUserConfig.chargeTerminationCurrent < 600) || (tempUserConfig.OTC_Threshold > 120) || (tempUserConfig.OTC_Threshold < 30) || (tempUserConfig.OTC_RecoveryThreshold > 120) || (tempUserConfig.OTC_RecoveryThreshold < 30) ||
+	            (tempUserConfig.OTC_TriggerDelay > 240) || (tempUserConfig.OTC_TriggerDelay < 1) || (tempUserConfig.OTD_Threshold > 120) || (tempUserConfig.OTD_Threshold < 30) || (tempUserConfig.OTD_RecoveryThreshold > 120) || (tempUserConfig.OTD_RecoveryThreshold < 30) ||
+	            (tempUserConfig.OTD_TriggerDelay > 240) || (tempUserConfig.OTD_TriggerDelay < 1))
+	        {
+	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 0;
+	        	CAN_Based_ConfigUpdate.commandProcessingError = 1;
+	        }
+	        else
+	        {
+	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 1;
+	        	CAN_Based_ConfigUpdate.commandProcessingError = 0;
+	        }
+		}
+		else if(configUpdateFrameIndex == 4)
+		{
+	        /*Error handling*/
+	        if( (tempUserConfig.OTM_Threshold > 92) || (tempUserConfig.OTM_Threshold < 50) || (tempUserConfig.OTM_RecoveryThreshold > 60) || (tempUserConfig.OTM_RecoveryThreshold < 30) ||
+	            (tempUserConfig.OTM_TriggerDelay > 12) || (tempUserConfig.OTM_TriggerDelay < 1) || (tempUserConfig.UTC_Threshold > 25) || (tempUserConfig.UTC_Threshold < -20) ||
+	            (tempUserConfig.UTC_RecoveryThreshold > 30) || (tempUserConfig.UTC_RecoveryThreshold < -20) || (tempUserConfig.UTC_TriggerDelay > 240) || (tempUserConfig.UTC_TriggerDelay < 1) /*||
+					(tempUserConfig.highTempFaultRecoveryThr > 70) || (tempUserConfig.highTempFaultRecoveryThr < 20) || (tempUserConfig.temperatureSensorMaxIgnore > 6) || (tempUserConfig.temperatureSensorMaxIgnore < 0)*/)
+	        {
+	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 0;
+	        	CAN_Based_ConfigUpdate.commandProcessingError = 1;
+	        }
+	        else
+	        {
+	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 1;
+	        	CAN_Based_ConfigUpdate.commandProcessingError = 0;
+	        }
+		}
+		else if(configUpdateFrameIndex == 5)
+		{
+	        /*Error handling*/
+	        if( (tempUserConfig.UTD_Threshold > 25) || (tempUserConfig.UTD_Threshold < -20) || (tempUserConfig.UTD_RecoveryThreshold > 30) || (tempUserConfig.UTD_RecoveryThreshold < -20) ||
+	            (tempUserConfig.UTD_TriggerDelay > 240) || (tempUserConfig.UTD_TriggerDelay < 1) || (tempUserConfig.faultRecoveryDelay > 255) || (tempUserConfig.faultRecoveryDelay < 10) ||
+	            (tempUserConfig.SOV_Threshold > 4600) || (tempUserConfig.SOV_Threshold < 3700) || (tempUserConfig.SUV_Threshold > 2600) || (tempUserConfig.SUV_Threshold < 1500) )
+	        {
+	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 0;
+	        	CAN_Based_ConfigUpdate.commandProcessingError = 1;
+	        }
+	        else
+	        {
+	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 1;
+	        	CAN_Based_ConfigUpdate.commandProcessingError = 0;
+	        }
+		}
+		else if(configUpdateFrameIndex == 6)
+		{
+	        /*Error handling*/
+	        if( (tempUserConfig.CB_maxVoltThreshold > 4200) || (tempUserConfig.CB_maxVoltThreshold < 3000) || (tempUserConfig.CB_minVoltThreshold > 4200) || (tempUserConfig.CB_minVoltThreshold < 3000) ||
+	            (tempUserConfig.CB_startDelta > 100) || (tempUserConfig.CB_startDelta < 5) || (tempUserConfig.CB_stopDelta > 100) || (tempUserConfig.CB_stopDelta < 5) ||
+	            (tempUserConfig.CB_balancingON_Time > 120) || (tempUserConfig.CB_balancingON_Time < 5) || (tempUserConfig.CB_balancingOFF_Time > 10) || (tempUserConfig.CB_balancingOFF_Time < 1))
+	        {
+	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 0;
+	        	CAN_Based_ConfigUpdate.commandProcessingError = 1;
+	        }
+	        else
+	        {
+	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 1;
+	        	CAN_Based_ConfigUpdate.commandProcessingError = 0;
+	        }
+		}
+		else if(configUpdateFrameIndex == 7)
+		{
+#if 0
+	        /*Error handling*/
+	        if((tempUserConfig.thermalRunawayMaxTempThreshold > 100) || (tempUserConfig.thermalRunawayMaxTempThreshold < 40) || (tempUserConfig.thermalRunaway_dT_Threshold > 50) || (tempUserConfig.thermalRunaway_dT_Threshold < 5) ||
+	            (tempUserConfig.thermalRunawayTriggerDelay > 300) || (tempUserConfig.thermalRunawayTriggerDelay < 10) || (tempUserConfig.highTempFaultThreshold > 70) || (tempUserConfig.highTempFaultThreshold < 40) ||
+	            (tempUserConfig.highTempFaultTriggerDelay > 300) || (tempUserConfig.highTempFaultTriggerDelay < 10) || (tempUserConfig.thermalRunawayRecoveryThreshold > 70) || (tempUserConfig.thermalRunawayRecoveryThreshold < 20))
+	        {
+	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 0;
+	        	CAN_Based_ConfigUpdate.commandProcessingError = 1;
+	        }
+	        else
+	        {
+	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 1;
+	        	CAN_Based_ConfigUpdate.commandProcessingError = 0;
+	        }
+#endif
+        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[7] = 1;
+        	CAN_Based_ConfigUpdate.commandProcessingError = 0;
+		}
+		else if(configUpdateFrameIndex == 8)
+		{
+        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[8] = 1;
+        	CAN_Based_ConfigUpdate.commandProcessingError = 0;
+		}
+		else if(configUpdateFrameIndex == 9)
+		{
+	        /*Error handling*/
+	        if( (tempUserConfig.POV_Threshold > 7000) || (tempUserConfig.POV_Threshold < 1000) || (tempUserConfig.POV_RecoveryThreshold > 7000) || (tempUserConfig.POV_RecoveryThreshold < 1000) ||
+	            (tempUserConfig.PUV_Threshold > 7000) || (tempUserConfig.PUV_Threshold < 1000) || (tempUserConfig.PUV_RecoveryThreshold > 7000) || (tempUserConfig.PUV_RecoveryThreshold < 1000) )
+	        {
+	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 0;
+	        	CAN_Based_ConfigUpdate.commandProcessingError = 1;
+	        }
+	        else
+	        {
+	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 1;
+	        	CAN_Based_ConfigUpdate.commandProcessingError = 0;
+	        }
+		}
+		else if(configUpdateFrameIndex == 10)
+		{
+        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[10] = 1;
+        	CAN_Based_ConfigUpdate.commandProcessingError = 0;
+		}
+		else if(configUpdateFrameIndex == 11)
+		{
+	           /*Error handling*/
+	#if(BMS_CURRENT_CAPACITY == CURRENT_CONTACTOR)
+			if( (tempUserConfig.OCD_1_Threshold > 350) || (tempUserConfig.OCD_1_Threshold < 30) || (tempUserConfig.OCD_1_TriggerDelay > 240) || (tempUserConfig.OCD_1_TriggerDelay < 5) || (tempUserConfig.OCD_2_Threshold > 350) ||
+				(tempUserConfig.OCD_2_Threshold < 100) || (tempUserConfig.OCC_2_Threshold > 350) || (tempUserConfig.OCC_2_Threshold < 20) /*|| (tempUserConfig.OCC_1_Threshold > 250) || (tempUserConfig.OCC_1_Threshold < 1)*/)
+	#elif (BMS_CURRENT_CAPACITY == CURRENT_75A)
+			if( (tempUserConfig.OCD_1_Threshold > 85) || (tempUserConfig.OCD_1_Threshold < 15) || (tempUserConfig.OCD_1_TriggerDelay > 40) || (tempUserConfig.OCD_1_TriggerDelay < 5) || (tempUserConfig.OCD_2_Threshold > 210) ||
+				(tempUserConfig.OCD_2_Threshold < 16) || (tempUserConfig.OCC_2_Threshold > 160) || (tempUserConfig.OCC_2_Threshold < 16) /*|| (tempUserConfig.OCC_1_Threshold > 85) || (tempUserConfig.OCC_1_Threshold < 1)*/)
+	#elif (BMS_CURRENT_CAPACITY == CURRENT_60A)
+			if( (tempUserConfig.OCD_1_Threshold > 65) || (tempUserConfig.OCD_1_Threshold < 15) || (tempUserConfig.OCD_1_TriggerDelay > 40) || (tempUserConfig.OCD_1_TriggerDelay < 5) || (tempUserConfig.OCD_2_Threshold > 155) ||
+				(tempUserConfig.OCD_2_Threshold < 16) || (tempUserConfig.OCC_2_Threshold > 160) || (tempUserConfig.OCC_2_Threshold < 16) /*|| (tempUserConfig.OCC_1_Threshold > 65) || (tempUserConfig.OCC_1_Threshold < 1)*/)
+	#endif
+	        {
+	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 0;
+	        	CAN_Based_ConfigUpdate.commandProcessingError = 1;
+	        }
+	        else
+	        {
+	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 1;
+	        	CAN_Based_ConfigUpdate.commandProcessingError = 0;
+	        }
+		}
+		else
+		{
+			CAN_Based_ConfigUpdate.commandProcessingError = 1;
+		}
+		/********************Frame filter section end*******************/
+	}
+    /*Apply configuration update*/
+    else if((CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 1) && (CAN_Based_ConfigUpdate.configurationRequest == 3))
+    {
+    	CAN_Based_ConfigUpdate.frameAnalyzeLockStatus = 1;
+    	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameCounter = 0;
+
+        /*All configuration CAN frames are verified*/
+         for(uint8_t counter = 0; counter < CAN_BASED_CONFIG_UPDATE_TOTAL_FRAME; counter ++)
+         {
+             if(CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[counter] == 1)
+             {
+            	 CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameCounter++;
+             }
+         }
+
+ 		/*if all CAN frames are received*/
+ 		if(CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameCounter >= CAN_BASED_CONFIG_UPDATE_TOTAL_FRAME)
+ 		{
+ 			/*new configuration is updated from temporary structure*/
+ 			userConfig = tempUserConfig;
+
+ 			userConfigChangeRequestUpdate((Struct_EEPROM_Runtime_Parameter_Data *)&EEPROM_RuntimeParameter, (Struct_EEPROM_User_Config_Data *)&userConfig);
+
+ 			/****BQ parameter is updated*****/
+ 			write_BQ769xx_DataMemorySettings(1);
+
+ 			read_BQ769xx_DataMemorySettings();
+
+ 			userExitConfigUpdateModeRequest = 1;
+
+ 			exit_CONFIG_UPDATE_Mode();
+
+// 			WEC_STD_Library_memset((void *)&CAN_Based_ConfigUpdate, 0, sizeof(CAN_Based_ConfigUpdate));
+// 			CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameTimeoutAccumulator = -1;
+
+ 			CAN_Based_ConfigUpdate.commandProcessingError = 0;
+ 		}
+        else
+        {
+        	CAN_Based_ConfigUpdate.commandProcessingError = 1;
+        }
+
+		WEC_STD_Library_memset((void *)&tempUserConfig, 0, sizeof(tempUserConfig));
+    }
+    /*exit configuration update*/
+    else if(CAN_Based_ConfigUpdate.configurationRequest == 2)
+    {
+    	CAN_Based_ConfigUpdate.frameAnalyzeLockStatus = 1;
+
+    	if(CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 1)
+    	{
+    		CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus = 0;
+
+    		userExitConfigUpdateModeRequest = 1;
+
+    		exit_CONFIG_UPDATE_Mode();
+
+    		writeWithDirectCommand(ALARM_STATUS, 0xFFFF);
+
+    		WEC_STD_Library_memset((void *)&tempUserConfig, 0, sizeof(tempUserConfig));
+    	}
+
+		CAN_Based_ConfigUpdate.commandProcessingError = 0;
+    }
+    /*check for read configuration request*/
+    else if(CAN_Based_ConfigUpdate.configurationRequest == 4)
+    {
+    	CAN_Based_ConfigUpdate.frameAnalyzeLockStatus = 1;
+
+    	send_BMS_ConfigurationThrough_CAN();
+
+        CAN_Based_ConfigUpdate.commandProcessingError = 0;
+    }
+    else if((CAN_Based_ConfigUpdate.configurationRequest != 0) && (configUpdateFrameIndex != -1))
+    {
+    	CAN_Based_ConfigUpdate.frameAnalyzeLockStatus = 1;
+
+    	CAN_Based_ConfigUpdate.commandProcessingError = 1;
+    }
+
+	/*Response to master node*/
+	if((configUpdateFrameIndex != -1) && (CAN_Based_ConfigUpdate.frameAnalyzeLockStatus == 1))
+	{
+		if	(
+				(CAN_Based_ConfigUpdate.configurationRequest == 2) ||
+				((CAN_Based_ConfigUpdate.configurationRequest == 3) && (CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameCounter >= CAN_BASED_CONFIG_UPDATE_TOTAL_FRAME))
+			)
+		{
+			WEC_STD_Library_memset((void *)&CAN_Based_ConfigUpdate, 0, sizeof(CAN_Based_ConfigUpdate));
+			CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameTimeoutAccumulator = -1;
+		}
+
+		WEC_STD_Library_memset((void *)CAN_Tx_Data, 0, sizeof(CAN_Tx_Data));
+
+        CAN_Tx_Data[0] = !CAN_Based_ConfigUpdate.commandProcessingError;
+        CAN_Tx_Data[1] = USER_COMMAND_BMS_ADDRESS;
+        CAN_Tx_Data[2] = configUpdateFrameIndex;
+
+        configUpdateFrameIndex = -1;
+    	CAN_Based_ConfigUpdate.configurationRequest = 0;
+    	CAN_Based_ConfigUpdate.commandProcessingError = 0;
+
+		TxHeader.Identifier = 0x18100400;
+		HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+		/*check for dirty delay to complete the CAN data transfer*/
+		returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+
+
+		CAN_Based_ConfigUpdate.frameAnalyzeLockStatus = 0;
+	}
+
+	/*Timeout handling after partially or corrupted or wrong configuration is received.*/
+	if(CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameTimeoutAccumulator >= (int32_t)CAN_BASED_CONFIG_UPDATE_FRAME_RECEIVE_TIMEOUT)
+	{
+		WEC_STD_Library_memset((void *)&CAN_Based_ConfigUpdate, 0, sizeof(CAN_Based_ConfigUpdate));
+		CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameTimeoutAccumulator = -1;
+
+		WEC_STD_Library_memset((void *)&tempUserConfig, 0, sizeof(tempUserConfig));
+
+		userExitConfigUpdateModeRequest = 1;
+
+		CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus = 0;
+
+        exit_CONFIG_UPDATE_Mode();
+
+        writeWithDirectCommand(ALARM_STATUS, 0xFFFF);
+	}
+
+}
+
+static void runtimeParameterUpdateThrough_CAN()
+{
+	if(CAN_CC_Gain_ReadRequestStatus == 1)
+	{
+		CAN_Tx_Data[0] = ((uint32_t)(cali_Current.CC_gain * 1000000) >> 0) & 0xFF;
+		CAN_Tx_Data[1] = ((uint32_t)(cali_Current.CC_gain * 1000000) >> 8) & 0xFF;
+		CAN_Tx_Data[2] = ((uint32_t)(cali_Current.CC_gain * 1000000) >> 16) & 0xFF;
+		CAN_Tx_Data[3] = ((uint32_t)(cali_Current.CC_gain * 1000000) >> 24) & 0xFF;
+		CAN_Tx_Data[4] = 0;
+		CAN_Tx_Data[5] = 0;
+		CAN_Tx_Data[6] = 0;
+		CAN_Tx_Data[7] = 0;
+
+		TxHeader.Identifier = 0x18000303;
+		HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+		/*check for dirty delay to complete the CAN data transfer*/
+		returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+		CAN_CC_Gain_ReadRequestStatus = 0;
+	}
+
+    if(CAN_Updated_CC_GainStatus == 1)
+    {
+    	runtimeParamterUpdate((Struct_EEPROM_Runtime_Parameter_Data *)&EEPROM_RuntimeParameter);
+
+    	CAN_Updated_CC_GainStatus = 0;
+    	CAN_Updated_CC_GainValue = 0;
+    }
+
+    if(cycleCountUpdateRequest == 1)
+    {
+    	runtimeParamterUpdate((Struct_EEPROM_Runtime_Parameter_Data *)&EEPROM_RuntimeParameter);
+
+    	cycleCountUpdateRequest = 0;
+    	cycleCountUpdateValue = 0;
+    }
+
+    if(user_BMS_SerialNumberUpdateStatus == 1)
+    {
+    	runtimeParamterUpdate((Struct_EEPROM_Runtime_Parameter_Data *)&EEPROM_RuntimeParameter);
+
+    	user_BMS_SerialNumberUpdateStatus = 0;
+    }
+}
+
+static int16_t send_BMS_BroadcastMessageThrough_CAN(void)
+{
+	/*Frame 0 is obsoleted*/
+	/********Frame 1********/
+	CAN_Tx_Data[0] = (user_BMS_SerialNumber & 0xFF);
+	CAN_Tx_Data[1] = (user_BMS_SerialNumber >> 8) & 0xff;
+	CAN_Tx_Data[2] = (user_BMS_SerialNumber >> 16) & 0xff;
+	CAN_Tx_Data[3] = (user_BMS_SerialNumber >> 24) & 0xff;
+	CAN_Tx_Data[4] = (BQ_AccumulatedChargeIntegralPart & 0xFF);
+	CAN_Tx_Data[5] = ((BQ_AccumulatedChargeIntegralPart >> 8) & 0xFF);
+	CAN_Tx_Data[6] = ((BQ_AccumulatedChargeIntegralPart >> 16) & 0xFF);
+	CAN_Tx_Data[7] = ((BQ_AccumulatedChargeIntegralPart >> 24) & 0xFF);
+
+	TxHeader.Identifier = (EXTD_TX_ID + 0);			/*Extended transmit ID : 0x1801A1F0 */
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	/********Frame 2********/
+	CAN_Tx_Data[0] = (BMS_RestartCounter & 0xFF);
+	CAN_Tx_Data[1] = ((BMS_RestartCounter >> 8) & 0xFF);
+	CAN_Tx_Data[2] = (RTC_TimeAccumulator & 0xFF);
+	CAN_Tx_Data[3] = ((RTC_TimeAccumulator >> 8) & 0xFF);
+	CAN_Tx_Data[4] = ((RTC_TimeAccumulator >> 16) & 0xFF);
+	CAN_Tx_Data[5] = ((RTC_TimeAccumulator >> 24) & 0xFF);
+	CAN_Tx_Data[6] = 0;	/*Reserved*/
+	CAN_Tx_Data[7] = 0;	/*Reserved*/
+
+	TxHeader.Identifier = (EXTD_TX_ID + 1);			/*Extended transmit ID : 0x1801A1F1 */
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	/********Frame 3********/
+	CAN_Tx_Data[0] = *( (char *)( &controllerAccumulatedCharge));
+	CAN_Tx_Data[1] = *( (char *)( &controllerAccumulatedCharge) + 1 );
+	CAN_Tx_Data[2] = *( (char *)( &controllerAccumulatedCharge) + 2 );
+	CAN_Tx_Data[3] = *( (char *)( &controllerAccumulatedCharge) + 3 );
+	CAN_Tx_Data[4] = 0;	/*Reserved*/
+	CAN_Tx_Data[5] = 0;	/*Reserved*/
+	CAN_Tx_Data[6] = 0;
+	CAN_Tx_Data[7] = 0;
+
+	TxHeader.Identifier = (EXTD_TX_ID + 2);			/*Extended transmit ID : 0x1801A1F2 */
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	/********Frame 4********/
+	CAN_Tx_Data[0]  = *( (char *)( &serialPrintCellVoltages[0]));
+	CAN_Tx_Data[1]  = *( (char *)( &serialPrintCellVoltages[0]) + 1 );
+	CAN_Tx_Data[2]  = *( (char *)( &serialPrintCellVoltages[1]));
+	CAN_Tx_Data[3]  = *( (char *)( &serialPrintCellVoltages[1]) + 1 );
+	CAN_Tx_Data[4]  = *( (char *)( &serialPrintCellVoltages[2]));
+	CAN_Tx_Data[5]  = *( (char *)( &serialPrintCellVoltages[2]) + 1 );
+	CAN_Tx_Data[6]  = *( (char *)( &serialPrintCellVoltages[3]));
+	CAN_Tx_Data[7]  = *( (char *)( &serialPrintCellVoltages[3]) + 1 );
+
+	TxHeader.Identifier = (EXTD_TX_ID + 3);			/*Extended transmit ID : 0x1801A1F3 */
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	/********Frame 5********/
+	CAN_Tx_Data[0]  = *( (char *)( &serialPrintCellVoltages[4]));
+	CAN_Tx_Data[1]  = *( (char *)( &serialPrintCellVoltages[4]) + 1 );
+	CAN_Tx_Data[2]  = *( (char *)( &serialPrintCellVoltages[5]));
+	CAN_Tx_Data[3]  = *( (char *)( &serialPrintCellVoltages[5]) + 1 );
+	CAN_Tx_Data[4]  = *( (char *)( &serialPrintCellVoltages[6]));
+	CAN_Tx_Data[5]  = *( (char *)( &serialPrintCellVoltages[6]) + 1 );
+	CAN_Tx_Data[6]  = *( (char *)( &serialPrintCellVoltages[7]));
+	CAN_Tx_Data[7]  = *( (char *)( &serialPrintCellVoltages[7]) + 1 );
+
+	TxHeader.Identifier = (EXTD_TX_ID + 4);			/*Extended transmit ID : 0x1801A1F4 */
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	/********Frame 6********/
+	CAN_Tx_Data[0]  = *( (char *)( &serialPrintCellVoltages[8]));
+	CAN_Tx_Data[1]  = *( (char *)( &serialPrintCellVoltages[8]) + 1 );
+	CAN_Tx_Data[2]  = *( (char *)( &serialPrintCellVoltages[9]));
+	CAN_Tx_Data[3]  = *( (char *)( &serialPrintCellVoltages[9]) + 1 );
+	CAN_Tx_Data[4]  = *( (char *)( &serialPrintCellVoltages[10]));
+	CAN_Tx_Data[5]  = *( (char *)( &serialPrintCellVoltages[10]) + 1 );
+	CAN_Tx_Data[6]  = *( (char *)( &serialPrintCellVoltages[11]));
+	CAN_Tx_Data[7]  = *( (char *)( &serialPrintCellVoltages[11]) + 1 );
+
+	TxHeader.Identifier = (EXTD_TX_ID + 5);			/*Extended transmit ID : 0x1801A1F5 */
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	/********Frame 7********/
+	CAN_Tx_Data[0]  = *( (char *)( &serialPrintCellVoltages[12]));
+	CAN_Tx_Data[1]  = *( (char *)( &serialPrintCellVoltages[12]) + 1 );
+	CAN_Tx_Data[2]  = *( (char *)( &serialPrintCellVoltages[13]));
+	CAN_Tx_Data[3]  = *( (char *)( &serialPrintCellVoltages[13]) + 1 );
+	CAN_Tx_Data[4]  = *( (char *)( &serialPrintCellVoltages[14]));
+	CAN_Tx_Data[5]  = *( (char *)( &serialPrintCellVoltages[14]) + 1 );
+	CAN_Tx_Data[6]  = *( (char *)( &serialPrintCellVoltages[15]));
+	CAN_Tx_Data[7]  = *( (char *)( &serialPrintCellVoltages[15]) + 1 );
+
+	TxHeader.Identifier = (EXTD_TX_ID + 6);			/*Extended transmit ID : 0x1801A1F6 */
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	/********Frame 8********/
+	CAN_Tx_Data[0] = (cellVoltageAndCurrent.stackVoltage / 10) & 0xff;
+	CAN_Tx_Data[1] = ((cellVoltageAndCurrent.stackVoltage / 10) >> 8) & 0xff;
+	CAN_Tx_Data[2] = *( (char *)( &cellVoltageAndCurrent.CC2_Current));
+	CAN_Tx_Data[3] = *( (char *)( &cellVoltageAndCurrent.CC2_Current) + 1 );
+	CAN_Tx_Data[4] = *( (char *)( &cellVoltageAndCurrent.CC2_Current) + 2 );
+	CAN_Tx_Data[5] = *( (char *)( &cellVoltageAndCurrent.CC2_Current) + 3 );
+	CAN_Tx_Data[6] = ((maxCellTemperature >= THERMAL_RUNAWAY_MAX_TEMP_THRSHLD) || thermalRunawayStatus || ((maxCellTemperature - minCellTemperature) >= (int16_t)THERMAL_RUNAWAY_DELTA_TEMP_THR));
+	CAN_Tx_Data[7] = highTemperatureAlarmStatus;
+
+	TxHeader.Identifier = (EXTD_TX_ID + 0xC);			/*Extended transmit ID : 0x1801A1FC */
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	/********Frame 9********/
+	CAN_Tx_Data[0] = (maxCellVoltage & 0xFF);
+	CAN_Tx_Data[1] = (maxCellVoltage >> 8);
+
+	/*If @minCellVoltage is negative value then send 0*/
+	if(minCellVoltage < 0)
+	{
+		CAN_Tx_Data[2] = 0;
+		CAN_Tx_Data[3] = 0;
+	}
+	else
+	{
+		CAN_Tx_Data[2] = (minCellVoltage & 0xFF);
+		CAN_Tx_Data[3] = (minCellVoltage >> 8);
+	}
+
+	/*If @minCellVoltage is negative value then send average cell voltage = (@maxCellVoltage - 0) i.e. @maxCellVoltage*/
+	if(minCellVoltage < 0)
+	{
+		CAN_Tx_Data[4] = (maxCellVoltage & 0xFF);
+		CAN_Tx_Data[5] = (maxCellVoltage >> 8);
+	}
+	else
+	{
+		CAN_Tx_Data[4] = (cellVoltDifference & 0xFF);
+		CAN_Tx_Data[5] = (cellVoltDifference >> 8);
+	}
+
+	CAN_Tx_Data[6] = ((int16_t)averageCellVoltage & 0xFF);
+	CAN_Tx_Data[7] = ((int16_t)averageCellVoltage >> 8);
+
+	TxHeader.Identifier = (EXTD_TX_ID + 0xD);			/*Extended transmit ID : 0x1801A1FD */
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	/********Frame 10********/
+	CAN_Tx_Data[0] = config_File.SD_CardStatus;
+	CAN_Tx_Data[1] = chargerConnectionStatus;
+	CAN_Tx_Data[2] = (serialPrintBalanceStatus & 0xFF); 			/*C0 to C7*/
+	CAN_Tx_Data[3] = ((serialPrintBalanceStatus >> 8) & 0xFF); 	/*C8 to C16*/
+	CAN_Tx_Data[4] = (uint8_t)(SOC_ChargePercentage & 0xFF);
+	CAN_Tx_Data[5] = 100 - SOH_DropPercentage;		/*SOH is not implemented so default value is 100%*/
+	CAN_Tx_Data[6] = (((BMS_CycleCount >= 65535) ? 65535 : BMS_CycleCount) & 0xFF);
+	CAN_Tx_Data[7] = (((BMS_CycleCount >= 65535) ? 65535 : BMS_CycleCount) >> 0x8);
+
+	TxHeader.Identifier = (EXTD_TX_ID + 0xE);			/*Extended transmit ID : 0x1801A1FE */
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	/********Frame 11********/
+	CAN_Tx_Data[0] = IgnitionKeyStatus;
+
+	CAN_Tx_Data[1] = ((cellVoltageAndCurrent.CC2_Current > DISCHARGE_CURRENT_THRESHOLD ) && (cellVoltageAndCurrent.CC2_Current < CHARGE_CURRENT_THRESHOLD)) ?
+			0x00 : ((cellVoltageAndCurrent.CC2_Current <= DISCHARGE_CURRENT_THRESHOLD ) ? 0x01 : 0x02);
+
+	CAN_Tx_Data[2] = BMS_PresentStateStatus.presentStateStatus;
+	CAN_Tx_Data[3] = chargeTerminationStatus;
+	CAN_Tx_Data[4] = BMS_PresentStateStatus.idleAfterChargeBalancingTimeoutStatus;
+	CAN_Tx_Data[5] = read_BQ_SleepStateStatus;
+	CAN_Tx_Data[6] = 0;	/*Reserved for hand break*/
+	CAN_Tx_Data[7] = chargerDetectionFlag;
+
+	TxHeader.Identifier = (EXTD_TX_ID + 0xF);			/*Extended transmit ID : 0x1801A1FF */
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	/********Frame 12********/
+	CAN_Tx_Data[0] = temperatureInCelsius.BQ_HDQ_Temp;
+	CAN_Tx_Data[1] = temperatureInCelsius.BQ_CFETOFF_Temp;
+	CAN_Tx_Data[2] = temperatureInCelsius.BQ_TS1_Temp;
+	CAN_Tx_Data[3] = temperatureInCelsius.controller_TS1_Temp;
+	CAN_Tx_Data[4] = temperatureInCelsius.controller_TS2_Temp;
+	CAN_Tx_Data[5] = temperatureInCelsius.controller_TS3_Temp;
+	CAN_Tx_Data[6] = temperatureInCelsius.BQ_InternalTemp;
+	CAN_Tx_Data[7] = temperatureInCelsius.BQ_TS3_Temp;
+
+	TxHeader.Identifier = (EXTD_TX_ID + 0x10);			/*Extended transmit ID : 0x1801A200 */
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	/********Frame 13********/
+	CAN_Tx_Data[0] = BQ_ReedBack_CHGFET_Status;
+	CAN_Tx_Data[1] = BQ_ReedBack_DSGFET_Status;
+	CAN_Tx_Data[2] = BQ_Faults.SafetyStatus;
+	CAN_Tx_Data[3] = BQ_Faults.PermanentFail;
+	CAN_Tx_Data[4] = ((BQ_Faults.OTC_Fault << 7) | (BQ_Faults.SCD_Fault << 6) |  (BQ_Faults.OCD_Fault << 5) |  (BQ_Faults.OCC_Fault << 4) | (BQ_Faults.PUV_Fault << 3) | (BQ_Faults.POV_Fault << 2) | (BQ_Faults.CUV_Fault << 1) | BQ_Faults.COV_Fault);
+	CAN_Tx_Data[5] = ((BQ_Faults.reverseCurrentFault << 7) | (BQ_Faults.UTF_Fault << 6) | (0 << 5) |  (BQ_Faults.UTD_Fault << 4) | (BQ_Faults.UTC_Fault << 3) | (BQ_Faults.OTINT_Fault << 2) | (BQ_Faults.OTF_Fault << 1) | BQ_Faults.OTD_Fault);
+
+	/*Beyond BQ cell voltage reading limit, the cell voltage is converted to negative as BQ cell voltage reading limit ranges from -0.2 V to 5.5 V*/
+	cellDisconnectStatus = ((minCellVoltage < -5800) || (BQ_Faults.SOV_PF == 1)) ? 1 : 0;
+
+	CAN_Tx_Data[6] = ((BQ_Faults.OCDL_PF << 6) |  (BQ_Faults.SCDL_PF << 5) |  (cellDisconnectStatus << 4) | (BQ_Faults.SUV_PF << 3) | (BQ_Faults.SOV_PF << 2) | (BQ_Faults.DFETF_PF << 1) | BQ_Faults.CFETF_PF);
+	CAN_Tx_Data[7] = 0;
+	TxHeader.Identifier = (EXTD_TX_ID + 0x11);			/*Extended transmit ID : 0x1801A201*/
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	/********Frame 14********/
+	CAN_Tx_Data[0] = (BMS_HW_VERSION & 0xFF);
+	CAN_Tx_Data[1] = (BMS_HW_VERSION >> 8);
+	CAN_Tx_Data[2] = (BMS_SW_VERSION_MAJOR & 0xFF);
+	CAN_Tx_Data[3] = (BMS_SW_VERSION_MAJOR >> 8);
+	CAN_Tx_Data[4] = BMS_SW_VERSION_MINOR;
+	CAN_Tx_Data[5] = BMS_SW_VERSION_PATCH;
+	CAN_Tx_Data[6] = BMS_SW_VERSION_FEATURE;
+	CAN_Tx_Data[7] = BMS_SW_VERSION_STATUS;
+
+	TxHeader.Identifier = (EXTD_TX_ID + 0x12);			/*Extended transmit ID : 0x1801A202 */
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	/********Frame 15********/
+	CAN_Tx_Data[0] = (CLIENT_UNQ_NUMBER & 0xFF);
+	CAN_Tx_Data[1] = (CLIENT_UNQ_NUMBER >> 8);
+	CAN_Tx_Data[2] = BMS_SERIES;
+	CAN_Tx_Data[3] = (BMS_SOFTWARE_UPDATE & 0xFF);
+	CAN_Tx_Data[4] = (BMS_SOFTWARE_UPDATE >> 8);
+	CAN_Tx_Data[5] = BMS_CONFIG_MODIFY_COUNT;
+	CAN_Tx_Data[6] = BMS_FIRMWARE_MINOR_UPDATE;
+	CAN_Tx_Data[7] = MOSFET_TemperatureActualValue;
+
+	TxHeader.Identifier = (EXTD_TX_ID + 0x13);			/*Extended transmit ID : 0x1801A203 */
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	/********Frame 16********/
+	CAN_Tx_Data[0] = cellTemperatureSensorFailureEventCounter[0];
+	CAN_Tx_Data[1] = cellTemperatureSensorFailureEventCounter[1];
+	CAN_Tx_Data[2] = cellTemperatureSensorFailureEventCounter[2];
+	CAN_Tx_Data[3] = cellTemperatureSensorFailureEventCounter[3];
+	CAN_Tx_Data[4] = cellTemperatureSensorFailureEventCounter[4];
+	CAN_Tx_Data[5] = cellTemperatureSensorFailureEventCounter[5];
+	CAN_Tx_Data[6] = FET_TemperatureSensorFailureEventCounter;
+	CAN_Tx_Data[7] = BMS_WarningFalg;
+
+	TxHeader.Identifier = (EXTD_TX_ID + 0x14);			/*Extended transmit ID : 0x1801A204 */
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	return returnStatus;
+}
+
+static int16_t send_BMS_ConfigurationThrough_CAN(void)
+{
+	/********Frame 1********/
+	CAN_Tx_Data[0] = activeCells.totalNumberOfCellsUsed;
+	CAN_Tx_Data[1] = ((BMS_Initial_Ah_Capacity / 10) & 0xFF);
+	CAN_Tx_Data[2] = ((BMS_Initial_Ah_Capacity / 10) >> 8);
+	CAN_Tx_Data[3] = (COV_FaultConfig.faultThreshold & 0xFF);
+	CAN_Tx_Data[4] = (COV_FaultConfig.faultThreshold >> 8);
+	CAN_Tx_Data[5] = (COV_FaultConfig.faultTriggerDelay / CORE_RUN_MODE_LOOP_SPEED);
+	CAN_Tx_Data[6] = (COV_FaultConfig.recoveryThreshold_1 & 0xFF);
+	CAN_Tx_Data[7] = (COV_FaultConfig.recoveryThreshold_1 >> 8);
+
+	TxHeader.Identifier = 0x18100105;
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	/********Frame 2********/
+	CAN_Tx_Data[0] = ((COV_FaultConfig.recoveryDelay_1 / 1000) & 0xFF);
+	CAN_Tx_Data[1] = ((COV_FaultConfig.recoveryDelay_1 / 1000) >> 8);
+	CAN_Tx_Data[2] = (CUV_FaultConfig.faultThreshold & 0xFF);
+	CAN_Tx_Data[3] = (CUV_FaultConfig.faultThreshold >> 8);
+	CAN_Tx_Data[4] = (CUV_FaultConfig.faultTriggerDelay / CORE_RUN_MODE_LOOP_SPEED);
+	CAN_Tx_Data[5] = (CUV_FaultConfig.recoveryThreshold_1 & 0xFF);
+	CAN_Tx_Data[6] = (CUV_FaultConfig.recoveryThreshold_1 >> 8);
+	CAN_Tx_Data[7] = 0;
+
+	TxHeader.Identifier = 0x18100106;
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	/********Frame 3********/
+	CAN_Tx_Data[0] = (powerShutdown.shutdownCellVoltage & 0xFF);
+	CAN_Tx_Data[1] = (powerShutdown.shutdownCellVoltage >> 8);
+	CAN_Tx_Data[2] = 0;
+	CAN_Tx_Data[3] = 0;
+	CAN_Tx_Data[4] = 0;
+	CAN_Tx_Data[5] = (chargeTerminationConfig.minCellThreshold & 0xFF);
+	CAN_Tx_Data[6] = (chargeTerminationConfig.minCellThreshold >> 8);
+	CAN_Tx_Data[7] = (OCC_L1_FaultConfig.faultTriggerDelay / CORE_RUN_MODE_LOOP_SPEED);
+
+	TxHeader.Identifier = 0x18100107;
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	/********Frame 4********/
+	CAN_Tx_Data[0]  = (chargeTerminationConfig.ChargeCurrentTaperingThershold & 0xFF);
+	CAN_Tx_Data[1]  = (chargeTerminationConfig.ChargeCurrentTaperingThershold >> 8);
+	CAN_Tx_Data[2]  = OTC_Config.faultThreshold;
+	CAN_Tx_Data[3]  = OTC_Config.recoveryThreshold_1;
+	CAN_Tx_Data[4]  = (OTC_Config.faultTriggerDelay / 1000);
+	CAN_Tx_Data[5]  = OTD_Config.faultThreshold;
+	CAN_Tx_Data[6]  = OTD_Config.recoveryThreshold_1;
+	CAN_Tx_Data[7]  = (OTD_Config.faultTriggerDelay / 1000);
+
+	TxHeader.Identifier = 0x18100108;
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	/********Frame 5********/
+	CAN_Tx_Data[0] = OTF_Config.faultThreshold;
+	CAN_Tx_Data[1] = OTF_Config.recoveryThreshold_1;
+	CAN_Tx_Data[2] = (OTF_Config.faultTriggerDelay / 1000);
+	CAN_Tx_Data[3] = UTC_Config.faultThreshold;
+	CAN_Tx_Data[4] = UTC_Config.recoveryThreshold_1;
+	CAN_Tx_Data[5] = (UTC_Config.faultTriggerDelay / 1000);
+	CAN_Tx_Data[6] = highTemperatureAlarm_Config.recoveryThreshold_1;
+	CAN_Tx_Data[7] = temperatureSensorMaxIgnore;
+
+	TxHeader.Identifier = 0x18100109;
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	/********Frame 6********/
+	CAN_Tx_Data[0] = UTD_Config.faultThreshold;
+	CAN_Tx_Data[1] = UTD_Config.recoveryThreshold_1;
+	CAN_Tx_Data[2] = (UTD_Config.faultTriggerDelay / 1000);
+	CAN_Tx_Data[3] = prot_Recovery.time;
+	CAN_Tx_Data[4] = (permanentFail_SOV.threshold & 0xFF);
+	CAN_Tx_Data[5] = (permanentFail_SOV.threshold >> 8);
+	CAN_Tx_Data[6] = (permanentFail_SUV.threshold & 0xFF);
+	CAN_Tx_Data[7] = (permanentFail_SUV.threshold >> 8);
+
+	TxHeader.Identifier = 0x1810010A;
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	/********Frame 7********/
+	CAN_Tx_Data[0] = (EEPROM_ChargeCellBalanceConfig.maxVoltThreshold & 0xFF);
+	CAN_Tx_Data[1] = (EEPROM_ChargeCellBalanceConfig.maxVoltThreshold >> 8);
+	CAN_Tx_Data[2] = (EEPROM_ChargeCellBalanceConfig.minVoltThreshold & 0xFF);
+	CAN_Tx_Data[3] = (EEPROM_ChargeCellBalanceConfig.minVoltThreshold >> 8);
+	CAN_Tx_Data[4] = EEPROM_ChargeCellBalanceConfig.startDelta;
+	CAN_Tx_Data[5] = EEPROM_ChargeCellBalanceConfig.stopDelta;
+	CAN_Tx_Data[6] = (EEPROM_ChargeCellBalanceConfig.balancingON_Time / 1000);
+	CAN_Tx_Data[7] = (EEPROM_ChargeCellBalanceConfig.balancingOFF_Time / 1000);
+
+	TxHeader.Identifier = 0x1810010B;
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	/********Frame 8********/
+	CAN_Tx_Data[0] = thermalRunawayMaxCellThreshold;
+	CAN_Tx_Data[1] = thermalRunaway_dT_Threshold;
+	CAN_Tx_Data[2] = ((thermalRunawayTriggerDelay / 1000) & 0xFF);
+	CAN_Tx_Data[3] = ((thermalRunawayTriggerDelay / 1000) >> 8);
+	CAN_Tx_Data[4] = highTemperatureAlarm_Config.faultThreshold;
+	CAN_Tx_Data[5] = ((highTemperatureAlarm_Config.faultTriggerDelay / 1000) & 0xFF);
+	CAN_Tx_Data[6] = ((highTemperatureAlarm_Config.faultTriggerDelay / 1000) >> 8);
+	CAN_Tx_Data[7] = thermalRunawayRecoveryThreshold;
+
+	TxHeader.Identifier = 0x1810010C;
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	/********Frame 9********/
+	CAN_Tx_Data[0] = ((int32_t)(cali_CurrentRead.CC_gain * 1000000) >> 24) & 0xFF;
+	CAN_Tx_Data[1] = ((int32_t)(cali_CurrentRead.CC_gain * 1000000) >> 16) & 0xFF;
+	CAN_Tx_Data[2] = ((int32_t)(cali_CurrentRead.CC_gain * 1000000) >> 8) & 0xFF;
+	CAN_Tx_Data[3] = ((int32_t)(cali_CurrentRead.CC_gain * 1000000) >> 0) & 0xFF;
+	CAN_Tx_Data[4] = 0;
+	CAN_Tx_Data[5] = 0;
+	CAN_Tx_Data[6] = 0;
+	CAN_Tx_Data[7] = 0;
+
+	TxHeader.Identifier = 0x1810010D;
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	/********Frame 10********/
+	CAN_Tx_Data[0] = (POV_FaultConfig.faultThreshold / 10) & 0xFF;
+	CAN_Tx_Data[1] = ((POV_FaultConfig.faultThreshold / 10) >> 8) & 0xFF;
+	CAN_Tx_Data[2] = (POV_FaultConfig.recoveryThreshold_1 / 10) & 0xFF;
+	CAN_Tx_Data[3] = ((POV_FaultConfig.recoveryThreshold_1 / 10) >> 8) & 0xFF;
+	CAN_Tx_Data[4] = (PUV_FaultConfig.faultThreshold / 10) & 0xFF;
+	CAN_Tx_Data[5] = ((PUV_FaultConfig.faultThreshold / 10) >> 8) & 0xFF;
+	CAN_Tx_Data[6] = (PUV_FaultConfig.recoveryThreshold_1 / 10) & 0xFF;
+	CAN_Tx_Data[7] = ((PUV_FaultConfig.recoveryThreshold_1 / 10) >> 8) & 0xFF;
+
+	TxHeader.Identifier = 0x1810010E;
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	/********Frame 11********/
+	CAN_Tx_Data[0] = ((int32_t)user_BMS_SerialNumber >> 0) & 0xFF;
+	CAN_Tx_Data[1] = ((int32_t)user_BMS_SerialNumber >> 8) & 0xFF;
+	CAN_Tx_Data[2] = ((int32_t)user_BMS_SerialNumber >> 16) & 0xFF;
+	CAN_Tx_Data[3] = ((int32_t)user_BMS_SerialNumber >> 24) & 0xFF;
+	CAN_Tx_Data[4] = (BMS_ConfigUpdateAccumulator >> 0) & 0xFF;
+	CAN_Tx_Data[5] = (BMS_ConfigUpdateAccumulator >> 8) & 0xFF;
+	CAN_Tx_Data[6] = 0;
+	CAN_Tx_Data[7] = 0;
+
+	TxHeader.Identifier = 0x1810010F;
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	/********Frame 12********/
+	CAN_Tx_Data[0] = ( -(prot_OCD3.threshold * BMS_USER_AMP) / 1000) & 0xFF;
+	CAN_Tx_Data[1] = (( -(prot_OCD3.threshold * BMS_USER_AMP) / 1000) >> 8) & 0xFF;
+	CAN_Tx_Data[2] = prot_OCD3.delay;
+	CAN_Tx_Data[3] = ((prot_OCD1.threshold * BMS_SENS_RESISTOR_VALUE * 2/*unit of 2mVolt*/) & 0xFF);
+	CAN_Tx_Data[4] = ((prot_OCD1.threshold * BMS_SENS_RESISTOR_VALUE * 2/*unit of 2mVolt*/) >> 8) & 0xFF;
+	CAN_Tx_Data[5] = ((prot_OCC.threshold * BMS_SENS_RESISTOR_VALUE * 2/*unit of 2mVolt*/) & 0xFF);
+	CAN_Tx_Data[6] = ((prot_OCC.threshold * BMS_SENS_RESISTOR_VALUE * 2/*unit of 2mVolt*/) >> 8) & 0xFF;
+	CAN_Tx_Data[7] = (OCC_L1_FaultConfig.faultThreshold / 1000);
+
+	TxHeader.Identifier = 0x18100110;
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+
+	return returnStatus;
+}
+
+int16_t charger_CAN_Communication(void)
+{
 	CAN_chargerSetVolatge = (activeCells.totalNumberOfCellsUsed * (chargeTerminationConfig.minCellThreshold + 50)) / 100;
 
 	if((chargerWakeUp == 0xAA) || (charger_ACK_Status == 0))
@@ -477,28 +1185,26 @@ int16_t charger_CAN_CommunicationSetup(void)
 		CAN_Tx_Data[0] = (CAN_chargerSetVolatge >> 8) & 0xFF;
 		CAN_Tx_Data[1] = (CAN_chargerSetVolatge & 0xFF);
 
-		if(CAN_CHG_CurrentlimitStatus == 0)
+		if((maxChargerCurrent == 0) || (minCellVoltage <= powerShutdown.shutdownCellVoltage))
 		{
-			if(maxChargerCurrent == 0)
-			{
-				CAN_Tx_Data[2] = (CAN_CHGR_DEFAULT_SET_CURRENT >> 8) & 0xFF;
-				CAN_Tx_Data[3] = (CAN_CHGR_DEFAULT_SET_CURRENT & 0xFF);
-			}
-			else
-			{
-				CAN_Tx_Data[2] = ((maxChargerCurrent - 10) >> 8) & 0xFF;
-				CAN_Tx_Data[3] = ((maxChargerCurrent - 10) & 0xFF);
-			}
+			CAN_Tx_Data[2] = (CAN_CHGR_DEFAULT_SET_CURRENT >> 8) & 0xFF;
+			CAN_Tx_Data[3] = (CAN_CHGR_DEFAULT_SET_CURRENT & 0xFF);
 		}
 		else
 		{
-			CAN_Tx_Data[2] = (CAN_CHGR_LOW_SET_CURRENT >> 8) & 0xFF;
-			CAN_Tx_Data[3] = (CAN_CHGR_LOW_SET_CURRENT & 0xFF);
+#if (CC_CV_LOOP_FEATURE == FEATURE_ENABLE)
+			CAN_Tx_Data[2] = (charger_CV_SetCurrent >> 8) & 0xFF;
+			CAN_Tx_Data[3] = (charger_CV_SetCurrent & 0xFF);
+#else
+			CAN_Tx_Data[2] = (maxChargerCurrent >> 8) & 0xFF;
+			CAN_Tx_Data[3] = (maxChargerCurrent & 0xFF);
+#endif /*CC_CV_LOOP_FEATURE*/
 		}
+
 		CAN_Tx_Data[4] = 0;
 		CAN_Tx_Data[5] = (chargeTerminationStatus == 1) ? 2 : (!BQ_ReedBack_CHGFET_Status);
 		CAN_Tx_Data[6] = (0 << 1) | (BQ_ReedBack_CHGFET_Status << 0);
-		CAN_Tx_Data[7] = (BQ_Faults.SUV_PF << 7) | (BQ_Faults.SCD_Fault << 6) | (BQ_Faults.OCD_Fault << 5) | (BQ_Faults.OCC_Fault << 4) | (BQ_Faults.PUV_Fault << 3) |  (BQ_Faults.POV_Fault << 2) | (BQ_Faults.UTC_Fault << 1) | (BQ_Faults.OTC_Fault << 0);
+		CAN_Tx_Data[7] = (BQ_Faults.SUV_PF << 7) | (BQ_Faults.SCD_Fault << 6) | (BQ_Faults.OCD_Fault << 5) | (BQ_Faults.OCC_Fault << 4) | /*(BQ_Faults.PUV_Fault << 3) |*/  (BQ_Faults.POV_Fault << 2) | (BQ_Faults.UTC_Fault << 1) | (BQ_Faults.OTC_Fault << 0);
 
 		TxHeader.Identifier = CHGR_REPEATED_DATA_EXTD_TX_ID;
 		HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);

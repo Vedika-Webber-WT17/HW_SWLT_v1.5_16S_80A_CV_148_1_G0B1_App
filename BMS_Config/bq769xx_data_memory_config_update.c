@@ -19,18 +19,18 @@
 
 /*Macros for configuration update parameter start*/
 #define V_CELL_OFFSET					10			/*LFP = 8, NMC  = 10*/
-#define V_CELL_MODE						65535
+#define V_CELL_MODE						PRESENT_ACTIVE_CELLS
 #define PROTECTION_CONFIG				258			/*OCDL recovery:: 258,for open wire and 770, for current based recovery*/
 
-#define SHUTDWN_CELL_VOLTAGE			2680		/*LFP = 2450, NMC  = 2680*/
+#define SHUTDWN_CELL_VOLTAGE			2600		/*LFP = 2450, NMC  = 2680*/
 
-#define CUV_THRESHOLD					54			/*LFP = 49, NMC  = 54*/
-#define CUV_REC_HYSTERESIS				5
+#define CUV_THRESHOLD					20			/*LFP = 49, NMC  = 54*/
+#define CUV_REC_HYSTERESIS				2
 
 #define COV_THRESHOLD					85			/*LFP = 75, NMC  = 85*/
 #define COV_REC_HYSTERESIS				1
 
-#define OCC_THRESHOLD					7
+#define OCC_THRESHOLD					8
 
 #define OCD1_THRESHOLD					15
 
@@ -266,9 +266,9 @@ Struct_Protection_SCDL prot_SCDL 						= {
 														};
 
 Struct_Protection_OTINT prot_OTINT 						= {
-														.threshold 				= 75,
+														.threshold 				= 85,
 														.delay 					= 5,
-														.recovery 				= 60
+														.recovery 				= 70
 														};
 
 volatile Struct_Protection_Recovery prot_Recovery 				= {

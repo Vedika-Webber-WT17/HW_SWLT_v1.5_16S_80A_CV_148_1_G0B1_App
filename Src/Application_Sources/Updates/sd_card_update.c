@@ -42,7 +42,7 @@ volatile Struct_Config_File config_File = {
 		.SD_CardStatus = 0
 };
 
-static Struct_Data_File data_File;
+volatile Struct_Data_File data_File;
 
 static uint8_t oldPathName[20];
 static uint8_t newPathName[20];
@@ -60,7 +60,7 @@ extern volatile int16_t maxCellVoltage, minCellVoltage, cellVoltDifference;
 extern volatile int32_t averageCellVoltage;
 
 extern volatile int8_t SOC_ChargePercentage;
-extern volatile uint16_t BMS_CycleCount;
+extern volatile uint32_t BMS_CycleCount;
 extern volatile int32_t controllerAccumulatedCharge;
 extern volatile int32_t BQ_AccumulatedChargeIntegralPart;
 
@@ -151,7 +151,7 @@ FRESULT SD_Card_DataUpdate(void)
 		if(data_File.fileOpenStatus == 1)
 		{
 			data_File.fileOpenStatus = 0;
-			f_close(&data_File.fil);
+			f_close((FIL *)&data_File.fil);
 			softwareDelay(1000);
 		}
 
@@ -185,17 +185,22 @@ FRESULT SD_Card_DataUpdate(void)
 				( (BQ_Faults.reverseCurrentFault << 15) | (BQ_Faults.UTF_Fault << 14) | (0 << 13) |  (BQ_Faults.UTD_Fault << 12) | (BQ_Faults.UTC_Fault << 11) | (BQ_Faults.OTINT_Fault << 10) | (BQ_Faults.OTF_Fault << 9) | (BQ_Faults.OTD_Fault << 8)) |
 				((BQ_Faults.OTC_Fault << 7) | (BQ_Faults.SCD_Fault << 6) |  (BQ_Faults.OCD_Fault << 5) |  (BQ_Faults.OCC_Fault << 4) | (BQ_Faults.PUV_Fault << 3) | (BQ_Faults.POV_Fault << 2) | (BQ_Faults.CUV_Fault << 1) | BQ_Faults.COV_Fault);
 
-		WEC_STD_Library_sprintf((char *)buffer, "%d, %d, %u, %d, %d\t, %d, %d, %d, %d, %d\t, %u, %u, %u, %d, %d\t, %d, %d, %d, %d, %d\t, %d, %u, %u, %u, %d\t,%d, %d\r\n",
+		WEC_STD_Library_sprintf((char *)buffer, "%d, %d, %u, %d, %d, %d, %d, %d, %d, %d, %u, %u, %u, %d, %d, %d, %d, %d, %d, %d, %d, %u, %u, %u, %d, %d,"
+				" %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d\r\n",
 				RTC_TimeAccumulator, BMS_RestartCounter, BMS_PresentStateStatus.presentStateStatus, cellVoltageAndCurrent.stackVoltage, cellVoltageAndCurrent.CC2_Current,
 				maxCellVoltage, minCellVoltage, averageCellVoltage, controllerAccumulatedCharge, BMS_CycleCount,
 				BQ_WriteBalanceFlagFromSubCommand, IgnitionKeyStatus, chargeTerminationStatus, temperatureInCelsius.BQ_HDQ_Temp, temperatureInCelsius.BQ_CFETOFF_Temp,
 				temperatureInCelsius.BQ_TS1_Temp, temperatureInCelsius.controller_TS1_Temp, temperatureInCelsius.controller_TS2_Temp, temperatureInCelsius.controller_TS3_Temp, temperatureInCelsius.BQ_InternalTemp,
-				temperatureInCelsius.BQ_TS3_Temp, faultBits, BQ_ReedBack_CHGFET_Status, BQ_ReedBack_DSGFET_Status, chargerConnectionStatus, RTC_Date.Date, config_File.presentFileNumber);
+				temperatureInCelsius.BQ_TS3_Temp, faultBits, BQ_ReedBack_CHGFET_Status, BQ_ReedBack_DSGFET_Status, RTC_Date.Date, config_File.presentFileNumber,
+
+				cellVoltageAndCurrent.cellVoltage[0], cellVoltageAndCurrent.cellVoltage[1], cellVoltageAndCurrent.cellVoltage[2], cellVoltageAndCurrent.cellVoltage[3], cellVoltageAndCurrent.cellVoltage[4], cellVoltageAndCurrent.cellVoltage[5],
+				cellVoltageAndCurrent.cellVoltage[6], cellVoltageAndCurrent.cellVoltage[7], cellVoltageAndCurrent.cellVoltage[8], cellVoltageAndCurrent.cellVoltage[9], cellVoltageAndCurrent.cellVoltage[10], cellVoltageAndCurrent.cellVoltage[11],
+				cellVoltageAndCurrent.cellVoltage[12], cellVoltageAndCurrent.cellVoltage[13], cellVoltageAndCurrent.cellVoltage[14], cellVoltageAndCurrent.cellVoltage[15]);
 
 		byteWriteRequest = WEC_STD_Library_strlen((const char *)buffer);
-		fresult = f_write(&data_File.fil, (uint8_t *)buffer, byteWriteRequest, &byteWritten);
+		fresult = f_write((FIL *)&data_File.fil, (uint8_t *)buffer, byteWriteRequest, &byteWritten);
 
-		fresult = f_sync(&data_File.fil);
+		fresult = f_sync((FIL *)&data_File.fil);
 		WEC_STD_Library_memset(buffer, 0, byteWriteRequest);
 
 		if(byteWriteRequest != byteWritten)
@@ -341,6 +346,24 @@ static FRESULT SD_Card_OpenFiles(void)
 		if(fresult == FR_OK)
 		{
 			data_File.fileOpenStatus = 1;
+
+			WEC_STD_Library_sprintf((char *)buffer, "Accumulated Seconds, RestartCounter, presentStateStatus, BAT Volt, BAT Current, maxCellVoltage, minCellVoltage, averageCellVoltage, capacity, CycleCount,"
+					" BalanceFlagFromSubCommand, IgnitionKeyStatus, full Charge Status, TS1, TS2, TS3, TS4, TS5, TS6, InternalTemp, FET Temp, faultBits, CHGFET_Status, DSGFET_Status, Date, presentFileNumber,"
+					" C1, C2, C3, C4, C5, C6, C7, C8, C9, C10, C11, C12, C13, C14, C15, C16\r\n");
+
+			byteWriteRequest = WEC_STD_Library_strlen((const char *)buffer);
+			fresult = f_write((FIL *)&data_File.fil, (uint8_t *)buffer, byteWriteRequest, &byteWritten);
+
+			fresult = f_sync((FIL *)&data_File.fil);
+			WEC_STD_Library_memset(buffer, 0, byteWriteRequest);
+
+			if(byteWriteRequest != byteWritten)
+			{
+				fresult = FR_DISK_ERR;
+			}
+
+			byteWriteRequest = 0;
+			byteWritten = 0;
 		}
 		else
 		{

@@ -97,6 +97,12 @@ typedef enum
 
 }Enum_SOC_Calibration_Initiaization_Status;
 
+typedef enum
+{
+	SIGNAL_FROM_CAN_COMMAND,
+	SIGNAL_FROM_GPIO_PIN
+}Enum_Input_Control_Signal_Source;
+
 void delay(volatile uint32_t);
 
 void terminalPrintFunction();
@@ -117,6 +123,8 @@ void BMS_SOC_Update(int32_t accumulatedCharge, uint8_t chargeTerminationStatus,u
 void analyzeRegenerationCurrent(int32_t current, int32_t loopSpeed);
 
 void analyzeThermalRunaway(int16_t maxCellTemp, int32_t loopSpeed);
+
+float exponentialSignalFilter(float presentInputSignalValue, int32_t loopSpeed);
 
 /*int16_t BLE_FrameTransfer(void);*/
 

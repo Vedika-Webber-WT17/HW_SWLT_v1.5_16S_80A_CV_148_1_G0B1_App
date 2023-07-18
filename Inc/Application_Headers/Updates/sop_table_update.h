@@ -8,13 +8,13 @@
 #ifndef INC_APPLICATION_HEADERS_UPDATES_AMPERE_SOP_H_
 #define INC_APPLICATION_HEADERS_UPDATES_AMPERE_SOP_H_
 
+#include <temperature_sensor_update.h>
 #include "main.h"
 #include "wec_std_library.h"
 #include "board_defines.h"
 
 #include "bms_config.h"
 #include "fault_and_recovery.h"
-#include "bq769xx_temperature_sensor_update.h"
 
 #if (SOP_TABLE_FEATURE_STATUS == FEATURE_ENABLE)
 

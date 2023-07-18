@@ -17,7 +17,7 @@
 /*It is written by @BMS_PresentStateCheckAndUpdate, @PendSV_Handler and @updateUserConfigTo_EEPROM,
  * 		read by @terminalPrintFunction, @PendSV_Handler and @updateUserConfigTo_EEPROM*/
 volatile Struct_Cell_Balance_Config cellBalanceConfig = {
-									.maxVoltThreshold	= 5000,			/*In mVolt, Assign a high cell voltage value just to avoid fault cell balance, if the run time threshold update  is missed*/
+									.maxVoltThreshold	= CB_CHG_MAXTH,
 									.minVoltThreshold	= CB_CHG_MINTH,
 									.startDelta			= CB_CHG_START_DELTA,
 									.stopDelta			= CB_CHG_STOP_DELTA,
@@ -26,26 +26,17 @@ volatile Struct_Cell_Balance_Config cellBalanceConfig = {
 									.noOfCellUsed 		= BMS_MAX_CELL_CAPACITY
 								 };
 
-/*read by @BMS_PresentStateCheckAndUpdate  and written by @readFrom_EEPROM_AndUpdate_BMS_Config*/
+/*It is written by @readUserConfigAndUpdateTo_BMS_Configuration, @BMS_PresentStateCheckAndUpdate, and @updateUserConfigTo_EEPROM,
+ * 		and read by @updateUserConfigTo_EEPROM*/
 volatile Struct_Cell_Balance_Config EEPROM_ChargeCellBalanceConfig = {
-									.maxVoltThreshold	= CB_CHG_MAXTH,			/*In mVolt, Assign a high cell voltage value just to avoid fault cell balance, if the run time threshold update  is missed*/
+									.maxVoltThreshold	= CB_CHG_MAXTH,
 									.minVoltThreshold	= CB_CHG_MINTH,
 									.startDelta			= CB_CHG_START_DELTA,
 									.stopDelta			= CB_CHG_STOP_DELTA,
 									.balancingON_Time 	= CHG_BALANCE_ON_TIME,
 									.balancingOFF_Time 	= CHG_BALANCE_OFF_TIME,
 									.noOfCellUsed 		= BMS_MAX_CELL_CAPACITY
-								 };
-/*read by @BMS_PresentStateCheckAndUpdate  and written by @readFrom_EEPROM_AndUpdate_BMS_Config*/
-volatile Struct_Cell_Balance_Config EEPROM_RelaxCellBalanceConfig = {
-									.maxVoltThreshold	= CB_IDLE_AFTER_CHG_MAXTH,			/*In mVolt, Assign a high cell voltage value just to avoid fault cell balance, if the run time threshold update  is missed*/
-									.minVoltThreshold	= CB_IDLE_AFTER_CHG_MINTH,
-									.startDelta			= CB_IDLE_AFTER_CHG_START_DELTA,
-									.stopDelta			= CB_IDLE_AFTER_CHG_STOP_DELTA,
-									.balancingON_Time 	= IDLE_AFTER_CHG_BALANCE_ON_TIME,
-									.balancingOFF_Time 	= IDLE_AFTER_CHG_BALANCE_OFF_TIME,
-									.noOfCellUsed 		= BMS_MAX_CELL_CAPACITY
-								 };
+	 	 	 	 	 	 	 	 };
 
 /*It is written by @PendSV_Handler,	read by @segger_PrintFunction, @PendSV_Handler*/
 volatile Struct_Cell_Balance_Status  cellBalanceStatus = {

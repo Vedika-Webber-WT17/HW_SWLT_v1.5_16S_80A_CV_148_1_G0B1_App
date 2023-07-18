@@ -21,7 +21,7 @@
 #include "state_update.h"
 #include "charge_termination_update.h"
 
-#include "bq769xx_temperature_sensor_update.h"
+#include <temperature_sensor_update.h>
 
 typedef enum
 {

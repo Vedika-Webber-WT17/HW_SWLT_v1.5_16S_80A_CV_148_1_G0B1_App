@@ -23,7 +23,7 @@ void softwareDelay(volatile int32_t counter);
 #if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
 
 extern SPI_HandleTypeDef hspi2;
-extern volatile uint8_t Timer1, Timer2;                    /* 10ms 마다 감소하는 타이머 */
+extern volatile uint16_t Timer1, Timer2;                    /* 10ms 마다 감소하는 타이머 */
 
 static volatile DSTATUS Stat = STA_NOINIT;              /* 디스크 상태 Flag*/
 static uint8_t CardType;                                /* SD 타입 0:MMC, 1:SDC, 2:Block addressing */
@@ -200,7 +200,7 @@ static bool SD_RxDataBlock(BYTE *buff, UINT btr)
 #if _READONLY == 0
 static bool SD_TxDataBlock(const BYTE *buff, BYTE token)
 {
-  uint8_t resp, wc;
+  uint8_t resp = 0, wc = 0;
   uint8_t i = 0;
 
   /* SD카드 준비 대기 */
