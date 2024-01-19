@@ -55,7 +55,7 @@ typedef struct
 int32_t convertDataIntoVolt(int32_t);
 int32_t getResistanceFromVolt(int32_t);
 int32_t getTemperatureFromResistance(int32_t);
-
+int32_t getTemperatureFromResistance_NCU18XH(int32_t);
 uint16_t read_BQ_TemperatureAndUpdateFaults(Struct_Tempearature_In_Celsius * temperatureInCelsius, Struct_BQ769xx_Faults *BQ_Faults, int32_t currentValue, int32_t loopSpeed);
 
 

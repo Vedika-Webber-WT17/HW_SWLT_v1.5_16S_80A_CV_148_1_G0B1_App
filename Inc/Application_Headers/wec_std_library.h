@@ -16,5 +16,5 @@ uint32_t WEC_STD_Library_strlen(const char *sBuffer);
 char *WEC_STD_Library_strcpy(char *restrict dest, const char *src);
 int WEC_STD_Library_sprintf(char * printBuffer, const char * readBuffer, ...);
 
-
+int8_t WEC_STD_Library_BubbleSort(int16_t * array, uint16_t size);
 #endif /* INC_APPLICATION_HEADERS_WEC_STD_LIBRARY_H_ */

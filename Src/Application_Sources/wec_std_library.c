@@ -164,3 +164,22 @@ int WEC_STD_Library_sprintf(char * printBuffer, const char * readBuffer, ...)
     return 0;
 }
 
+int8_t WEC_STD_Library_BubbleSort(int16_t * array, uint16_t size)
+{
+	int16_t temp = 0;
+
+	for(uint16_t count = 0; count < (size - 1); count++)
+	{
+		for(uint16_t count2 = 0; count2 < (size - count - 1); count2++)
+		{
+			if(array[count2] > array[count2 + 1])
+			{
+				temp = array[count2];
+				array[count2] = array[count2 + 1];
+				array[count2 + 1] = temp;
+			}
+		}
+	}
+
+	return 0;
+}

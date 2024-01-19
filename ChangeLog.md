@@ -48,3 +48,19 @@ SW version **3.0.0.6.S** change list
 9. Buzzer beeping frequency is modified.
 10. Cell voltage & balancing status is printed sequentially i.e. for 14S BMS, C15 & C16 will be 0V & 0V.
 
+HW:31, SW:3.2.0.6.S, CV:0.4.32.0.0
+----------------------------------
+1. variable PUV threshold is changed from "HPUV + (300 * numberOfCells)" to "HPUV + (500 * numberOfCells)".
+2. UTF fault threshold is set to -10 degree and recovery threshold is set to -8 degree.
+3. CAN based charger default current is set to 20 Amp. 
+4. Thermal runaway maxTemp is changed from 70 degree to 80 degree.
+5. Thermal runaway dT is changed from 15 degree to 20 degree.
+6. Temperature based shutdown threshold is set at 90 degree.
+7. OCC L2 trigger delay is set to 419 mSec.
+8. Buzzer control from HEART_BEAT_LED is removed.
+9. CC gain transmission in CAN config frame is changed from big-ndian to little-endian.
+10. SOH drop percentage is changed from 50% to 30%.
+11. uSD card storage format is modified with v3.0 and MR is stored separately from CV version.
+12. In internal temperature sensor gain is set to 1.014.
+13. Temperature lookup table bug is fixed.
+14. Firmware minor version is added in UART frame.

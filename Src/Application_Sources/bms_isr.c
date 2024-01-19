@@ -111,6 +111,8 @@ volatile uint8_t ignition_1_Status = 0;   /*Ignition switch connected to on-boar
 /*written by @ HAL_TIM_PeriodElapsedCallback and read by @HAL_TIM_PeriodElapsedCallback, @checkAndUpdate_MOSFET_InitialStatus*/
 volatile uint8_t ignition_2_Status = 0;   /*Ignition switch connected to OLED display*/
 
+volatile uint8_t userConfig_EraseStatus;
+
 void HAL_FDCAN_ErrorCallback(FDCAN_HandleTypeDef *hfdcan)
 {
 
@@ -167,15 +169,23 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 		{
 			firmwareUpdateRequestStatus = 1;
 		}
-
 	}
 	/*******************Firmware Update Section end********************/
 
 	/*******************Runtime Configuration Update Section Start********************/
 	if(RxHeader.Identifier == 0x18000203U)
 	{
-		CAN_Updated_CC_GainStatus = 1;
 		CAN_Updated_CC_GainValue = (float)(((uint32_t)RxData[3] << 24) | ((uint32_t)RxData[2] << 16) | ((uint32_t)RxData[1] << 8) | (uint32_t)RxData[0]) / 1000000;
+
+		/*Code below will keep the limit of 20% error calibration, if it exceeds then it will reject current calibration*/
+		if((CAN_Updated_CC_GainValue <= ((float)BMS_CURRENT_GAIN + ((float)BMS_CURRENT_GAIN * 0.21))) && (CAN_Updated_CC_GainValue >= ((float)BMS_CURRENT_GAIN - ((float)BMS_CURRENT_GAIN * 0.21))))
+		{
+			CAN_Updated_CC_GainStatus = 1;
+		}
+		else
+		{
+			CAN_Updated_CC_GainValue = 0;
+		}
 	}
 	else if(RxHeader.Identifier == 0x18000204U)
 	{
@@ -197,12 +207,8 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 	}
 	else if(RxHeader.Identifier == 0x18100002U)
 	{
-		if(RxData[0] == 2)
-		{
-			user_BMS_SerialNumberUpdateStatus = 1;
-			user_BMS_SerialNumber = (((uint32_t)RxData[7] << 24) | ((uint32_t)RxData[6] << 16) | ((uint32_t)RxData[5] << 8) | (uint32_t)RxData[4]);
-		}
-		else if(RxData[0] == 1)
+		/*Ignition Control*/
+		if(RxData[0] == 1)
 		{
 			ignitionControlSignalSource 		= SIGNAL_FROM_CAN_COMMAND;
 
@@ -215,7 +221,17 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 #endif	/*SIGNAL_CONTROL_THROUGH_SERIAL*/
 			IgnitionKeyStatus = ((ignition_1_Status == 1) && (ignition_2_Status == 1)) ? 1 : 0;
 		}
-
+		/*Serial Number Change*/
+		else if(RxData[0] == 2)
+		{
+			user_BMS_SerialNumberUpdateStatus = 1;
+			user_BMS_SerialNumber = (((uint32_t)RxData[7] << 24) | ((uint32_t)RxData[6] << 16) | ((uint32_t)RxData[5] << 8) | (uint32_t)RxData[4]);
+		}
+		/*User Config Erase*/
+		else if((RxData[0] == 5) && (userConfig_EraseStatus == 0))
+		{
+			userConfig_EraseStatus = 1;
+		}
 	}
 	/*******************Runtime Configuration Update Section End********************/
 
@@ -510,7 +526,7 @@ extern volatile int32_t buzzerTurn_ON_TimePeriod;
 /*SD Card related variable section start*/
 static volatile uint8_t FAT_FsCounter = 0;
 /*Written by @HAL_TIM_PeriodElapsedCallback and read by @HAL_TIM_PeriodElapsedCallback, @SD_RxDataBlock, @SD_disk_initialize*/
-volatile uint16_t Timer1, Timer2;
+volatile uint8_t Timer1, Timer2;
 /*Written by @HAL_TIM_PeriodElapsedCallback, @SD_Card_Initialize and read by @SD_Card_Initialize*/
 volatile uint32_t uSD_CardRetryAccumulator;
 extern volatile Struct_Config_File config_File;
@@ -533,12 +549,12 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 
 			if(Timer1 > 0)
 			{
-				Timer1 -= (Timer1 >= 2) ? 2 : Timer1;
+				Timer1 -= (Timer1 >= 1) ? 1 : Timer1;
 			}
 
 			if(Timer2 > 0)
 			{
-				Timer2 -= (Timer2 >= 2) ? 2 : Timer2;
+				Timer2 -= (Timer2 >= 1) ? 1 : Timer2;
 			}
 		}
 #endif /*MICRO_SD_CARD_FEATURE_STATUS*/
@@ -602,6 +618,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 		}
 		/******Alert fault recovery section end******/
 #endif
+
 #if(MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
 	    if(config_File.SD_CardStatus != FR_OK)
 	    {

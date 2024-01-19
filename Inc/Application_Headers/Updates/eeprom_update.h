@@ -158,4 +158,6 @@ int16_t readUserConfigAndUpdateTo_BMS_Configuration(Struct_EEPROM_User_Config_Da
 
 int16_t runtimeParamterUpdate(Struct_EEPROM_Runtime_Parameter_Data *);
 
+void eraseUserConfigparametersFrom_EEPROM(void);
+
 #endif /* INC_APPLICATION_HEADERS_UPDATES_EEPROM_UPDATE_H_ */

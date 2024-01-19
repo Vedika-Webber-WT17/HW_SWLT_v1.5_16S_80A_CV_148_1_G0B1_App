@@ -111,8 +111,9 @@ void HAL_ADC_MspInit(ADC_HandleTypeDef* hadc)
     PA4     ------> ADC1_IN4
     PA5     ------> ADC1_IN5
     PA6     ------> ADC1_IN6
+    PA7     ------> ADC1_IN7
     */
-    GPIO_InitStruct.Pin = M_TS1_Pin|M_TS3_Pin|M_TS2_Pin;
+    GPIO_InitStruct.Pin = INS_DETECT_IN_Pin|M_TS1_Pin|M_TS2_Pin|M_TS3_Pin;
     GPIO_InitStruct.Mode = GPIO_MODE_ANALOG;
     GPIO_InitStruct.Pull = GPIO_NOPULL;
     HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
@@ -147,8 +148,9 @@ void HAL_ADC_MspDeInit(ADC_HandleTypeDef* hadc)
     PA4     ------> ADC1_IN4
     PA5     ------> ADC1_IN5
     PA6     ------> ADC1_IN6
+    PA7     ------> ADC1_IN7
     */
-    HAL_GPIO_DeInit(GPIOA, M_TS1_Pin|M_TS3_Pin|M_TS2_Pin);
+    HAL_GPIO_DeInit(GPIOA, INS_DETECT_IN_Pin|M_TS1_Pin|M_TS2_Pin|M_TS3_Pin);
 
     /* ADC1 interrupt DeInit */
     HAL_NVIC_DisableIRQ(ADC1_COMP_IRQn);

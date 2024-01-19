@@ -205,8 +205,8 @@ int16_t userCommandProcess(void)
 
                         /*Error handling*/
                         if( (tempUserConfig.cellDeepDischargeThreshold > 3300) || (tempUserConfig.cellDeepDischargeThreshold < 2000) ||
-                        		(tempUserConfig.chargeTerminationMinCellThreshold > 4250) || (tempUserConfig.chargeTerminationMinCellThreshold < 3350)/* ||
-								(tempUserConfig.OCC_1_TriggerDelay > 240) || (tempUserConfig.OCC_1_TriggerDelay < 1)*/)
+                        		(tempUserConfig.chargeTerminationMinCellThreshold > 4250) || (tempUserConfig.chargeTerminationMinCellThreshold < 3350) ||
+								(tempUserConfig.OCC_1_TriggerDelay > 250) || (tempUserConfig.OCC_1_TriggerDelay < 1))
                         {
                            commandProcessingStatus.commandProcessingError = 1;
                            configUpdateSubFunctionCodeStatus[3] = 0;
@@ -255,8 +255,8 @@ int16_t userCommandProcess(void)
                         /*Error handling*/
                         if( (tempUserConfig.OTM_Threshold > 92) || (tempUserConfig.OTM_Threshold < 50) || (tempUserConfig.OTM_RecoveryThreshold > 60) || (tempUserConfig.OTM_RecoveryThreshold < 30) ||
                             (tempUserConfig.OTM_TriggerDelay > 12) || (tempUserConfig.OTM_TriggerDelay < 1) || (tempUserConfig.UTC_Threshold > 25) || (tempUserConfig.UTC_Threshold < -20) ||
-                            (tempUserConfig.UTC_RecoveryThreshold > 30) || (tempUserConfig.UTC_RecoveryThreshold < -20) || (tempUserConfig.UTC_TriggerDelay > 240) || (tempUserConfig.UTC_TriggerDelay < 1) /*||
-							(tempUserConfig.highTempFaultRecoveryThr > 70) || (tempUserConfig.highTempFaultRecoveryThr < 20) || (tempUserConfig.temperatureSensorMaxIgnore > 6) || (tempUserConfig.temperatureSensorMaxIgnore < 0)*/)
+                            (tempUserConfig.UTC_RecoveryThreshold > 30) || (tempUserConfig.UTC_RecoveryThreshold < -20) || (tempUserConfig.UTC_TriggerDelay > 240) || (tempUserConfig.UTC_TriggerDelay < 1) ||
+							(tempUserConfig.highTempFaultRecoveryThr > 70) || (tempUserConfig.highTempFaultRecoveryThr < 20) || (tempUserConfig.temperatureSensorMaxIgnore > 6) || (tempUserConfig.temperatureSensorMaxIgnore < 0))
                         {
                            commandProcessingStatus.commandProcessingError = 1;
                            configUpdateSubFunctionCodeStatus[5] = 0;
@@ -316,7 +316,6 @@ int16_t userCommandProcess(void)
                         break;
 
                     case 8:
-#if 0
                         tempUserConfig.thermalRunawayMaxTempThreshold   = RX_Command.data[0];
                         tempUserConfig.thermalRunaway_dT_Threshold   	= RX_Command.data[1];
                         tempUserConfig.thermalRunawayTriggerDelay       = (((uint16_t)RX_Command.data[2] << 8) | (uint16_t)RX_Command.data[3]);
@@ -337,9 +336,6 @@ int16_t userCommandProcess(void)
                             commandProcessingStatus.commandProcessingError = 0;
                             configUpdateSubFunctionCodeStatus[8] = 1;
                         }
-#endif
-                        commandProcessingStatus.commandProcessingError = 0;
-                        configUpdateSubFunctionCodeStatus[8] = 1;
                         break;
 
                     case 9:
@@ -436,14 +432,17 @@ int16_t userCommandProcess(void)
 
                         /*Error handling*/
 #if(BMS_CURRENT_CAPACITY == CURRENT_CONTACTOR)
-                        if( (tempUserConfig.OCD_1_Threshold > 350) || (tempUserConfig.OCD_1_Threshold < 30) || (tempUserConfig.OCD_1_TriggerDelay > 240) || (tempUserConfig.OCD_1_TriggerDelay < 5) || (tempUserConfig.OCD_2_Threshold > 350) ||
-							(tempUserConfig.OCD_2_Threshold < 100) || (tempUserConfig.OCC_2_Threshold > 350) || (tempUserConfig.OCC_2_Threshold < 20) /*|| (tempUserConfig.OCC_1_Threshold > 250) || (tempUserConfig.OCC_1_Threshold < 1)*/)
+                        if( (tempUserConfig.OCD_1_Threshold > 350) || (tempUserConfig.OCD_1_Threshold < 30) || (tempUserConfig.OCD_1_TriggerDelay > 250) || (tempUserConfig.OCD_1_TriggerDelay < 1) || (tempUserConfig.OCD_2_Threshold > 350) ||
+							(tempUserConfig.OCD_2_Threshold < 100) || (tempUserConfig.OCC_2_Threshold > 350) || (tempUserConfig.OCC_2_Threshold < 20) || (tempUserConfig.OCC_1_Threshold > 250) || (tempUserConfig.OCC_1_Threshold < 1))
 #elif (BMS_CURRENT_CAPACITY == CURRENT_75A)
-						if( (tempUserConfig.OCD_1_Threshold > 85) || (tempUserConfig.OCD_1_Threshold < 15) || (tempUserConfig.OCD_1_TriggerDelay > 40) || (tempUserConfig.OCD_1_TriggerDelay < 5) || (tempUserConfig.OCD_2_Threshold > 210) ||
-							(tempUserConfig.OCD_2_Threshold < 16) || (tempUserConfig.OCC_2_Threshold > 160) || (tempUserConfig.OCC_2_Threshold < 16) /*|| (tempUserConfig.OCC_1_Threshold > 85) || (tempUserConfig.OCC_1_Threshold < 1)*/)
+						if( (tempUserConfig.OCD_1_Threshold > 85) || (tempUserConfig.OCD_1_Threshold < 15) || (tempUserConfig.OCD_1_TriggerDelay > 250) || (tempUserConfig.OCD_1_TriggerDelay < 1) || (tempUserConfig.OCD_2_Threshold > 208) ||
+							(tempUserConfig.OCD_2_Threshold < 16) || (tempUserConfig.OCC_2_Threshold > 160) || (tempUserConfig.OCC_2_Threshold < 16) || (tempUserConfig.OCC_1_Threshold > 85) || (tempUserConfig.OCC_1_Threshold < 1))
 #elif (BMS_CURRENT_CAPACITY == CURRENT_60A)
-						if( (tempUserConfig.OCD_1_Threshold > 65) || (tempUserConfig.OCD_1_Threshold < 15) || (tempUserConfig.OCD_1_TriggerDelay > 40) || (tempUserConfig.OCD_1_TriggerDelay < 5) || (tempUserConfig.OCD_2_Threshold > 155) ||
-							(tempUserConfig.OCD_2_Threshold < 16) || (tempUserConfig.OCC_2_Threshold > 160) || (tempUserConfig.OCC_2_Threshold < 16) /*|| (tempUserConfig.OCC_1_Threshold > 66) || (tempUserConfig.OCC_1_Threshold < 1)*/)
+						if( (tempUserConfig.OCD_1_Threshold > 65) || (tempUserConfig.OCD_1_Threshold < 15) || (tempUserConfig.OCD_1_TriggerDelay > 250) || (tempUserConfig.OCD_1_TriggerDelay < 1) || (tempUserConfig.OCD_2_Threshold > 160) ||
+							(tempUserConfig.OCD_2_Threshold < 16) || (tempUserConfig.OCC_2_Threshold > 160) || (tempUserConfig.OCC_2_Threshold < 16) || (tempUserConfig.OCC_1_Threshold > 65) || (tempUserConfig.OCC_1_Threshold < 1))
+#elif (BMS_CURRENT_CAPACITY == CURRENT_45A)
+						if( (tempUserConfig.OCD_1_Threshold > 50) || (tempUserConfig.OCD_1_Threshold < 15) || (tempUserConfig.OCD_1_TriggerDelay > 250) || (tempUserConfig.OCD_1_TriggerDelay < 1) || (tempUserConfig.OCD_2_Threshold > 120) ||
+							(tempUserConfig.OCD_2_Threshold < 12) || (tempUserConfig.OCC_2_Threshold > 120) || (tempUserConfig.OCC_2_Threshold < 12) || (tempUserConfig.OCC_1_Threshold > 50) || (tempUserConfig.OCC_1_Threshold < 1))
 #endif
                         {
                            commandProcessingStatus.commandProcessingError = 1;
@@ -920,13 +919,14 @@ extern volatile Struct_Calibration_VCellOffset 	cali_VCellOffsetRead;
 extern volatile uint8_t configSerialTransferStatus;
 extern volatile uint16_t configSerialTransferTimeAccumulator;
 
-extern volatile uint16_t charger_ACK_Status;
+extern volatile uint8_t chargerConnectionStatus;
 #if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
 extern volatile Struct_Config_File config_File;
 #endif
 extern volatile uint8_t thermalRunawayStatus;
 extern volatile uint8_t highTemperatureAlarmStatus;
 extern volatile int16_t maxCellTemperature, minCellTemperature;
+extern volatile int16_t secondMaxCellTemperature;
 
 extern volatile int16_t serialPrintCellVoltages[];
 extern volatile uint16_t serialPrintBalanceStatus;
@@ -1151,7 +1151,7 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 		USART_Command_TX_Buffer[7] 	= (uint8_t)BMS_CONFIG_MODIFY_COUNT;
 		USART_Command_TX_Buffer[8] 	= (uint8_t)(BMS_SOFTWARE_UPDATE >> 8) & 0xff;
 		USART_Command_TX_Buffer[9] 	= (uint8_t)BMS_SOFTWARE_UPDATE & 0xff;
-		USART_Command_TX_Buffer[10] = 0;
+		USART_Command_TX_Buffer[10] = BMS_FIRMWARE_MINOR_UPDATE;
 		USART_Command_TX_Buffer[11] = '+';
 		USART_Command_TX_Buffer[12] = checkSum((const uint8_t *)&USART_Command_TX_Buffer[3], 8);
 
@@ -1181,7 +1181,10 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 		USART_Command_TX_Buffer[5] = ((BMS_RestartCounter >> 8) & 0xFF);
 		USART_Command_TX_Buffer[6] = (BMS_RestartCounter & 0xFF);
 		USART_Command_TX_Buffer[7] = BMS_SW_VERSION_STATUS;
-		USART_Command_TX_Buffer[8] = (read_BQ_SleepStateStatus << 3) | (thermalRunawayStatus << 2) | (highTemperatureAlarmStatus << 1) | (charger_ACK_Status << 0);
+		USART_Command_TX_Buffer[8] = (read_BQ_SleepStateStatus << 3) |
+									(((maxCellTemperature >= thermalRunawayMaxCellThreshold) || thermalRunawayStatus || ((maxCellTemperature - secondMaxCellTemperature) >= thermalRunaway_dT_Threshold)) << 2) |
+									(((maxCellTemperature >= highTemperatureAlarm_Config.faultThreshold) || highTemperatureAlarmStatus) << 1) |
+									(chargerConnectionStatus << 0);
 		USART_Command_TX_Buffer[9] 	= '+';
 		USART_Command_TX_Buffer[10]  = checkSum((const uint8_t *)&USART_Command_TX_Buffer[1], 8);
 
@@ -1289,7 +1292,7 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 	#if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
 		USART_Command_TX_Buffer[8] = config_File.SD_CardStatus;
 	#else
-		USART_Command_TX_Buffer[8] = 0;
+		USART_Command_TX_Buffer[8] = 1;
 	#endif
 
 		USART_Command_TX_Buffer[9] 	= '+';

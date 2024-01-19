@@ -5,17 +5,28 @@
  *      Author: Admin
  */
 
-#include <temperature_sensor_update.h>
-#include "main.h"
-#include "peripherals.h"
 
-/***********************************LOOK UP TABLE***************************************/
+#include "main.h"
+#include "wec_std_library.h"
+#include "peripherals.h"
+#include "temperature_sensor_update.h"
+
+/***********************************NXRT15XV103FA1B040 LOOK UP TABLE***************************************/
 
 int32_t resisterTable[] = { 337503, 243332, 177496, 130859, 97428, 73230, 55529, 42467, 32747, 25450, 19932, 15727,
 						 	 12498, 10000, 8054, 6529, 5324, 4366, 3601, 2985, 2488, 2083, 1752, 1480, 1256, 1070,
 							 916, 787, 679, 588, 512, 446, 391, 343};
 
 int32_t tempTable[]	 = { -40, -35, -30, -25, -20, -15, -10, -5, 0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75,
+						 	 80, 85, 90, 95, 100, 105, 110, 115, 120, 125};
+/****************************************************************************************/
+
+/***********************************NCU18XH103F60RB LOOK UP TABLE***************************************/
+int32_t NCU18XH_resisterTable[] = {195652, 148171, 113347, 87558, 68236, 53649, 42506, 33892, 27218, 22021, 17925, 14673,
+							12080, 10000, 8314, 6947, 5833, 4916, 4160, 3535, 3014, 2586, 2227, 1924, 1668, 1452,
+							1268, 1109, 973, 858, 758, 671, 596, 531};
+
+int32_t NCU18XH_tempTable[]	 = {-40, -35, -30, -25, -20, -15, -10, -5, 0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75,
 						 	 80, 85, 90, 95, 100, 105, 110, 115, 120, 125};
 /****************************************************************************************/
 
@@ -136,8 +147,10 @@ static Struct_Fault_Accumulators UTD_faultDelayAccumulator =
 /*Written by @read_BQ_TemperatureAndUpdateFaults and read by @read_BQ_TemperatureAndUpdateFaults, @ampere_SOP, @send_BMS_DataToClientThrough_CAN,
  * @permanentFailAndSafetyStatus_LED_And_Buzzer_Indication, @sendRuntimeDataToSerialMonitor, @task_Handler, @analyzeThermalRunaway*/
 volatile int16_t maxCellTemperature = 0, minCellTemperature = 0;
+volatile int16_t secondMaxCellTemperature;
+static int16_t temperatureSecondMaxArray[TOTAL_TEMP_SENSOR];
 
-static uint32_t channel[] = {ADC_CHANNEL_4, ADC_CHANNEL_5, ADC_CHANNEL_6};
+static uint32_t channel[] = {ADC_CHANNEL_5, ADC_CHANNEL_6, ADC_CHANNEL_7};
 extern volatile uint8_t ADC_ScanComplete;
 extern ADC_HandleTypeDef hadc1;
 
@@ -331,8 +344,7 @@ void temperatureSensorFailureWarningAndValueCompensation(int16_t temperatureArra
 			MOSFET_TemperatureSensorWarningRecoverAaccumulator = -1;
 		}
 
-		/*Replace the value with Internal + 18 degree*/
-		//temperatureInCelsius->BQ_TS3_Temp = temperatureInCelsius->BQ_InternalTemp + 18;
+		/*Replace the MOSFET temperature value with AFE temperature*/
 		temperatureInCelsius->BQ_TS3_Temp = (((temperatureInCelsius->BQ_InternalTemp >= 49) && (temperatureInCelsius->BQ_InternalTemp <= 55)) ? 52: temperatureInCelsius->BQ_InternalTemp) + ((0.13 * ((filteredCurrentValue < 0) ? (filteredCurrentValue * -1) / 1000 : filteredCurrentValue / 1000)) + 5);
 	}
 }
@@ -369,19 +381,7 @@ static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * 
 		temperatureInCelsius->BQ_HDQ_Temp = (((double)temperatureInCelsius->BQ_HDQ_Temp * BQ_TemperatureGain[1]) / 10000);
 	}
 
-	if(temperatureInCelsius->BQ_InternalTemp <= 50)
-	{
-		temperatureInCelsius->BQ_InternalTemp = (((double)temperatureInCelsius->BQ_InternalTemp * BQ_TemperatureGain[0]) / 1000);
-	}
-	else if((temperatureInCelsius->BQ_InternalTemp > 50) &&(temperatureInCelsius->BQ_InternalTemp < 52))
-	{
-		/*In transient period the temperature data skips some temperature range so,  ((54.912 is higher transient range, 50.7 is lower transient range and 18 is (519 - 501 = 18) */
-		temperatureInCelsius->BQ_InternalTemp = (((double)50 * BQ_TemperatureGain[0]) / 1000) + (0.234/*(54.912  - 50.7) / 18*/ * (temperatureInCelsius->BQ_InternalTemp - 50));
-	}
-	else if(temperatureInCelsius->BQ_InternalTemp >= 52)
-	{
-		temperatureInCelsius->BQ_InternalTemp = (((double)temperatureInCelsius->BQ_InternalTemp * BQ_TemperatureGain[1]) / 1000);
-	}
+	temperatureInCelsius->BQ_InternalTemp = (((double)temperatureInCelsius->BQ_InternalTemp * BQ_TemperatureGain[0]) / 1000);
 
 	if(temperatureInCelsius->BQ_TS1_Temp <= 500)
 	{
@@ -511,7 +511,7 @@ static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * 
 	/*convert raw data to temperature*/
 	temperatureInCelsius->BQ_CFETOFF_Temp	= getTemperatureFromResistance( getResistanceFromVolt( convertDataIntoVolt(temperatureRawData.BQ_CFETOFF_RawData) ));
 	temperatureInCelsius->BQ_TS1_Temp		= getTemperatureFromResistance( getResistanceFromVolt( convertDataIntoVolt(temperatureRawData.BQ_TS1_RawData) ));
-	temperatureInCelsius->BQ_TS3_Temp		= getTemperatureFromResistance( getResistanceFromVolt( convertDataIntoVolt(temperatureRawData.BQ_TS3_RawData) ));
+	temperatureInCelsius->BQ_TS3_Temp		= getTemperatureFromResistance_NCU18XH( getResistanceFromVolt( convertDataIntoVolt(temperatureRawData.BQ_TS3_RawData) ));
 	temperatureInCelsius->BQ_HDQ_Temp		= getTemperatureFromResistance( getResistanceFromVolt( convertDataIntoVolt(temperatureRawData.BQ_HDQ_RawData) ));
 
 	tmperatureOffsetAndGainCalibration(temperatureInCelsius);
@@ -540,6 +540,19 @@ static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * 
 	temperatureArray[5] = temperatureInCelsius->controller_TS3_Temp;
 
 	temperatureSensorFailureWarningAndValueCompensation(temperatureArray, temperatureInCelsius, loopSpeed);
+
+	/*Second max temperature sensor calculation section start*/
+	temperatureSecondMaxArray[0] = temperatureInCelsius->BQ_CFETOFF_Temp;
+	temperatureSecondMaxArray[1] = temperatureInCelsius->BQ_CFETOFF_Temp;
+	temperatureSecondMaxArray[2] = temperatureInCelsius->BQ_TS1_Temp;
+	temperatureSecondMaxArray[3] = temperatureInCelsius->controller_TS1_Temp;
+	temperatureSecondMaxArray[4] = temperatureInCelsius->controller_TS2_Temp;
+	temperatureSecondMaxArray[5] = temperatureInCelsius->controller_TS3_Temp;
+
+	WEC_STD_Library_BubbleSort(temperatureSecondMaxArray, 6);
+
+	secondMaxCellTemperature = temperatureSecondMaxArray[4];
+	/*Second max temperature sensor calculation section end*/
 
 	/*find minimum and maximum temperature*/
 	for(volatile uint8_t counter = 0; counter < (TOTAL_TEMP_SENSOR - 1)/*As one sensor is used for MOSFET*/; counter ++)
@@ -621,7 +634,7 @@ static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * 
  	int32_t b = 0, m1 = 0;
  	for(i = 0; i < 32; i++)		//32 is the limit because final index is 33 and calculate 2 data at a time.so in 32 index we will check 32 and 33 index value
      {
-         if(	( thermResister < resisterTable[i] ) && ( thermResister > resisterTable[i+1] )	)	//check the range in Lookup table
+         if((thermResister <= resisterTable[i]) && (thermResister >= resisterTable[i+1]))	//check the range in Lookup table
          {
              /*get slope m=y2-y1/x2-x1, but calculate m1=1/m for accuracy in our calculation*/
              m1 =(resisterTable[i] - resisterTable[i+1]) / (tempTable[i] - tempTable[i+1]);
@@ -643,6 +656,43 @@ static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * 
          if(thermResister > 337503)
          {
              centigradeValue = -250;		//If we receive wrong value then we give our predefined value to check error in output.
+         }
+         else
+         {
+             centigradeValue = 1270;		//If we receive wrong value then we give our predefined value to check error in output.
+         }
+     }
+     return centigradeValue;
+ }
+
+ int32_t getTemperatureFromResistance_NCU18XH(int32_t thermResister)
+ {
+ 	int32_t  centigradeValue, i,checkTable = 0;     //y=m*x+b is the equation for two point from a line.
+ 	int32_t b = 0, m1 = 0;
+ 	for(i = 0; i < 33; i++)		//33 is the limit because final index is 34 and calculate 2 data at a time.so in 33 index we will check 33 and 34 index value
+     {
+         if((thermResister <= NCU18XH_resisterTable[i]) && (thermResister >= NCU18XH_resisterTable[i+1]))	//check the range in Lookup table
+         {
+             /*get slope m=y2-y1/x2-x1, but calculate m1=1/m for accuracy in our calculation*/
+             m1 =(NCU18XH_resisterTable[i] - NCU18XH_resisterTable[i+1]) / (NCU18XH_tempTable[i] - NCU18XH_tempTable[i+1]);
+
+             /*get interface b=y-m*x; but multiply 10 for getting accuracy*/
+             b = (NCU18XH_tempTable[i] * 10)-((NCU18XH_resisterTable[i] * 10) / m1);
+
+             /*Convert centigrade into deci-centigrade*/
+             centigradeValue = (((thermResister * 10) / m1) + b);
+
+             /*Make checkTable equal to 1 to indicate that correct data is received*/
+             checkTable = 1;
+
+             break;		//Break the loop after getting data from lookup table
+         }
+     }
+     if(checkTable == 0)
+     {
+         if(thermResister > 195652)
+         {
+             centigradeValue = -400;		//If we receive wrong value then we give our predefined value to check error in output.
          }
          else
          {

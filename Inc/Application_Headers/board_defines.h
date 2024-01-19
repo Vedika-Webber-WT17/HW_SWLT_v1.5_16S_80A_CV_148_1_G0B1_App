@@ -44,11 +44,8 @@
 #define SF_LED_Clear()  		HAL_GPIO_WritePin(SF_LED_GPIO_Port, SF_LED_Pin, GPIO_PIN_RESET)
 #define SF_LED_Toggle()			HAL_GPIO_TogglePin(SF_LED_GPIO_Port, SF_LED_Pin)
 
-#define CAN_STB_HIGH()          HAL_GPIO_WritePin(CAN_STB_GPIO_Port, CAN_STB_Pin, GPIO_PIN_SET)
-#define CAN_STB_LOW()           HAL_GPIO_WritePin(CAN_STB_GPIO_Port, CAN_STB_Pin, GPIO_PIN_RESET)
-
-#define HEART_BEAT_ON()     	(HEART_BEAT_LED_Set())
-#define HEART_BEAT_OFF()    	(HEART_BEAT_LED_Clear(), BUZZER_Clear())
+#define HEART_BEAT_ON()     	HEART_BEAT_LED_Set()
+#define HEART_BEAT_OFF()    	HEART_BEAT_LED_Clear()
 
 #define USART_TRANSMIT(handler, txBuffer, len, delay) 	(HAL_UART_Transmit(handler, txBuffer, len, delay))
 #define USART_RECEIVE_IT(handler, rxBuffer, len)		(HAL_UART_Receive_IT(handler, rxBuffer, len))

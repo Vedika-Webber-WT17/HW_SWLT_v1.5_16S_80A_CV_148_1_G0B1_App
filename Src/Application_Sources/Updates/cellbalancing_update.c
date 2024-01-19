@@ -63,6 +63,8 @@ static uint8_t lastActiveCellReferenceFlag = 0;
 
 static int8_t lastActiveCellIndexNumber = -1;
 
+static int32_t balancingStartAccumulator = -1;
+
 static void filterCellBalance(const int16_t * cellVoltage, const  Struct_Cell_Balance_Config * balanceConfig, Struct_Cell_Balance_Status * balancingStatus)
 {
 	/*************Cell balance ON period and @dutyCycleCurrentValue is zero, section start**************/
@@ -309,7 +311,20 @@ int16_t balanceCellVoltage(const int16_t * cellVoltage, const  Struct_Cell_Balan
 
 			if( ((maxCellVolt - minCellVolt) >=  balanceConfig->startDelta) && (maxCellVolt >= balanceConfig->maxVoltThreshold) && (minCellVolt >= balanceConfig->minVoltThreshold))
 			{
-				balancingStatus->cellBalanceActiveFlag 	= 1;
+				if(balancingStatus->cellBalanceActiveFlag == 0)
+				{
+					balancingStartAccumulator += (balancingStartAccumulator == -1) ? 1 : loopSpeed;
+
+					if(balancingStartAccumulator >= (int32_t)CB_TRIGGER_DELAY)
+					{
+						balancingStatus->cellBalanceActiveFlag 	= 1;
+						balancingStartAccumulator = -1;
+					}
+				}
+			}
+			else if(balancingStartAccumulator != -1)
+			{
+				(balancingStartAccumulator >= loopSpeed) ? (balancingStartAccumulator -= loopSpeed) : (balancingStartAccumulator = -1);
 			}
 
 			if( ((maxCellVolt - minCellVolt) <=  balanceConfig->stopDelta) || (maxCellVolt < balanceConfig->maxVoltThreshold)

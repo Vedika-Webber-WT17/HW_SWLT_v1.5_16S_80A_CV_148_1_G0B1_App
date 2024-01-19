@@ -112,6 +112,8 @@ extern volatile uint32_t cycleCountUpdateValue;
 extern volatile uint32_t user_BMS_SerialNumber;
 extern volatile uint16_t BMS_ConfigUpdateAccumulator;
 
+extern volatile uint8_t userConfig_EraseStatus;
+
 static void updateUserConfigFrom_EEPROM(Struct_EEPROM_User_Config_Data *userConfig)
 {
     HAL_FLASH_Unlock();
@@ -312,6 +314,21 @@ int16_t powerRestartParameterUpdate(Struct_EEPROM_Runtime_Parameter_Data *EEPROM
 		/*If user config is updated through UART, then UART value will be updated over CAN DATA*/
 		if(EEPROM_RuntimeParameter->CAN_Updated_CC_GainStatus == 1)
 		{
+			/*Code below will keep the limit of 20% error calibration, if it exceeds then it will reject current calibration*/
+			if((EEPROM_RuntimeParameter->CAN_Updated_CC_GainValue <= ((float)BMS_CURRENT_GAIN + ((float)BMS_CURRENT_GAIN * 0.21))) &&
+					(EEPROM_RuntimeParameter->CAN_Updated_CC_GainValue >= ((float)BMS_CURRENT_GAIN - ((float)BMS_CURRENT_GAIN * 0.21))))
+			{
+
+			}
+			else if(EEPROM_RuntimeParameter->CAN_Updated_CC_GainValue >= ((float)BMS_CURRENT_GAIN + ((float)BMS_CURRENT_GAIN * 0.21)))
+			{
+				EEPROM_RuntimeParameter->CAN_Updated_CC_GainValue = ((float)BMS_CURRENT_GAIN + ((float)BMS_CURRENT_GAIN * 0.21));
+			}
+			else if(EEPROM_RuntimeParameter->CAN_Updated_CC_GainValue <= ((float)BMS_CURRENT_GAIN - ((float)BMS_CURRENT_GAIN * 0.21)))
+			{
+				EEPROM_RuntimeParameter->CAN_Updated_CC_GainValue = ((float)BMS_CURRENT_GAIN - ((float)BMS_CURRENT_GAIN * 0.21));
+			}
+
 			cali_Current.CC_gain 		= EEPROM_RuntimeParameter->CAN_Updated_CC_GainValue;
 			cali_Current.capacityGain	= cali_Current.CC_gain * 298261.6178;   /*dependency on: @currentgain*/
 		}
@@ -392,9 +409,7 @@ int16_t readUserConfigAndUpdateTo_BMS_Configuration(Struct_EEPROM_User_Config_Da
 
             powerShutdown.shutdownCellVoltage 	= userConfig->cellDeepDischargeThreshold;
             chargeTerminationConfig.minCellThreshold = userConfig->chargeTerminationMinCellThreshold;
-#if 0
             OCC_L1_FaultConfig.faultTriggerDelay = (userConfig->OCC_1_TriggerDelay * CORE_RUN_MODE_LOOP_SPEED);
-#endif
 
             chargeTerminationConfig.ChargeCurrentTaperingThershold
                                                 = userConfig->chargeTerminationCurrent;
@@ -415,11 +430,10 @@ int16_t readUserConfigAndUpdateTo_BMS_Configuration(Struct_EEPROM_User_Config_Da
             UTC_Config.recoveryThreshold_1      = userConfig->UTC_RecoveryThreshold;
             UTC_Config.recoveryThreshold_2      = userConfig->UTC_RecoveryThreshold;
             UTC_Config.faultTriggerDelay        = (userConfig->UTC_TriggerDelay * 1000);
-#if 0
+
             highTemperatureAlarm_Config.recoveryThreshold_1 = userConfig->highTempFaultRecoveryThr;
             highTemperatureAlarm_Config.recoveryThreshold_2 = userConfig->highTempFaultRecoveryThr;
             temperatureSensorMaxIgnore			= userConfig->temperatureSensorMaxIgnore;
-#endif
 
             UTD_Config.faultThreshold           = userConfig->UTD_Threshold ;
             UTD_Config.recoveryThreshold_1      = userConfig->UTD_RecoveryThreshold;
@@ -486,14 +500,12 @@ int16_t readUserConfigAndUpdateTo_BMS_Configuration(Struct_EEPROM_User_Config_Da
             cellBalanceConfig.startDelta		= userConfig->CB_startDelta;
             cellBalanceConfig.stopDelta			= userConfig->CB_stopDelta;
 
-#if 0
             thermalRunawayMaxCellThreshold 					= userConfig->thermalRunawayMaxTempThreshold;
             thermalRunaway_dT_Threshold 					= userConfig->thermalRunaway_dT_Threshold;
             thermalRunawayTriggerDelay						= userConfig->thermalRunawayTriggerDelay * 1000;
             highTemperatureAlarm_Config.faultThreshold		= userConfig->highTempFaultThreshold;
             highTemperatureAlarm_Config.faultTriggerDelay	= userConfig->highTempFaultTriggerDelay * 1000;
             thermalRunawayRecoveryThreshold					= userConfig->thermalRunawayRecoveryThreshold;
-#endif
 
             cali_VCellOffset.VCellOffset        = (COV_FaultConfig.faultTriggerDelay >= 3700) ? 10 : 8;
             BMS_PresentStateConfig.idleAfterChargeToIdleBasedOnVoltThreshold = (COV_FaultConfig.faultTriggerDelay >= 3700) ? 3600 : 3200;
@@ -520,9 +532,8 @@ int16_t readUserConfigAndUpdateTo_BMS_Configuration(Struct_EEPROM_User_Config_Da
             prot_OCD3.delay                     = userConfig->OCD_1_TriggerDelay;
             prot_OCD1.threshold                 = (userConfig->OCD_2_Threshold / (BMS_SENS_RESISTOR_VALUE * 2) );
             prot_OCC.threshold					= (userConfig->OCC_2_Threshold / (2/*unit of 2mVolt*/ * BMS_SENS_RESISTOR_VALUE));
-#if 0
             OCC_L1_FaultConfig.faultThreshold	= (userConfig->OCC_1_Threshold * 1000);
-#endif
+
         	errorStatus = 0;
         }
         else
@@ -579,10 +590,18 @@ int16_t runtimeParamterUpdate(Struct_EEPROM_Runtime_Parameter_Data *EEPROM_Runti
 {
 	uint8_t temp_CRC8 = 0;
 
+	updateRuntimeParameterFrom_EEPROM(EEPROM_RuntimeParameter);
+	updateRuntimeParameterMetaDataFrom_EEPROM(&EEPROM_RuntimeParameterMetadata);
+
 	EEPROM_RuntimeParameter->BMS_restartCount 			= BMS_RestartCounter;
 	EEPROM_RuntimeParameter->BMS_AccumulatedCycleCount 	= (BMS_CycleCount + cycleCountUpdateValue);
-	EEPROM_RuntimeParameter->CAN_Updated_CC_GainValue	= CAN_Updated_CC_GainValue;
-	EEPROM_RuntimeParameter->CAN_Updated_CC_GainStatus 	= CAN_Updated_CC_GainStatus;
+
+	if(CAN_Updated_CC_GainStatus == 1)
+	{
+		EEPROM_RuntimeParameter->CAN_Updated_CC_GainValue	= CAN_Updated_CC_GainValue;
+		EEPROM_RuntimeParameter->CAN_Updated_CC_GainStatus 	= CAN_Updated_CC_GainStatus;
+	}
+
 	EEPROM_RuntimeParameter->BMS_SerialNumber			= user_BMS_SerialNumber;
 
 	BMS_CycleCount = EEPROM_RuntimeParameter->BMS_AccumulatedCycleCount;
@@ -613,6 +632,19 @@ int16_t runtimeParamterUpdate(Struct_EEPROM_Runtime_Parameter_Data *EEPROM_Runti
 	{
 		erase_EEPROM_Page(EEEPROM_SEC_2);
 		return -1;
+	}
+}
+
+void eraseUserConfigparametersFrom_EEPROM(void)
+{
+	if(userConfig_EraseStatus == 1)
+	{
+		erase_EEPROM_Page(EEEPROM_SEC_1);
+
+	    WEC_STD_Library_memset((uint8_t *)&userConfig, 0, sizeof(Struct_EEPROM_User_Config_Data));
+	    WEC_STD_Library_memset((uint8_t *)&userConfigMetadata, 0, sizeof(Struct_EEPROM_User_Config_MetaData));
+
+	    userConfig_EraseStatus = 0;
 	}
 }
 

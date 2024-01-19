@@ -39,7 +39,7 @@ volatile uint32_t cycleCount_PresentAccumulatedDischarge = 0;
 
 /*written by @readFrom_EEPROM_AndUpdate_BMS_Config, @BMS_SOC_Update, read by @send_BMS_DataToClientThrough_CAN*/
 volatile uint32_t BMS_CycleCount;
-static uint16_t temp_BMS_CycleCount = 0;
+static uint32_t temp_BMS_CycleCount = 0;
 /*written by @PendSV_Handler, @readFrom_EEPROM_AndUpdate_BMS_Config, @BMS_SOC_Update, read by @readFrom_EEPROM_AndUpdate_BMS_Config*/
 volatile uint8_t cycleCount_EEPROM_UpdateStatus;
 
@@ -54,16 +54,17 @@ extern volatile Struct_BMS_CellVolt_And_Current cellVoltageAndCurrent;
 extern volatile Struct_BQ769xx_Faults BQ_Faults;
 extern volatile uint8_t chargerConnectionStatus;
 
-extern volatile uint8_t Ah_BasedchargeTerminationStatus;
-
 volatile uint16_t SOH_DropPercentage;
+
+float ChargeCoulombicEfficiencyAccumulator;
+float DIschargeCoulombicEfficiencyAccumulator;
 
 void SOH_Calaculation(void)
 {
-	SOH_DropPercentage = BMS_CycleCount / 100;
-	if(SOH_DropPercentage >= 50)
+	SOH_DropPercentage = BMS_CycleCount / CYCLE_COUNT_1_PERCENT_SOH_DROP_CYCLE;
+	if(SOH_DropPercentage >= 30)
 	{
-		SOH_DropPercentage = 50;
+		SOH_DropPercentage = 30;
 	}
 	BMS_Max_Ah_Capacity = BMS_Initial_Ah_Capacity - ((BMS_Initial_Ah_Capacity / 100) * SOH_DropPercentage);
 }
@@ -77,6 +78,8 @@ void BMS_SOC_Update(volatile int32_t BQ_AccumulatedDischarge, volatile uint8_t c
 	{
 		BQ_AccumulatedDischargePreviousValue = BQ_AccumulatedDischarge;
 	}
+
+	SOH_Calaculation();
 
     if(BMS_SOC_CalibrationFlag == SOC_NOT_INITIALIZED)
     {
@@ -96,6 +99,15 @@ void BMS_SOC_Update(volatile int32_t BQ_AccumulatedDischarge, volatile uint8_t c
     {
 		controllerAccumulatedDischarge += (BQ_AccumulatedDischarge - BQ_AccumulatedDischargePreviousValue);
 
+		if(controllerAccumulatedDischarge >= (int32_t)0)						/*Upper Ah Limit*/
+		{
+			controllerAccumulatedDischarge = 0;
+		}
+		else if(controllerAccumulatedDischarge < (-BMS_Initial_Ah_Capacity))	/*Lower Ah Limit*/
+		{
+			controllerAccumulatedDischarge = BMS_Initial_Ah_Capacity * -1;
+		}
+
         /*check and update BMS board offset value in every @SOC_OffsetTimeThreshold interval*/
         if(SOC_BoardOffsetTimeAccumulator >= SOC_BoardOffsetTimeThreshold)
         {
@@ -109,13 +121,13 @@ void BMS_SOC_Update(volatile int32_t BQ_AccumulatedDischarge, volatile uint8_t c
         	/*converts negative discharge value to positive value to accumulate only in the unsigned integer format*/
         	cycleCount_PresentAccumulatedDischarge += (uint32_t)( - (BQ_AccumulatedDischarge - BQ_AccumulatedDischargePreviousValue));
 
-    		if(temp_BMS_CycleCount != (cycleCount_PresentAccumulatedDischarge / BMS_Max_Ah_Capacity))
+    		if(temp_BMS_CycleCount != (cycleCount_PresentAccumulatedDischarge / BMS_Initial_Ah_Capacity))
     		{
-    			BMS_CycleCount	+= ((cycleCount_PresentAccumulatedDischarge / BMS_Max_Ah_Capacity) - temp_BMS_CycleCount);
-    			temp_BMS_CycleCount = (cycleCount_PresentAccumulatedDischarge / BMS_Max_Ah_Capacity);
+    			BMS_CycleCount	+= ((cycleCount_PresentAccumulatedDischarge / BMS_Initial_Ah_Capacity) - temp_BMS_CycleCount);
+    			temp_BMS_CycleCount = (cycleCount_PresentAccumulatedDischarge / BMS_Initial_Ah_Capacity);
     		}
 
-    		if((cycleCount_PresentAccumulatedDischarge / BMS_Max_Ah_Capacity) >= CYCLE_COUNT_EEPROM_UPDATE_THRESHOLD)
+    		if((cycleCount_PresentAccumulatedDischarge / BMS_Initial_Ah_Capacity) >= CYCLE_COUNT_EEPROM_UPDATE_THRESHOLD)
     		{
     			cycleCount_EEPROM_UpdateStatus = 1;
 
@@ -124,6 +136,32 @@ void BMS_SOC_Update(volatile int32_t BQ_AccumulatedDischarge, volatile uint8_t c
     		}
         }
         /*Total BMS cycle count section end*/
+
+        /**********Coulombic efficiency section start**********/
+        /*charging condition*/
+        if(BQ_AccumulatedDischargePreviousValue < BQ_AccumulatedDischarge)
+        {
+        	ChargeCoulombicEfficiencyAccumulator += (BQ_AccumulatedDischarge - BQ_AccumulatedDischargePreviousValue) * 0.010;
+
+        	if(ChargeCoulombicEfficiencyAccumulator >= (float)5)
+        	{
+        		controllerAccumulatedDischarge -= ChargeCoulombicEfficiencyAccumulator;
+        		ChargeCoulombicEfficiencyAccumulator -= 5;
+        	}
+
+        }
+        /*discharging condition*/
+        else if(BQ_AccumulatedDischargePreviousValue > BQ_AccumulatedDischarge)
+        {
+        	DIschargeCoulombicEfficiencyAccumulator += (BQ_AccumulatedDischargePreviousValue - BQ_AccumulatedDischarge) * 0.010;
+
+        	if(DIschargeCoulombicEfficiencyAccumulator >= (float)5)
+        	{
+        		controllerAccumulatedDischarge -= DIschargeCoulombicEfficiencyAccumulator;
+        		DIschargeCoulombicEfficiencyAccumulator -= 5;
+        	}
+        }
+        /**********Coulombic efficiency section end**********/
 
 		BQ_AccumulatedDischargePreviousValue = BQ_AccumulatedDischarge;
 
@@ -134,9 +172,6 @@ void BMS_SOC_Update(volatile int32_t BQ_AccumulatedDischarge, volatile uint8_t c
 
 		SOC_ChargePercentage = (SOC_ChargePercentage > 100) ? 100 : SOC_ChargePercentage;
 		SOC_ChargePercentage = (SOC_ChargePercentage < 0) ? 0 : SOC_ChargePercentage;
-
-		SOH_Calaculation();
-
     }
 
     /*SOC is forcefully modified due to user request.*/
@@ -160,12 +195,10 @@ void BMS_SOC_Update(volatile int32_t BQ_AccumulatedDischarge, volatile uint8_t c
     	SOC_UserUpdateRequestValue = 0;
     }
 
-    if((BQ_Faults.PUV_Fault == 1) || (CUV_Fault == 1) || (chargeTerminationStatus == 1) )
+    if((BQ_Faults.PUV_Fault == 1) || (CUV_Fault == 1) || (chargeTerminationStatus == 1))
 	{
 		if( (BMS_SOC_CalibrationFlag == SOC_INITIALIZED) || (BMS_SOC_CalibrationFlag == SOC_RESET_ALLOWED) )
 		{
-			SOH_Calaculation();
-
 			sendCommandOnlySubCommand(RESET_PASSQ);
 
 			BQ_AccumulatedDischargePreviousValue = 0;
@@ -173,11 +206,11 @@ void BMS_SOC_Update(volatile int32_t BQ_AccumulatedDischarge, volatile uint8_t c
 
 			if(chargeTerminationStatus == 1)
 			{
-				controllerAccumulatedDischarge = (Ah_BasedchargeTerminationStatus == 0) ? 0 : controllerAccumulatedDischarge;
+				controllerAccumulatedDischarge = 0;
 			}
 			else if((CUV_Fault == 1) || (BQ_Faults.PUV_Fault == 1))
 			{
-				controllerAccumulatedDischarge = BMS_Max_Ah_Capacity * -1;
+				controllerAccumulatedDischarge = BMS_Initial_Ah_Capacity * -1;
 			}
 
 			BMS_SOC_CalibrationFlag = SOC_RESET_NOT_ALLOWED;	/*This enum value protect accumulated charge from erase again and again when BMS charge is more than 90%*/

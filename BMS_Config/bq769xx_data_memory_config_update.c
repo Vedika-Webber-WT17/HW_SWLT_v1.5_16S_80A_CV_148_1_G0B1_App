@@ -18,16 +18,16 @@
 #include "bq769xx_data_memory_config_update.h"
 
 /*Macros for configuration update parameter start*/
-#define V_CELL_OFFSET					10			/*LFP = 8, NMC  = 10*/
+#define V_CELL_OFFSET					8			/*LFP = 8, NMC  = 10*/
 #define V_CELL_MODE						PRESENT_ACTIVE_CELLS
 #define PROTECTION_CONFIG				258			/*OCDL recovery:: 258,for open wire and 770, for current based recovery*/
 
-#define SHUTDWN_CELL_VOLTAGE			2600		/*LFP = 2450, NMC  = 2680*/
+#define SHUTDWN_CELL_VOLTAGE			2500		/*LFP = 2450, NMC  = 2680*/
 
-#define CUV_THRESHOLD					20			/*LFP = 49, NMC  = 54*/
+#define CUV_THRESHOLD					20
 #define CUV_REC_HYSTERESIS				2
 
-#define COV_THRESHOLD					85			/*LFP = 75, NMC  = 85*/
+#define COV_THRESHOLD					75			/*LFP = 75, NMC  = 85*/
 #define COV_REC_HYSTERESIS				1
 
 #define OCC_THRESHOLD					8
@@ -39,13 +39,13 @@
 #define OCD3_THRESHOLD					-6000
 #define OCD3_DELAY						20
 
-#define PERMANENT_FAIL_SUV_THR			2000		/*LFP = 1900, NMC  = 2000*/
-#define PERMANENT_FAIL_SOV_THR			4400		/*LFP = 3900, NMC  = 4400*/
+#define PERMANENT_FAIL_SUV_THR			1900		/*LFP = 1900, NMC  = 2000*/
+#define PERMANENT_FAIL_SOV_THR			3900		/*LFP = 3900, NMC  = 4400*/
 
 /*Macros for configuration update parameter end*/
 
-#define CC_GAIN					32.28110212//30.80552171
-#define CAPACITY_GAIN			9628213.742//9188104.742
+#define CC_GAIN					BMS_CURRENT_GAIN
+#define CAPACITY_GAIN			9628213.742
 
 #define PROTECTION_RECOVERY		90
 
@@ -195,7 +195,7 @@ volatile Struct_Power_Shutdown powerShutdown            = {
                                                         .shutdownCellVoltage    = SHUTDWN_CELL_VOLTAGE, //2800 for NMC pack, 2400 for LFP
                                                         .shutdownStackVoltage   = 600,
                                                         .low_V_ShutdownDelay    = 63,
-                                                        .shutdownTemperature    = 85,
+                                                        .shutdownTemperature    = 90,
                                                         .shutdownTemperatureDelay = 5,
                                                         .FET_OffDelay           = 0,
                                                         .shutdownCommandDelay   = 0,
@@ -226,7 +226,7 @@ volatile Struct_Protection_COV prot_COV 				= {
 
 volatile Struct_Protection_OCC prot_OCC 				= {
 														.threshold 				= OCC_THRESHOLD,
-														.delay 					= 29,
+														.delay 					= 127,//29,
 														.recoveryThreshold 		= 150,
 														.PACK_TOS_Delta 		= 2000
 														};

@@ -31,7 +31,7 @@ typedef enum
 	OTF_FAULT					= 3,
 	UTC_FAULT					= 4,
 	UTD_FAULT					= 5,
-	/*Reserved Bit*/
+	OCD_FAULT					= 6,
 	SWTCH_STATE_IDLE 			= 7,
 	SWTCH_STATE_CHARGE 			= 8,
 	SWTCH_STATE_DISCHARGE		= 9,

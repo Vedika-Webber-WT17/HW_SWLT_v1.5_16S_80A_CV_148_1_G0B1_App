@@ -71,3 +71,18 @@ SW version **3.0.0.6.S** feature list
 8. Cycle count based SOH feature is implemented.
 9. NON CAN based charger fault is implemented.
 
+HW:31, SW:3.2.0.6.S, CV:0.4.32.0.0
+----------------------------------
+1. Cell balance trigger delay (10 seconds) is added.
+2. BMS user configuration parameters are updated with v3.0.
+3. Pinout are reconfigured according to 3.1.1.18s board.
+4. Charge and discharge efficiency is added with 99%.
+5. Accumulated charge upper limit is set to "SOH * InitialCapacity" and lower limit is set to "(SOH - 100%) * InitialCapacity".
+6. SOH dependent cycle count is changed to SOH independent cycle count.
+7. Ah based charge termination is removed.
+8. CC gain configuration limit is set to +- 20% from the macro mentioned in the firmware.
+9. User config erase command is implemented.
+10. Thermal runaway dT is implemented with "maxCellTemp - secondMaxCellTemp".
+11. NCU18XH103F60RB temperature sensor logic is implemented from MOSFET temperature sensor.
+12. Non-CAN charger fault logic is improvised.
+

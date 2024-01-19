@@ -106,7 +106,12 @@ extern volatile uint8_t BQ_ReedBack_CHGFET_Status, BQ_ReedBack_DSGFET_Status;
 extern volatile Struct_Fault_Parameters PUV_FaultConfig;
 extern volatile Struct_Fault_Parameters POV_FaultConfig;
 extern volatile int16_t maxCellTemperature, minCellTemperature;
+extern volatile int16_t secondMaxCellTemperature;
+
+#if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
 extern volatile Struct_Config_File config_File;
+#endif /*MICRO_SD_CARD_FEATURE_STATUS*/
+
 extern volatile uint8_t chargeFrameTransmitStatus;
 extern volatile uint8_t thermalRunawayStatus;
 extern volatile uint8_t highTemperatureAlarmStatus;
@@ -115,7 +120,7 @@ extern volatile Struct_Calibration_Current cali_Current;
 extern volatile int32_t charger_CV_SetCurrent;
 
 extern volatile int16_t MOSFET_TemperatureActualValue;
-extern volatile uint8_t cellTemperatureSensorFailureEventCounter[TOTAL_TEMP_SENSOR - 1];
+extern volatile uint8_t cellTemperatureSensorFailureEventCounter[];
 extern volatile uint8_t FET_TemperatureSensorFailureEventCounter;
 extern volatile uint8_t BMS_WarningFalg;
 
@@ -320,8 +325,8 @@ void update_BMS_ConfigurationThrough_CAN(void)
 		{
 	        /*Error handling*/
 	        if( (tempUserConfig.cellDeepDischargeThreshold > 3300) || (tempUserConfig.cellDeepDischargeThreshold < 2000) ||
-	        		(tempUserConfig.chargeTerminationMinCellThreshold > 4250) || (tempUserConfig.chargeTerminationMinCellThreshold < 3350)/* ||
-					(tempUserConfig.OCC_1_TriggerDelay > 240) || (tempUserConfig.OCC_1_TriggerDelay < 1)*/)
+	        		(tempUserConfig.chargeTerminationMinCellThreshold > 4250) || (tempUserConfig.chargeTerminationMinCellThreshold < 3350) ||
+					(tempUserConfig.OCC_1_TriggerDelay > 250) || (tempUserConfig.OCC_1_TriggerDelay < 1))
 	        {
 	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 0;
 	        	CAN_Based_ConfigUpdate.commandProcessingError = 1;
@@ -353,8 +358,8 @@ void update_BMS_ConfigurationThrough_CAN(void)
 	        /*Error handling*/
 	        if( (tempUserConfig.OTM_Threshold > 92) || (tempUserConfig.OTM_Threshold < 50) || (tempUserConfig.OTM_RecoveryThreshold > 60) || (tempUserConfig.OTM_RecoveryThreshold < 30) ||
 	            (tempUserConfig.OTM_TriggerDelay > 12) || (tempUserConfig.OTM_TriggerDelay < 1) || (tempUserConfig.UTC_Threshold > 25) || (tempUserConfig.UTC_Threshold < -20) ||
-	            (tempUserConfig.UTC_RecoveryThreshold > 30) || (tempUserConfig.UTC_RecoveryThreshold < -20) || (tempUserConfig.UTC_TriggerDelay > 240) || (tempUserConfig.UTC_TriggerDelay < 1) /*||
-					(tempUserConfig.highTempFaultRecoveryThr > 70) || (tempUserConfig.highTempFaultRecoveryThr < 20) || (tempUserConfig.temperatureSensorMaxIgnore > 6) || (tempUserConfig.temperatureSensorMaxIgnore < 0)*/)
+	            (tempUserConfig.UTC_RecoveryThreshold > 30) || (tempUserConfig.UTC_RecoveryThreshold < -20) || (tempUserConfig.UTC_TriggerDelay > 240) || (tempUserConfig.UTC_TriggerDelay < 1) ||
+					(tempUserConfig.highTempFaultRecoveryThr > 70) || (tempUserConfig.highTempFaultRecoveryThr < 20) || (tempUserConfig.temperatureSensorMaxIgnore > 6) || (tempUserConfig.temperatureSensorMaxIgnore < 0))
 	        {
 	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 0;
 	        	CAN_Based_ConfigUpdate.commandProcessingError = 1;
@@ -399,7 +404,6 @@ void update_BMS_ConfigurationThrough_CAN(void)
 		}
 		else if(configUpdateFrameIndex == 7)
 		{
-#if 0
 	        /*Error handling*/
 	        if((tempUserConfig.thermalRunawayMaxTempThreshold > 100) || (tempUserConfig.thermalRunawayMaxTempThreshold < 40) || (tempUserConfig.thermalRunaway_dT_Threshold > 50) || (tempUserConfig.thermalRunaway_dT_Threshold < 5) ||
 	            (tempUserConfig.thermalRunawayTriggerDelay > 300) || (tempUserConfig.thermalRunawayTriggerDelay < 10) || (tempUserConfig.highTempFaultThreshold > 70) || (tempUserConfig.highTempFaultThreshold < 40) ||
@@ -413,9 +417,6 @@ void update_BMS_ConfigurationThrough_CAN(void)
 	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 1;
 	        	CAN_Based_ConfigUpdate.commandProcessingError = 0;
 	        }
-#endif
-        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[7] = 1;
-        	CAN_Based_ConfigUpdate.commandProcessingError = 0;
 		}
 		else if(configUpdateFrameIndex == 8)
 		{
@@ -445,16 +446,19 @@ void update_BMS_ConfigurationThrough_CAN(void)
 		else if(configUpdateFrameIndex == 11)
 		{
 	           /*Error handling*/
-	#if(BMS_CURRENT_CAPACITY == CURRENT_CONTACTOR)
-			if( (tempUserConfig.OCD_1_Threshold > 350) || (tempUserConfig.OCD_1_Threshold < 30) || (tempUserConfig.OCD_1_TriggerDelay > 240) || (tempUserConfig.OCD_1_TriggerDelay < 5) || (tempUserConfig.OCD_2_Threshold > 350) ||
-				(tempUserConfig.OCD_2_Threshold < 100) || (tempUserConfig.OCC_2_Threshold > 350) || (tempUserConfig.OCC_2_Threshold < 20) /*|| (tempUserConfig.OCC_1_Threshold > 250) || (tempUserConfig.OCC_1_Threshold < 1)*/)
-	#elif (BMS_CURRENT_CAPACITY == CURRENT_75A)
-			if( (tempUserConfig.OCD_1_Threshold > 85) || (tempUserConfig.OCD_1_Threshold < 15) || (tempUserConfig.OCD_1_TriggerDelay > 40) || (tempUserConfig.OCD_1_TriggerDelay < 5) || (tempUserConfig.OCD_2_Threshold > 210) ||
-				(tempUserConfig.OCD_2_Threshold < 16) || (tempUserConfig.OCC_2_Threshold > 160) || (tempUserConfig.OCC_2_Threshold < 16) /*|| (tempUserConfig.OCC_1_Threshold > 85) || (tempUserConfig.OCC_1_Threshold < 1)*/)
-	#elif (BMS_CURRENT_CAPACITY == CURRENT_60A)
-			if( (tempUserConfig.OCD_1_Threshold > 65) || (tempUserConfig.OCD_1_Threshold < 15) || (tempUserConfig.OCD_1_TriggerDelay > 40) || (tempUserConfig.OCD_1_TriggerDelay < 5) || (tempUserConfig.OCD_2_Threshold > 155) ||
-				(tempUserConfig.OCD_2_Threshold < 16) || (tempUserConfig.OCC_2_Threshold > 160) || (tempUserConfig.OCC_2_Threshold < 16) /*|| (tempUserConfig.OCC_1_Threshold > 65) || (tempUserConfig.OCC_1_Threshold < 1)*/)
-	#endif
+#if(BMS_CURRENT_CAPACITY == CURRENT_CONTACTOR)
+			if( (tempUserConfig.OCD_1_Threshold > 350) || (tempUserConfig.OCD_1_Threshold < 30) || (tempUserConfig.OCD_1_TriggerDelay > 250) || (tempUserConfig.OCD_1_TriggerDelay < 1) || (tempUserConfig.OCD_2_Threshold > 350) ||
+				(tempUserConfig.OCD_2_Threshold < 100) || (tempUserConfig.OCC_2_Threshold > 350) || (tempUserConfig.OCC_2_Threshold < 20) || (tempUserConfig.OCC_1_Threshold > 250) || (tempUserConfig.OCC_1_Threshold < 1))
+#elif (BMS_CURRENT_CAPACITY == CURRENT_75A)
+			if( (tempUserConfig.OCD_1_Threshold > 85) || (tempUserConfig.OCD_1_Threshold < 15) || (tempUserConfig.OCD_1_TriggerDelay > 250) || (tempUserConfig.OCD_1_TriggerDelay < 1) || (tempUserConfig.OCD_2_Threshold > 208) ||
+				(tempUserConfig.OCD_2_Threshold < 16) || (tempUserConfig.OCC_2_Threshold > 160) || (tempUserConfig.OCC_2_Threshold < 16) || (tempUserConfig.OCC_1_Threshold > 85) || (tempUserConfig.OCC_1_Threshold < 1))
+#elif (BMS_CURRENT_CAPACITY == CURRENT_60A)
+			if( (tempUserConfig.OCD_1_Threshold > 65) || (tempUserConfig.OCD_1_Threshold < 15) || (tempUserConfig.OCD_1_TriggerDelay > 250) || (tempUserConfig.OCD_1_TriggerDelay < 1) || (tempUserConfig.OCD_2_Threshold > 160) ||
+				(tempUserConfig.OCD_2_Threshold < 16) || (tempUserConfig.OCC_2_Threshold > 160) || (tempUserConfig.OCC_2_Threshold < 16) || (tempUserConfig.OCC_1_Threshold > 65) || (tempUserConfig.OCC_1_Threshold < 1))
+#elif (BMS_CURRENT_CAPACITY == CURRENT_45A)
+		if( (tempUserConfig.OCD_1_Threshold > 50) || (tempUserConfig.OCD_1_Threshold < 15) || (tempUserConfig.OCD_1_TriggerDelay > 250) || (tempUserConfig.OCD_1_TriggerDelay < 1) || (tempUserConfig.OCD_2_Threshold > 120) ||
+			(tempUserConfig.OCD_2_Threshold < 12) || (tempUserConfig.OCC_2_Threshold > 120) || (tempUserConfig.OCC_2_Threshold < 12) || (tempUserConfig.OCC_1_Threshold > 50) || (tempUserConfig.OCC_1_Threshold < 1))
+#endif
 	        {
 	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 0;
 	        	CAN_Based_ConfigUpdate.commandProcessingError = 1;
@@ -771,8 +775,8 @@ static int16_t send_BMS_BroadcastMessageThrough_CAN(void)
 	CAN_Tx_Data[3] = *( (char *)( &cellVoltageAndCurrent.CC2_Current) + 1 );
 	CAN_Tx_Data[4] = *( (char *)( &cellVoltageAndCurrent.CC2_Current) + 2 );
 	CAN_Tx_Data[5] = *( (char *)( &cellVoltageAndCurrent.CC2_Current) + 3 );
-	CAN_Tx_Data[6] = ((maxCellTemperature >= THERMAL_RUNAWAY_MAX_TEMP_THRSHLD) || thermalRunawayStatus || ((maxCellTemperature - minCellTemperature) >= (int16_t)THERMAL_RUNAWAY_DELTA_TEMP_THR));
-	CAN_Tx_Data[7] = highTemperatureAlarmStatus;
+	CAN_Tx_Data[6] = ((maxCellTemperature >= thermalRunawayMaxCellThreshold) || thermalRunawayStatus || ((maxCellTemperature - secondMaxCellTemperature) >= thermalRunaway_dT_Threshold));
+	CAN_Tx_Data[7] = ((maxCellTemperature >= highTemperatureAlarm_Config.faultThreshold) || highTemperatureAlarmStatus);
 
 	TxHeader.Identifier = (EXTD_TX_ID + 0xC);			/*Extended transmit ID : 0x1801A1FC */
 	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
@@ -818,12 +822,16 @@ static int16_t send_BMS_BroadcastMessageThrough_CAN(void)
 	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
 
 	/********Frame 10********/
-	CAN_Tx_Data[0] = config_File.SD_CardStatus;
+#if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
+			CAN_Tx_Data[0] = config_File.SD_CardStatus;
+#else
+			CAN_Tx_Data[0] = 1;
+#endif /*MICRO_SD_CARD_FEATURE_STATUS*/
 	CAN_Tx_Data[1] = chargerConnectionStatus;
 	CAN_Tx_Data[2] = (serialPrintBalanceStatus & 0xFF); 			/*C0 to C7*/
 	CAN_Tx_Data[3] = ((serialPrintBalanceStatus >> 8) & 0xFF); 	/*C8 to C16*/
 	CAN_Tx_Data[4] = (uint8_t)(SOC_ChargePercentage & 0xFF);
-	CAN_Tx_Data[5] = 100 - SOH_DropPercentage;		/*SOH is not implemented so default value is 100%*/
+	CAN_Tx_Data[5] = 100 - SOH_DropPercentage;
 	CAN_Tx_Data[6] = (((BMS_CycleCount >= 65535) ? 65535 : BMS_CycleCount) & 0xFF);
 	CAN_Tx_Data[7] = (((BMS_CycleCount >= 65535) ? 65535 : BMS_CycleCount) >> 0x8);
 
@@ -1069,10 +1077,10 @@ static int16_t send_BMS_ConfigurationThrough_CAN(void)
 	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
 
 	/********Frame 9********/
-	CAN_Tx_Data[0] = ((int32_t)(cali_CurrentRead.CC_gain * 1000000) >> 24) & 0xFF;
-	CAN_Tx_Data[1] = ((int32_t)(cali_CurrentRead.CC_gain * 1000000) >> 16) & 0xFF;
-	CAN_Tx_Data[2] = ((int32_t)(cali_CurrentRead.CC_gain * 1000000) >> 8) & 0xFF;
-	CAN_Tx_Data[3] = ((int32_t)(cali_CurrentRead.CC_gain * 1000000) >> 0) & 0xFF;
+	CAN_Tx_Data[0] = ((int32_t)(cali_CurrentRead.CC_gain * 1000000) >> 0) & 0xFF;
+	CAN_Tx_Data[1] = ((int32_t)(cali_CurrentRead.CC_gain * 1000000) >> 8) & 0xFF;
+	CAN_Tx_Data[2] = ((int32_t)(cali_CurrentRead.CC_gain * 1000000) >> 16) & 0xFF;
+	CAN_Tx_Data[3] = ((int32_t)(cali_CurrentRead.CC_gain * 1000000) >> 24) & 0xFF;
 	CAN_Tx_Data[4] = 0;
 	CAN_Tx_Data[5] = 0;
 	CAN_Tx_Data[6] = 0;
@@ -1185,7 +1193,12 @@ int16_t charger_CAN_Communication(void)
 		CAN_Tx_Data[0] = (CAN_chargerSetVolatge >> 8) & 0xFF;
 		CAN_Tx_Data[1] = (CAN_chargerSetVolatge & 0xFF);
 
-		if((maxChargerCurrent == 0) || (minCellVoltage <= powerShutdown.shutdownCellVoltage))
+		if(minCellVoltage <= powerShutdown.shutdownCellVoltage)
+		{
+			CAN_Tx_Data[2] = (20 >> 8) & 0xFF;
+			CAN_Tx_Data[3] = (20 & 0xFF);
+		}
+		else if(maxChargerCurrent == 0)
 		{
 			CAN_Tx_Data[2] = (CAN_CHGR_DEFAULT_SET_CURRENT >> 8) & 0xFF;
 			CAN_Tx_Data[3] = (CAN_CHGR_DEFAULT_SET_CURRENT & 0xFF);

@@ -46,14 +46,13 @@ volatile uint8_t highTemperatureAlarmStatus;
 /**/
 
 extern volatile int16_t maxCellTemperature, minCellTemperature;
-
-
+extern volatile int16_t secondMaxCellTemperature;
 
 void analyzeThermalRunaway(int16_t maxCellTemp, int32_t loopSpeed)
 {
 	if(thermalRunawayStatus == 0)
 	{
-		if((maxCellTemperature > thermalRunawayMaxCellThreshold) || ((maxCellTemperature - minCellTemperature) >= (int16_t)thermalRunaway_dT_Threshold))
+		if((maxCellTemperature >= thermalRunawayMaxCellThreshold) || ((maxCellTemperature - secondMaxCellTemperature) >= thermalRunaway_dT_Threshold))
 		{
 			thermalRunawayFaultTriggerAccumulator += (thermalRunawayFaultTriggerAccumulator == -1) ? 1 : loopSpeed;
 
@@ -71,7 +70,7 @@ void analyzeThermalRunaway(int16_t maxCellTemp, int32_t loopSpeed)
 	}
 	else
 	{
-		if(maxCellTemp < thermalRunawayRecoveryThreshold)
+		if(maxCellTemp <= thermalRunawayRecoveryThreshold)
 		{
 			thermalRunawayFaultRecoveryAccumulator += (thermalRunawayFaultRecoveryAccumulator == -1) ? 1 : loopSpeed;
 

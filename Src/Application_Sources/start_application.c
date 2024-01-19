@@ -343,6 +343,9 @@ extern Struct_Protection_SCD prot_SCD_Read;
 
 extern volatile int8_t BMS_SOC_CalibrationFlag;
 extern volatile Struct_CAN_Based_ConfigUpdate CAN_Based_ConfigUpdate;
+extern volatile int32_t controllerAccumulatedCharge;
+extern volatile int32_t BMS_Max_Ah_Capacity;
+extern volatile int32_t BMS_Initial_Ah_Capacity;
 /**********extern symbol section end**********/
 
 int16_t start_BMS(void)
@@ -364,7 +367,6 @@ int16_t start_BMS(void)
 
 #if (CAN_PROTOCOL_FEATURE_STATUS == FEATURE_ENABLE)
     CAN_Initialization();
-    CAN_STB_LOW();
 #endif /*CAN_PROTOCOL_FEATURE_STATUS*/
 
     /*Reset the AFE*/
@@ -424,6 +426,7 @@ int16_t start_BMS(void)
 
 		userCommandProcess();
 		update_BMS_ConfigurationThrough_CAN();
+		eraseUserConfigparametersFrom_EEPROM();
 
 #if (ADC_SCAN_ALERT_FEATUERE == FEATURE_ENABLE)
 		/*Below section is used for forcefully call the @PendSV_Handler after @BQ_AlertTimeoutAccumulator expires.*/
@@ -609,20 +612,20 @@ static void faultsUpdateTask()
 
 #if (DOD_CONTROL_PUV_FEATURE == FEATURE_ENABLE)
     /*DOD control logic start*/
-    if((BMS_SOC_CalibrationFlag == SOC_INITIALIZED) || (SOC_ChargePercentage <= (int16_t)0) || (PUV_DOD_ControlFaultStatus == 1))
+    if((PUV_DOD_ControlFaultStatus == 1) || (controllerAccumulatedCharge <= (int32_t)(BMS_Max_Ah_Capacity - BMS_Initial_Ah_Capacity)))
     {
     	DOD_Control_BAT_Voltage = cellVoltageAndCurrent.stackVoltage;
     }
 	else
 	{
 		/*Not to trigger fault*/
-		DOD_Control_BAT_Voltage = PUV_DOD_CONTROL_FAULT_RECOVERY_THRSHLD_1;
+		DOD_Control_BAT_Voltage = PUV_DOD_ControlFaultConfig.faultThreshold + 1000;
 	}
 
 	if(PUV_DOD_ControlFaultStatus == 0)
 	{                                                           ;
-		PUV_DOD_ControlFaultConfig.recoveryThreshold_1 	= cellVoltageAndCurrent.stackVoltage + 2500;
-		PUV_DOD_ControlFaultConfig.recoveryThreshold_2 	= cellVoltageAndCurrent.stackVoltage + 2500;
+		PUV_DOD_ControlFaultConfig.recoveryThreshold_1 	= cellVoltageAndCurrent.stackVoltage + 500;
+		PUV_DOD_ControlFaultConfig.recoveryThreshold_2 	= cellVoltageAndCurrent.stackVoltage + 500;
 	}
 
     PUV_DOD_ControlFaultStatus = analyseUnderFault(PUV_DOD_ControlFaultStatus, DOD_Control_BAT_Voltage, PUV_DOD_ControlFaultConfig, &PUV_DOD_ControlFaultAccumulator, BMS_LoopSpeed);
@@ -642,14 +645,7 @@ static void faultsUpdateTask()
 #endif /*SOP_TABLE_FEATURE_STATUS*/
 
 #if (NON_CAN_BASED_CHARGER_FAULT == FEATURE_ENABLE)
-    if(chargerConnectionStatus == 0)
-    {
-    	non_CAN_ChargerFaultStatus = analyseOverFault(non_CAN_ChargerFaultStatus, cellVoltageAndCurrent.CC2_Current, non_CAN_ChargerFaultConfig, &non_CAN_ChargerFaultAccumulator, BMS_LoopSpeed);
-    }
-    else if(non_CAN_ChargerFaultAccumulator.faultAccumulatedCounts > -1)
-    {
-    	WEC_STD_Library_memset((void *)&non_CAN_ChargerFaultAccumulator, -1, sizeof(non_CAN_ChargerFaultAccumulator));
-    }
+    non_CAN_ChargerFaultStatus = analyseOverFault(non_CAN_ChargerFaultStatus, (chargerConnectionStatus == 0) ? cellVoltageAndCurrent.CC2_Current : 0, non_CAN_ChargerFaultConfig, &non_CAN_ChargerFaultAccumulator, BMS_LoopSpeed);
 #endif /*NON_CAN_BASED_CHARGER_FAULT*/
 
 #if (REVERSE_CURRENT_FAULT_FEATURE == FEATURE_ENABLE)
@@ -674,7 +670,7 @@ static void faultsUpdateTask()
 	readWithDirectCommand(SAFETY_ALERT_A, buffer, 6);
 
     /*set the @CUV_Fault if any(BQ CUV or controller CUV) of the CUV fault is triggered*/
-	BQ_Faults.CUV_Fault 	= ( ((buffer[1] >> 2) & 0x1) | CUV_FaultStatus);
+	BQ_Faults.CUV_Fault 	= ( ((buffer[1] >> 2) & 0x1) || CUV_FaultStatus);
 
 	/*set the @COV_Fault if any(BQ COV or controller COV) of the COV fault is triggered*/
 	BQ_Faults.COV_Fault 	= ( ((buffer[1] >> 3) & 0x1) || COV_FaultStatus );
@@ -701,8 +697,8 @@ static void faultsUpdateTask()
 	BQ_Faults.SCDL_PF		= ( (buffer[2] >> 7) & 0x1 );
 
 	/*The below faults are controlled by the host controller so @SafetyStatus is not set by BQ769x2 for the below faults. So here @SafetyStatus is set if any fault is triggered. */
-	if((BQ_Faults.reverseCurrentFault == 1) || (BQ_Faults.OCC_Fault == 1) || (MCU_SOP_CurrentLimitFaultStatus == 1) || (BQ_Faults.COV_Fault == 1) || (BQ_Faults.CUV_Fault == 1) || (BQ_Faults.OTF_Fault == 1) || (BQ_Faults.UTF_Fault == 1) || (BQ_Faults.OTD_Fault == 1) || (BQ_Faults.OTC_Fault == 1) ||
-			(BQ_Faults.UTD_Fault == 1) ||(BQ_Faults.UTC_Fault == 1) || (BQ_Faults.POV_Fault == 1) || (BQ_Faults.PUV_Fault == 1) || (thermalRunawayStatus == 1))
+	if((BQ_Faults.reverseCurrentFault == 1) || (BQ_Faults.OCC_Fault == 1) || (BQ_Faults.OCD_Fault == 1) || (BQ_Faults.COV_Fault == 1) || (BQ_Faults.CUV_Fault == 1) || (BQ_Faults.OTF_Fault == 1) || (BQ_Faults.UTF_Fault == 1) || (BQ_Faults.OTD_Fault == 1) || (BQ_Faults.OTC_Fault == 1) ||
+			(BQ_Faults.UTD_Fault == 1) ||(BQ_Faults.UTC_Fault == 1) || (BQ_Faults.POV_Fault == 1) || (BQ_Faults.PUV_Fault == 1) || (thermalRunawayStatus == 1) || (highTemperatureAlarmStatus == 1))
 	{
 		BQ_Faults.SafetyStatus = 1;
 	}
@@ -749,9 +745,9 @@ static void outputControlUpdateTask()
     IgnitionKeyStatus = ((ignition_1_Status == 1) && (ignition_2_Status == 1)) ? 1 : 0;
 
     chargeRelatedFaultStatus = ((BQ_Faults.POV_Fault == 1) || (BQ_Faults.COV_Fault == 1) || (BQ_Faults.OTC_Fault == 1) ||
-    		(BQ_Faults.OTF_Fault == 1) || (BQ_Faults.UTF_Fault == 1) || (BQ_Faults.UTC_Fault == 1) || (BQ_Faults.OCC_Fault == 1) || (thermalRunawayStatus == 1));
+    		(BQ_Faults.OTF_Fault == 1) || (BQ_Faults.UTF_Fault == 1) || (BQ_Faults.UTC_Fault == 1) || (BQ_Faults.OCC_Fault == 1) || (thermalRunawayStatus == 1) || (highTemperatureAlarmStatus == 1));
     dischargeRelatedFaultStatus = ((BQ_Faults.PUV_Fault == 1) || (BQ_Faults.CUV_Fault == 1) || (BQ_Faults.OTD_Fault == 1) || (BQ_Faults.OTF_Fault == 1) ||
-    		(BQ_Faults.UTF_Fault == 1) || (BQ_Faults.UTD_Fault == 1) || (BQ_Faults.OCD_Fault == 1) || (thermalRunawayStatus == 1) || (BQ_Faults.reverseCurrentFault == 1));
+    		(BQ_Faults.UTF_Fault == 1) || (BQ_Faults.UTD_Fault == 1) || (BQ_Faults.OCD_Fault == 1) || (thermalRunawayStatus == 1)  || (highTemperatureAlarmStatus == 1) || (BQ_Faults.reverseCurrentFault == 1));
 
     /*FET status is forcefully checked, to avoid a bug in the code due to which DSGFET is turned OFF without any fault*/
     if((dischargeRelatedFaultStatus == 0) && (BQ_Faults.SCD_Fault == 0) && (BQ_Faults.OTINT_Fault == 0) && (BQ_Faults.PermanentFail == 0) && (BQ_ReedBack_DSGFET_Status == 0))
@@ -775,14 +771,14 @@ static void outputControlUpdateTask()
     }
 
 	/*here bitwise operator is used to determine any change in the state*/
-	switchState = ( (thermalRunawayStatus << THERMAL_RUNAWAY) | (chargeAllowStatus << CHARGE_ALLOW)| (BQ_FaultAlertTriggerStatus << ALERT_FAULT_STATUS) | (BQ_Faults.reverseCurrentFault << REVERSE_CURRENT_FLOW) | (chargerDetectionFlag << CHG_DETECTION) |
+	switchState = ( ((thermalRunawayStatus || highTemperatureAlarmStatus) << THERMAL_RUNAWAY) | (chargeAllowStatus << CHARGE_ALLOW)| (BQ_FaultAlertTriggerStatus << ALERT_FAULT_STATUS) | (BQ_Faults.reverseCurrentFault << REVERSE_CURRENT_FLOW) | (chargerDetectionFlag << CHG_DETECTION) |
 		(userExitConfigUpdateModeRequest << USER_CONFIG_UPDATE_MODE_REQUEST) | (regenerationCurrentAllowStatus << REGENERATION_ALLOW) | (BQ_Faults.OCC_Fault << OCC_FAULT) | (BQ_Faults.UTF_Fault << UTF_FAULT) | (BQ_Faults.PUV_Fault<< PUV_FAULT) | (BQ_Faults.POV_Fault << POV_FAULT) |
 		(bodyDiodeProtectionStatus.discharge_FET_BodyDiodeProtectionStatus << DSG_FET_BODY_DIODE_PROT) | (bodyDiodeProtectionStatus.charge_FET_BodyDiodeProtectionStatus << CHG_FET_BODY_DIODE_PROT) |
 		( (BMS_PresentStateStatus.presentStateStatus == IDLE_STATE) ? (1 << SWTCH_STATE_IDLE) : (0 << SWTCH_STATE_IDLE) ) |
 		( (BMS_PresentStateStatus.presentStateStatus == CHARGE_STATE) ? (1 << SWTCH_STATE_CHARGE) : (0 << SWTCH_STATE_CHARGE) ) |
 		( (BMS_PresentStateStatus.presentStateStatus == DISCHARGE_STATE) ? (1 << SWTCH_STATE_DISCHARGE) : (0 << SWTCH_STATE_DISCHARGE) ) |
 		( (BMS_PresentStateStatus.presentStateStatus == IDLE_AFTER_CHG_STATE) ? (1 << SWTCH_STATE_IDLE_AFTER_CHG) : (0 << SWTCH_STATE_IDLE_AFTER_CHG) ) |
-		(IgnitionKeyStatus << HW_SWITCH_STATE) |
+		(IgnitionKeyStatus << HW_SWITCH_STATE) | (BQ_Faults.OCD_Fault << OCD_FAULT) |
 		(BQ_Faults.OTC_Fault << OTC_FAULT) | (BQ_Faults.OTD_Fault << OTD_FAULT) | (BQ_Faults.OTF_Fault << OTF_FAULT) |
 		(BQ_Faults.UTC_Fault << UTC_FAULT) | (BQ_Faults.UTD_Fault << UTD_FAULT) | (BQ_Faults.CUV_Fault<< CUV_FAULT) | (BQ_Faults.COV_Fault << COV_FAULT) );
 

@@ -303,7 +303,7 @@ static void MX_FDCAN2_Init(void)
   hfdcan2.Init.ClockDivider = FDCAN_CLOCK_DIV1;
   hfdcan2.Init.FrameFormat = FDCAN_FRAME_CLASSIC;
   hfdcan2.Init.Mode = FDCAN_MODE_NORMAL;
-  hfdcan2.Init.AutoRetransmission = DISABLE;
+  hfdcan2.Init.AutoRetransmission = ENABLE;
   hfdcan2.Init.TransmitPause = DISABLE;
   hfdcan2.Init.ProtocolException = DISABLE;
   hfdcan2.Init.NominalPrescaler = 6;
@@ -724,32 +724,28 @@ static void MX_GPIO_Init(void)
   GPIO_InitTypeDef GPIO_InitStruct = {0};
 
   /* GPIO Ports Clock Enable */
-  __HAL_RCC_GPIOC_CLK_ENABLE();
   __HAL_RCC_GPIOA_CLK_ENABLE();
   __HAL_RCC_GPIOB_CLK_ENABLE();
+  __HAL_RCC_GPIOC_CLK_ENABLE();
   __HAL_RCC_GPIOD_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOC, HEART_BEAT_LED_Pin|SF_LED_Pin|PF_LED_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOA, GPIO_OUT_1_Pin|SPI2_CS_Pin|EEPROM_HOLD_Pin|INS_DETECT_S2_Pin
+                          |INS_DETECT_S1_Pin|BQ_RST_SHTDWN_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOA, BUZZER_Pin|SPI2_CS_Pin|BQ_RST_SHTDWN_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOB, BUZZER_Pin|PF_LED_Pin|SF_LED_Pin|HEART_BEAT_LED_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(CAN_STB_GPIO_Port, CAN_STB_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(EEPROM_WP_GPIO_Port, EEPROM_WP_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(DFETOFF_GPIO_Port, DFETOFF_Pin, GPIO_PIN_RESET);
 
-  /*Configure GPIO pins : HEART_BEAT_LED_Pin SF_LED_Pin PF_LED_Pin */
-  GPIO_InitStruct.Pin = HEART_BEAT_LED_Pin|SF_LED_Pin|PF_LED_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-  HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
-
-  /*Configure GPIO pins : BUZZER_Pin SPI2_CS_Pin BQ_RST_SHTDWN_Pin */
-  GPIO_InitStruct.Pin = BUZZER_Pin|SPI2_CS_Pin|BQ_RST_SHTDWN_Pin;
+  /*Configure GPIO pins : GPIO_OUT_1_Pin SPI2_CS_Pin EEPROM_HOLD_Pin INS_DETECT_S2_Pin
+                           INS_DETECT_S1_Pin BQ_RST_SHTDWN_Pin */
+  GPIO_InitStruct.Pin = GPIO_OUT_1_Pin|SPI2_CS_Pin|EEPROM_HOLD_Pin|INS_DETECT_S2_Pin
+                          |INS_DETECT_S1_Pin|BQ_RST_SHTDWN_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
@@ -761,12 +757,12 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Pull = GPIO_PULLUP;
   HAL_GPIO_Init(IGNITION_2_GPIO_Port, &GPIO_InitStruct);
 
-  /*Configure GPIO pin : CAN_STB_Pin */
-  GPIO_InitStruct.Pin = CAN_STB_Pin;
+  /*Configure GPIO pins : BUZZER_Pin PF_LED_Pin SF_LED_Pin HEART_BEAT_LED_Pin */
+  GPIO_InitStruct.Pin = BUZZER_Pin|PF_LED_Pin|SF_LED_Pin|HEART_BEAT_LED_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-  HAL_GPIO_Init(CAN_STB_GPIO_Port, &GPIO_InitStruct);
+  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
   /*Configure GPIO pins : CHG_DETECT_Pin ALERT_Pin */
   GPIO_InitStruct.Pin = CHG_DETECT_Pin|ALERT_Pin;
@@ -779,6 +775,13 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING_FALLING;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   HAL_GPIO_Init(IGNITION_1_GPIO_Port, &GPIO_InitStruct);
+
+  /*Configure GPIO pin : EEPROM_WP_Pin */
+  GPIO_InitStruct.Pin = EEPROM_WP_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(EEPROM_WP_GPIO_Port, &GPIO_InitStruct);
 
   /*Configure GPIO pin : BQ_RST_IN_Pin */
   GPIO_InitStruct.Pin = BQ_RST_IN_Pin;
