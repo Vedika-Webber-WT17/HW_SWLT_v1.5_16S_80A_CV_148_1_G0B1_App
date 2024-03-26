@@ -55,4 +55,6 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t);
 
 uint8_t checkSum(const uint8_t *, uint8_t);
 
+void BLE_Restart_Sequence(int32_t loopSpeed);
+
 #endif /* INC_APPLICATION_HEADERS_UPDATES_USER_COMMAND_PROCESS_UPDATE_H_ */

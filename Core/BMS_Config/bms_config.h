@@ -14,14 +14,14 @@
 #define BMS_HW_VERSION							31				/*2 Byte*/
 
 #define BMS_SW_VERSION_MAJOR					3				/*1 Byte*/
-#define BMS_SW_VERSION_MINOR					2				/*1 Byte*/
+#define BMS_SW_VERSION_MINOR					3				/*1 Byte*/
 #define BMS_SW_VERSION_PATCH					0				/*2 Byte*/	/*Bug Fix Count*/
 #define BMS_SW_VERSION_FEATURE					6				/*1 Byte*/
 #define BMS_SW_VERSION_STATUS					'S'				/*1 Byte*/	/*s: Stable, D: Developing Stage*/
 
 #define CLIENT_UNQ_NUMBER						0U 								/*2 Byte, Each client has a unique number assigned by Webber*/
 #define BMS_SERIES								4U 								/*1 Byte*/
-#define BMS_SOFTWARE_UPDATE						32U								/*2 Byte*/
+#define BMS_SOFTWARE_UPDATE						33U								/*2 Byte*/
 #define BMS_CONFIG_MODIFY_COUNT					0U 								/*1 Byte*/
 #define BMS_FIRMWARE_MINOR_UPDATE				0U								/*1 Byte*/
 
@@ -43,15 +43,15 @@
 #define CURRENT_60A								2
 #define CURRENT_45A								3
 
-#define BMS_CURRENT_CAPACITY					CURRENT_60A
+#define BMS_CURRENT_CAPACITY					CURRENT_75A
 
 /******************Cell Over Voltage Macros******************/
 #define	COV_FAULT_THRESHOLD						3645							/*In mVolt*/	/*LFP = 3645, NMC = 4245*/
 #define	COV_FAULT_TRIGGER_DELAY					1000							/*In mSec*/
 #define COV_FAULT_RECOVERY_THRSHLD_1			3630							/*In mVolt*/	/*LFP = 3630, NMC = 4230*/
-#define COV_FAULT_RECOVERY_DELAY_1				420000   						/*In mSec*/		//7 min
+#define COV_FAULT_RECOVERY_DELAY_1				90000   						/*In mSec*/		//7 min
 #define COV_FAULT_RECOVERY_THRSHLD_2			3630							/*In mVolt*/	/*LFP = 3630, NMC = 4230*/
-#define COV_FAULT_RECOVERY_DELAY_2				420000   						/*In mSec*/		//7 min
+#define COV_FAULT_RECOVERY_DELAY_2				90000   						/*In mSec*/		//7 min
 
 /******************Cell under Voltage Macros******************/
 #define	CUV_FAULT_THRESHOLD						2500							/*In mVolt*/	/*LFP = 2500, NMC = 2800*/
@@ -85,7 +85,7 @@
 #define PUV_DOD_CONTROL_FAULT_RECOVERY_DELAY_2		90000   						/*In mSec*/
 
 /******************Over Current protection Macros******************/
-#define	OCC_L1_FAULT_THRESHOLD					80000							/*In mAmp*/
+#define	OCC_L1_FAULT_THRESHOLD					60000							/*In mAmp*/
 #define	OCC_L1_FAULT_TRIGGER_DELAY				30000							/*In mSec*/
 #define OCC_L1_FAULT_RECOVERY_THRSHLD_1			CHARGE_CURRENT_THRESHOLD		/*In mAmp*/
 #define OCC_L1_FAULT_RECOVERY_DELAY_1			90000   						/*In mSec*/		//1.5 min
@@ -93,9 +93,9 @@
 #define OCC_L1_FAULT_RECOVERY_DELAY_2			90000   						/*In mSec*/		//1.5 min
 
 /******************charge termination macros********************/
-#define CHG_TERMINATION_MIN_CELL_VOLT                   3420               		/*In mVolt*/	/*LFP = 3420, NMC = 4175*/
+#define CHG_TERMINATION_MIN_CELL_VOLT                   3300               		/*In mVolt*/	/*LFP = 3420, NMC = 4175*/
 #define CHG_TERMINATION_CURRENT_TAPERING_THRSHLD		4000					/*In mAmp*/
-#define CHG_TERMINATION_TRIGGER_DELAY                   3000                    /*In mSec*/
+#define CHG_TERMINATION_TRIGGER_DELAY                   1000                    /*In mSec*/
 
 /************Cell balancing macros*************/
 #define CB_TRIGGER_DELAY						10000							/*In mSec*/
@@ -135,14 +135,15 @@
 
 #define UTD_FAULT_TRIGGER_THRESHOLD				-5								/*In celsius*/
 #define UTD_FAULT_TRIGGER_DELAY					5000							/*In mSec*/
-#define UTD_FAULT_RECOVERY_THRESHOLD_1			-2								/*In celsius*/
-#define UTD_FAULT_RECOVERY_THRESHOLD_2			-2								/*In celsius*/
+#define UTD_FAULT_RECOVERY_THRESHOLD_1			-3								/*In celsius*/
+#define UTD_FAULT_RECOVERY_THRESHOLD_2			-3								/*In celsius*/
 
 /***********************CAN based Charger Macros**************************/
-#define	CAN_CHGR_DEFAULT_SET_CURRENT			200		/*In 0.1 mAmp*/
+#define	CAN_CHGR_DEFAULT_SET_CURRENT			200		/*In 0.1 Amp*/
+#define	CAN_CHGR_DEFAULT_SET_VOLTAGE			575		/*In 0.1 Volt*/
 
-#define CV_SET_VOLTAGE_AT_MAX_CELL          	54960           /*In mVolt*/	/*For LFP: 54960 & for NMC: 67360*/
-#define CV_SET_VOLTAGE_AT_MIN_CELL          	54240           /*In mVolt*/	/*For LFP: 54240 & for NMC: 67200*/
+#define CV_SET_VOLTAGE_AT_MAX_CELL          	55360           /*In mVolt*/	/*For LFP: 54960 & for NMC: 67360*/
+#define CV_SET_VOLTAGE_AT_MIN_CELL          	55200           /*In mVolt*/	/*For LFP: 54240 & for NMC: 67200*/
 #define CHARGER_DEFAULT_MAX_CURRENT         	20000           /*In mAmp*/
 
 #define CHARGE_ALLOW_ON_DURATION				25000						/*in mSec*/
@@ -165,7 +166,7 @@
 #define WEBBER_MATLAB_SERIAL_APP				FEATURE_ENABLE
 #define NON_CAN_BASED_CHARGER_FAULT				FEATURE_DISABLE
 #define DOD_CONTROL_PUV_FEATURE					FEATURE_DISABLE
-#define CC_CV_LOOP_FEATURE						FEATURE_DISABLE
+#define CC_CV_LOOP_FEATURE						FEATURE_ENABLE
 #define REVERSE_CURRENT_FAULT_FEATURE			FEATURE_ENABLE
 #define IGITION_ASSERT_ENABLE_FEATURE			FEATURE_DISABLE
 
@@ -218,6 +219,9 @@
 
 
 /*------------------ Macros below are not needed to be changed for every project ------------------*/
+/*****************BLE related Macros***************/
+#define BLE_RESTART_TIMEOUT						43200000		/*In mSec*/
+
 /*******************Both FET turn OFF during alert related macros*********************/
 #define ALERT_BASED_FAULT_RECOVERY_DELAY		7000							/*In mSec*/
 
@@ -269,8 +273,8 @@
 /******Global variables of state change(ex: charge to discharge or discharge to charge)********/
 #define STATE_CHANGE_LOOP_COUNT 				3
 #define CHG_TO_IDLE_WAIT_TIME					172800000						/*In mSec*/		//48 hrs
-#define IDLE_AFTR_CHG_BALANCE_OFF_TIME			172800000						/*In mSec*/		//48 hrs
-#define IDLE_AFTR_CHG_TO_IDLE_TIME_BASED_SWITCH	176400000						/*In mSec*/		//49 hrs
+#define IDLE_BALANCE_OFF_TIME					172800000						/*In mSec*/		//48 hrs
+#define IDLE_AFTR_CHG_TO_IDLE_TIME_BASED_SWITCH	3600000							/*In mSec*/		//1 hr
 
 /*******************BMS accumulated charge offset Macros**********************/
 #define BMS_ACCUMULATED_CHARGE_BOARD_OFFSET     20                               /*In mAh*/

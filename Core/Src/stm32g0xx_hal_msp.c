@@ -247,7 +247,7 @@ void HAL_FDCAN_MspInit(FDCAN_HandleTypeDef* hfdcan)
     HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
     /* FDCAN2 interrupt Init */
-    HAL_NVIC_SetPriority(TIM16_FDCAN_IT0_IRQn, 2, 0);
+    HAL_NVIC_SetPriority(TIM16_FDCAN_IT0_IRQn, 1, 0);
     HAL_NVIC_EnableIRQ(TIM16_FDCAN_IT0_IRQn);
     HAL_NVIC_SetPriority(TIM17_FDCAN_IT1_IRQn, 0, 0);
     HAL_NVIC_EnableIRQ(TIM17_FDCAN_IT1_IRQn);

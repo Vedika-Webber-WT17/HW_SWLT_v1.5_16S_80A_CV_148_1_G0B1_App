@@ -427,7 +427,7 @@ static void MX_RTC_Init(void)
   /** Initialize RTC Only
   */
   hrtc.Instance = RTC;
-  hrtc.Init.HourFormat = RTC_HOURFORMAT_12;
+  hrtc.Init.HourFormat = RTC_HOURFORMAT_24;
   hrtc.Init.AsynchPrediv = 127;
   hrtc.Init.SynchPrediv = 255;
   hrtc.Init.OutPut = RTC_OUTPUT_DISABLE;
@@ -446,11 +446,10 @@ static void MX_RTC_Init(void)
 
   /** Initialize RTC and set the Time and Date
   */
-  sTime.Hours = 1;
+  sTime.Hours = 0;
   sTime.Minutes = 0;
   sTime.Seconds = 0;
   sTime.SubSeconds = 0;
-  sTime.TimeFormat = RTC_HOURFORMAT12_AM;
   sTime.DayLightSaving = RTC_DAYLIGHTSAVING_NONE;
   sTime.StoreOperation = RTC_STOREOPERATION_RESET;
   if (HAL_RTC_SetTime(&hrtc, &sTime, RTC_FORMAT_BIN) != HAL_OK)
@@ -469,11 +468,10 @@ static void MX_RTC_Init(void)
 
   /** Enable the Alarm A
   */
-  sAlarm.AlarmTime.Hours = 1;
+  sAlarm.AlarmTime.Hours = 0;
   sAlarm.AlarmTime.Minutes = 0;
   sAlarm.AlarmTime.Seconds = 0;
   sAlarm.AlarmTime.SubSeconds = 0;
-  sAlarm.AlarmTime.TimeFormat = RTC_HOURFORMAT12_AM;
   sAlarm.AlarmTime.DayLightSaving = RTC_DAYLIGHTSAVING_NONE;
   sAlarm.AlarmTime.StoreOperation = RTC_STOREOPERATION_RESET;
   sAlarm.AlarmMask = RTC_ALARMMASK_NONE;
@@ -514,7 +512,7 @@ static void MX_SPI2_Init(void)
   hspi2.Init.CLKPolarity = SPI_POLARITY_LOW;
   hspi2.Init.CLKPhase = SPI_PHASE_1EDGE;
   hspi2.Init.NSS = SPI_NSS_SOFT;
-  hspi2.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_128;
+  hspi2.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_32;
   hspi2.Init.FirstBit = SPI_FIRSTBIT_MSB;
   hspi2.Init.TIMode = SPI_TIMODE_DISABLE;
   hspi2.Init.CRCCalculation = SPI_CRCCALCULATION_DISABLE;
@@ -730,8 +728,8 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOD_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOA, GPIO_OUT_1_Pin|SPI2_CS_Pin|EEPROM_HOLD_Pin|INS_DETECT_S2_Pin
-                          |INS_DETECT_S1_Pin|BQ_RST_SHTDWN_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOA, GPIO_OUT_1_Pin|BLE_Power_Pin|SPI2_CS_Pin|EEPROM_HOLD_Pin
+                          |INS_DETECT_S2_Pin|INS_DETECT_S1_Pin|BQ_RST_SHTDWN_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(GPIOB, BUZZER_Pin|PF_LED_Pin|SF_LED_Pin|HEART_BEAT_LED_Pin, GPIO_PIN_RESET);
@@ -742,20 +740,14 @@ static void MX_GPIO_Init(void)
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(DFETOFF_GPIO_Port, DFETOFF_Pin, GPIO_PIN_RESET);
 
-  /*Configure GPIO pins : GPIO_OUT_1_Pin SPI2_CS_Pin EEPROM_HOLD_Pin INS_DETECT_S2_Pin
-                           INS_DETECT_S1_Pin BQ_RST_SHTDWN_Pin */
-  GPIO_InitStruct.Pin = GPIO_OUT_1_Pin|SPI2_CS_Pin|EEPROM_HOLD_Pin|INS_DETECT_S2_Pin
-                          |INS_DETECT_S1_Pin|BQ_RST_SHTDWN_Pin;
+  /*Configure GPIO pins : GPIO_OUT_1_Pin BLE_Power_Pin SPI2_CS_Pin EEPROM_HOLD_Pin
+                           INS_DETECT_S2_Pin INS_DETECT_S1_Pin BQ_RST_SHTDWN_Pin */
+  GPIO_InitStruct.Pin = GPIO_OUT_1_Pin|BLE_Power_Pin|SPI2_CS_Pin|EEPROM_HOLD_Pin
+                          |INS_DETECT_S2_Pin|INS_DETECT_S1_Pin|BQ_RST_SHTDWN_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
-
-  /*Configure GPIO pin : IGNITION_2_Pin */
-  GPIO_InitStruct.Pin = IGNITION_2_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
-  GPIO_InitStruct.Pull = GPIO_PULLUP;
-  HAL_GPIO_Init(IGNITION_2_GPIO_Port, &GPIO_InitStruct);
 
   /*Configure GPIO pins : BUZZER_Pin PF_LED_Pin SF_LED_Pin HEART_BEAT_LED_Pin */
   GPIO_InitStruct.Pin = BUZZER_Pin|PF_LED_Pin|SF_LED_Pin|HEART_BEAT_LED_Pin;

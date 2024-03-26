@@ -78,7 +78,7 @@ typedef struct
 	int32_t chargeCurrentThreshold;
 	int16_t idleAfterChargeToIdleBasedOnVoltThreshold;
 
-	int32_t idleAfterChargeCellBalance_OFF_TimeoutDelay;	/*If the current does not flow for @chargeAfterRelaxationToIdleStateWait time change the state from @chargeAfterRelaxationState to @idleState.*/
+	int32_t idleCellBalance_OFF_TimeoutDelay;				/*If the current does not flow for @chargeAfterRelaxationToIdleStateWait time change the state from @chargeAfterRelaxationState to @idleState.*/
 	int32_t chargeToIdleStateTimeoutDelay;					/*If the current does not flow for @ChargingToIdleStateWait time change the state from charging to idle state.*/
 	int32_t idleAfterChargeToIdleBasedOnTimeDelay;
 
@@ -88,7 +88,7 @@ typedef struct
 typedef struct
 {
 	uint8_t presentStateStatus;
-	uint8_t idleAfterChargeBalancingTimeoutStatus;	/*This status is used to turn OFF cell balance after timeout of @IDLE_AFTER_CHG timeout.
+	uint8_t idleBalancingTimeoutStatus;	/*This status is used to turn OFF cell balance after timeout of @IDLE_AFTER_CHG timeout.
 	 	 	 	 	 	 	 	 	 								It is cleared in every state change of BMS*/
 
 }Struct_BMS_Present_State_Status;
@@ -100,7 +100,7 @@ typedef struct
 	int16_t dischargeStateAccumulator;
 	int16_t idleAfterChargeStateAccumulator;
 
-	int32_t idleAfterChargeCellBalance_OFF_TimeoutAccumulator;
+	int32_t idleCellBalance_OFF_TimeoutAccumulator;
 	int32_t chargeToIdleStateTimeoutAccumulator;
 
 	int32_t idleAfterChargeToIdleBasedOnTimeAccumulator;
@@ -110,7 +110,7 @@ typedef struct
 typedef struct
 {
 	Struct_Cell_Balance_Status 		* cellBalanceStatusPointer;
-	Struct_Cell_Balance_Config 		* cellBalanceConfigPointer;
+	/*Struct_Cell_Balance_Config 		* cellBalanceConfigPointer;*/
 
 } Struct_Variables_Reinitialize_Pointer;
 

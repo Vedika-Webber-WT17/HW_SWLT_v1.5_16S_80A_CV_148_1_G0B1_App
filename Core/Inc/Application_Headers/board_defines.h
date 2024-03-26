@@ -20,7 +20,7 @@
 
 #define BQ_RST_IN_Get()			HAL_GPIO_ReadPin(BQ_RST_IN_GPIO_Port, BQ_RST_IN_Pin)
 #define IGNITION_1_Get()		HAL_GPIO_ReadPin(IGNITION_1_GPIO_Port, IGNITION_1_Pin)
-#define IGNITION_2_Get()		HAL_GPIO_ReadPin(IGNITION_2_GPIO_Port, IGNITION_2_Pin)
+//#define IGNITION_2_Get()		HAL_GPIO_ReadPin(IGNITION_2_GPIO_Port, IGNITION_2_Pin)
 #define CHG_DETECT_Get()		HAL_GPIO_ReadPin(CHG_DETECT_GPIO_Port, CHG_DETECT_Pin)
 
 #define BQ_RST_SHTDWN_Set()		HAL_GPIO_WritePin(BQ_RST_SHTDWN_GPIO_Port, BQ_RST_SHTDWN_Pin, GPIO_PIN_SET)
@@ -43,6 +43,9 @@
 #define SF_LED_Set()    		HAL_GPIO_WritePin(SF_LED_GPIO_Port, SF_LED_Pin, GPIO_PIN_SET)
 #define SF_LED_Clear()  		HAL_GPIO_WritePin(SF_LED_GPIO_Port, SF_LED_Pin, GPIO_PIN_RESET)
 #define SF_LED_Toggle()			HAL_GPIO_TogglePin(SF_LED_GPIO_Port, SF_LED_Pin)
+
+#define BLE_Power_HIGH()        HAL_GPIO_WritePin(BLE_Power_GPIO_Port, BLE_Power_Pin, GPIO_PIN_SET)
+#define BLE_Power_LOW()         HAL_GPIO_WritePin(BLE_Power_GPIO_Port, BLE_Power_Pin, GPIO_PIN_RESET)
 
 #define HEART_BEAT_ON()     	HEART_BEAT_LED_Set()
 #define HEART_BEAT_OFF()    	HEART_BEAT_LED_Clear()
@@ -122,7 +125,5 @@ void analyzeRegenerationCurrent(int32_t current, int32_t loopSpeed);
 void analyzeThermalRunaway(int16_t maxCellTemp, int32_t loopSpeed);
 
 float exponentialSignalFilter(float presentInputSignalValue, int32_t loopSpeed);
-
-/*int16_t BLE_FrameTransfer(void);*/
 
 #endif /* BOARD_DEFINE_H_ */

@@ -530,6 +530,7 @@ volatile uint8_t Timer1, Timer2;
 /*Written by @HAL_TIM_PeriodElapsedCallback, @SD_Card_Initialize and read by @SD_Card_Initialize*/
 volatile uint32_t uSD_CardRetryAccumulator;
 extern volatile Struct_Config_File config_File;
+volatile int32_t uSD_CardCommunictionTimeout = 0;
 /*SD Card related variable section end*/
 #endif /*MICRO_SD_CARD_FEATURE_STATUS*/
 
@@ -557,6 +558,8 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 				Timer2 -= (Timer2 >= 1) ? 1 : Timer2;
 			}
 		}
+
+		uSD_CardCommunictionTimeout += 2;
 #endif /*MICRO_SD_CARD_FEATURE_STATUS*/
 		/******SD card section End******/
 	}

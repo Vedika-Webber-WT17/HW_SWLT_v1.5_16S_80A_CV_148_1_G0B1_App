@@ -30,7 +30,7 @@
 #define COV_THRESHOLD					75			/*LFP = 75, NMC  = 85*/
 #define COV_REC_HYSTERESIS				1
 
-#define OCC_THRESHOLD					8
+#define OCC_THRESHOLD					10
 
 #define OCD1_THRESHOLD					15
 
@@ -226,7 +226,7 @@ volatile Struct_Protection_COV prot_COV 				= {
 
 volatile Struct_Protection_OCC prot_OCC 				= {
 														.threshold 				= OCC_THRESHOLD,
-														.delay 					= 127,//29,
+														.delay 					= 127,
 														.recoveryThreshold 		= 150,
 														.PACK_TOS_Delta 		= 2000
 														};

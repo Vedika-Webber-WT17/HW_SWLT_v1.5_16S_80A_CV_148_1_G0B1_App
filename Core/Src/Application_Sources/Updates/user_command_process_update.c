@@ -185,7 +185,7 @@ int16_t userCommandProcess(void)
                         tempUserConfig.CUV_RecoveryThreshold = (((uint16_t)RX_Command.data[5] << 8) | (uint16_t)RX_Command.data[6]);
 
                         /*Error handling*/
-                        if( (tempUserConfig.COV_RecoveryDelay > 1800) || (tempUserConfig.COV_RecoveryDelay < 120) || (tempUserConfig.CUV_Threshold > 3300) || (tempUserConfig.CUV_Threshold < 2000) ||
+                        if( (tempUserConfig.COV_RecoveryDelay > 1800) || (tempUserConfig.COV_RecoveryDelay < 1) || (tempUserConfig.CUV_Threshold > 3300) || (tempUserConfig.CUV_Threshold < 2000) ||
                         	(tempUserConfig.CUV_TriggerDelay > 10) || (tempUserConfig.CUV_TriggerDelay < 1) || (tempUserConfig.CUV_RecoveryThreshold > 3500) || (tempUserConfig.CUV_RecoveryThreshold < 2000) )
                         {
                            commandProcessingStatus.commandProcessingError = 1;
@@ -253,7 +253,7 @@ int16_t userCommandProcess(void)
                         tempUserConfig.temperatureSensorMaxIgnore  = RX_Command.data[7];
 
                         /*Error handling*/
-                        if( (tempUserConfig.OTM_Threshold > 92) || (tempUserConfig.OTM_Threshold < 50) || (tempUserConfig.OTM_RecoveryThreshold > 60) || (tempUserConfig.OTM_RecoveryThreshold < 30) ||
+                        if( (tempUserConfig.OTM_Threshold > 92) || (tempUserConfig.OTM_Threshold < 50) || (tempUserConfig.OTM_RecoveryThreshold > 85) || (tempUserConfig.OTM_RecoveryThreshold < 30) ||
                             (tempUserConfig.OTM_TriggerDelay > 12) || (tempUserConfig.OTM_TriggerDelay < 1) || (tempUserConfig.UTC_Threshold > 25) || (tempUserConfig.UTC_Threshold < -20) ||
                             (tempUserConfig.UTC_RecoveryThreshold > 30) || (tempUserConfig.UTC_RecoveryThreshold < -20) || (tempUserConfig.UTC_TriggerDelay > 240) || (tempUserConfig.UTC_TriggerDelay < 1) ||
 							(tempUserConfig.highTempFaultRecoveryThr > 70) || (tempUserConfig.highTempFaultRecoveryThr < 20) || (tempUserConfig.temperatureSensorMaxIgnore > 6) || (tempUserConfig.temperatureSensorMaxIgnore < 0))
@@ -920,6 +920,7 @@ extern volatile uint8_t configSerialTransferStatus;
 extern volatile uint16_t configSerialTransferTimeAccumulator;
 
 extern volatile uint8_t chargerConnectionStatus;
+
 #if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
 extern volatile Struct_Config_File config_File;
 #endif
@@ -1339,7 +1340,7 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 
 		USART_Command_TX_Buffer[3] = BMS_PresentStateStatus.presentStateStatus;
 		USART_Command_TX_Buffer[4] = chargeTerminationStatus;
-		USART_Command_TX_Buffer[5] = BMS_PresentStateStatus.idleAfterChargeBalancingTimeoutStatus;
+		USART_Command_TX_Buffer[5] = BMS_PresentStateStatus.idleBalancingTimeoutStatus;
 		USART_Command_TX_Buffer[6] = 0;
 		USART_Command_TX_Buffer[7] = 0;
 		USART_Command_TX_Buffer[8] = 0;
@@ -1402,4 +1403,27 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 	}
 
 	return 0;
+}
+
+
+static int32_t BLE_PowerRestartAccumulator = BLE_RESTART_TIMEOUT;
+volatile uint8_t BLE_PowerOFF_Status;
+void BLE_Restart_Sequence(int32_t loopSpeed)
+{
+	BLE_PowerRestartAccumulator += (BLE_PowerRestartAccumulator == -1) ? 1 : loopSpeed;
+
+	if((BLE_PowerRestartAccumulator >= BLE_RESTART_TIMEOUT) && (BLE_PowerRestartAccumulator < (BLE_RESTART_TIMEOUT + 10000)))
+	{
+		BLE_Power_LOW();
+		HAL_UART_DeInit(&huart2);
+		BLE_PowerOFF_Status = 1;
+	}
+	else if(BLE_PowerRestartAccumulator >= (BLE_RESTART_TIMEOUT + 10000))
+	{
+		BLE_PowerRestartAccumulator = 0;
+		BLE_Power_HIGH();
+		HAL_UART_Init(&huart2);
+		BLE_PowerOFF_Status = 0;
+	}
+
 }

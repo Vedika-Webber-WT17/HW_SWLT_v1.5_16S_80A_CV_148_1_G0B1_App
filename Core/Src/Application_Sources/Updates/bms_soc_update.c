@@ -145,7 +145,7 @@ void BMS_SOC_Update(volatile int32_t BQ_AccumulatedDischarge, volatile uint8_t c
 
         	if(ChargeCoulombicEfficiencyAccumulator >= (float)5)
         	{
-        		controllerAccumulatedDischarge -= ChargeCoulombicEfficiencyAccumulator;
+        		controllerAccumulatedDischarge -= 5;
         		ChargeCoulombicEfficiencyAccumulator -= 5;
         	}
 
@@ -157,7 +157,7 @@ void BMS_SOC_Update(volatile int32_t BQ_AccumulatedDischarge, volatile uint8_t c
 
         	if(DIschargeCoulombicEfficiencyAccumulator >= (float)5)
         	{
-        		controllerAccumulatedDischarge -= DIschargeCoulombicEfficiencyAccumulator;
+        		controllerAccumulatedDischarge -= 5;
         		DIschargeCoulombicEfficiencyAccumulator -= 5;
         	}
         }
@@ -240,29 +240,5 @@ void BMS_SOC_Update(volatile int32_t BQ_AccumulatedDischarge, volatile uint8_t c
     {
     	timeToCharge = 0;
     }
-#if 0
-    /*Time to charge estimation section end*/
-    /****************LED Indication section start********************/
-
-	( (CUV_Fault == 1) || ( SOC_ChargePercentage <= 10) ) ?
-										(SOC_IndicateStatusBuffer[0] ^= 1) : (SOC_IndicateStatusBuffer[0] = 1);	/*If CUV triggered or SOC is below 10% then toggle 1st LED otherwise set the LED*/
-
-	((SOC_ChargePercentage / 25) > 0) ? (SOC_IndicateStatusBuffer[1] = 1) : (SOC_IndicateStatusBuffer[1] = 0);	/*If SOC is above 30% then set the 2nd LED */
-
-	((SOC_ChargePercentage / 40) > 0) ? (SOC_IndicateStatusBuffer[2] = 1) : (SOC_IndicateStatusBuffer[2] = 0);	/*If SOC is above 40% then set the 3rd LED */
-
-	((SOC_ChargePercentage / 70) > 0) ? (SOC_IndicateStatusBuffer[3] = 1) : (SOC_IndicateStatusBuffer[3] = 0);	/*If SOC is above 70% then set the 4th LED */
-
-	( ((SOC_ChargePercentage / 90) > 0) && (presentStateStatus != CHARGE_STATE) ) ?
-										(SOC_IndicateStatusBuffer[4] = 1) : (SOC_IndicateStatusBuffer[4] = 0);	/*If SOC is above 90% and BMS is not in charge state then set the 5th LED */
-
-    /*Turn ON or OFF LEDs*/
-    (SOC_IndicateStatusBuffer[0] == 1) ? SOC_LED_1_Set() : SOC_LED_1_Clear();
-    (SOC_IndicateStatusBuffer[1] == 1) ? SOC_LED_2_Set() : SOC_LED_2_Clear();
-    (SOC_IndicateStatusBuffer[2] == 1) ? SOC_LED_3_Set() : SOC_LED_3_Clear();
-    (SOC_IndicateStatusBuffer[3] == 1) ? SOC_LED_4_Set() : SOC_LED_4_Clear();
-    (SOC_IndicateStatusBuffer[4] == 1) ? SOC_LED_5_Set() : SOC_LED_5_Clear();
-    /****************LED Indication section end********************/
-#endif
 }
 

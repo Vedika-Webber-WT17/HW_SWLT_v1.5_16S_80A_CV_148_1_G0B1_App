@@ -58,6 +58,10 @@ void analyzeRegenerationCurrent(int32_t current, int32_t loopSpeed)
 				regenerationCurrentStopAccumulator = -1;
 			}
 		}
+		else
+		{
+			regenerationCurrentStopAccumulator = -1;
+		}
 	}
 }
 

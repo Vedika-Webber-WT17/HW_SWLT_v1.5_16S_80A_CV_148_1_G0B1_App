@@ -9,10 +9,9 @@
 *												*
 ************************************************/
 
-#include <charge_allow_update.h>
-#include <sd_card_data_retrieve_update.h>
+
 #include <stdio.h>
-#include <temperature_sensor_update.h>
+
 
 #include "main.h"
 #include "wec_std_library.h"
@@ -35,6 +34,9 @@
 #include "sop_table_update.h"
 #include "sd_card_update.h"
 #include "can_charger_cv_control_loop_update.h"
+#include "charge_allow_update.h"
+#include "sd_card_data_retrieve_update.h"
+#include "temperature_sensor_update.h"
 
 /*written by @checkAndUpdate_MOSFET_InitialStatus, @readFrom_EEPROM_AndUpdate_BMS_Config and read by @readFrom_EEPROM_AndUpdate_BMS_Config, @send_BMS_DataToClientThrough_CAN, @terminalPrintFunction*/
 volatile uint16_t BMS_RestartCounter = 0;
@@ -258,8 +260,8 @@ volatile Struct_Tempearature_In_Celsius temperatureInCelsius;     /*It is writte
 
 /*Get the reference of all variable that reinitialized to default value while BMS state changes*/
 static Struct_Variables_Reinitialize_Pointer variablesReinitializePointer ={
-					.cellBalanceConfigPointer			= (Struct_Cell_Balance_Config *)&cellBalanceConfig,
-					.cellBalanceStatusPointer			= (Struct_Cell_Balance_Status *)&cellBalanceStatus,
+					/*.cellBalanceConfigPointer			= (Struct_Cell_Balance_Config *)&cellBalanceConfig,*/
+					.cellBalanceStatusPointer			= (Struct_Cell_Balance_Status *)&cellBalanceStatus
 } ;
 
 /*Written by @checkAndUpdate_MOSFET_InitialStatus, @start_BMS, @task_Handler*/
@@ -346,6 +348,9 @@ extern volatile Struct_CAN_Based_ConfigUpdate CAN_Based_ConfigUpdate;
 extern volatile int32_t controllerAccumulatedCharge;
 extern volatile int32_t BMS_Max_Ah_Capacity;
 extern volatile int32_t BMS_Initial_Ah_Capacity;
+
+extern volatile uint8_t BLE_PowerOFF_Status;
+volatile int32_t BLE_PowerRestartAccumulator;
 /**********extern symbol section end**********/
 
 int16_t start_BMS(void)
@@ -546,9 +551,9 @@ static void BMS_StateUpdateTask()
 static void cellBalancingUpdateTask()
 {
 	/**************Cell balance section start here******************/
-	if( ( BMS_PresentStateStatus.presentStateStatus == CHARGE_STATE ) || ( BMS_PresentStateStatus.presentStateStatus == IDLE_AFTER_CHG_STATE ) )
+	if((BMS_PresentStateStatus.presentStateStatus == CHARGE_STATE) || (BMS_PresentStateStatus.presentStateStatus == IDLE_AFTER_CHG_STATE) || (BMS_PresentStateStatus.presentStateStatus == IDLE_STATE))
 	{
-		if(BMS_PresentStateStatus.idleAfterChargeBalancingTimeoutStatus == TIMEOUT_TRIGGERED_CELL_BALANCE_ON)
+		if(BMS_PresentStateStatus.idleBalancingTimeoutStatus == TIMEOUT_TRIGGERED_CELL_BALANCE_ON)
 		{
 			WEC_STD_Library_memset((uint8_t *)&cellBalanceStatus, 0, (size_t)sizeof(Struct_Cell_Balance_Status));
 
@@ -556,13 +561,14 @@ static void cellBalancingUpdateTask()
 
 			writeDataFromSubCommand(CB_ACTIVE_CELLS, (uint8_t *)&BQ_WriteBalanceFlagFromSubCommand, 2);
 
-			/*NOTE: when idle after charge balance timeout trigger, cell balance should turn OFF, but inside @BMS_PresentStateCheckAndUpdate
+			/*NOTE: when idle balance timeout trigger, cell balance should turn OFF, but inside @BMS_PresentStateCheckAndUpdate
 			 * BQ driver functions are not called to make the @BMS_PresentStateCheckAndUpdate function independent. So inside @BMS_PresentStateCheckAndUpdate only
 			 *  @idleAfterChargeBalancingTimeoutStatus flag is set with @TIMEOUT_TRIGGERED_CELL_BALANCE_ON to indicate timeout triggered and here cell balance turn OFF sub-command is send
-			 *  and finally @TIMEOUT_TRIGGERED_CELL_BALANCE_OFF value is assigned to @idleAfterChargeBalancingTimeoutStatus*/
-			BMS_PresentStateStatus.idleAfterChargeBalancingTimeoutStatus = TIMEOUT_TRIGGERED_CELL_BALANCE_OFF;
+			 *  and finally @TIMEOUT_TRIGGERED_CELL_BALANCE_OFF value is assigned to @idleBalancingTimeoutStatus*/
+			BMS_PresentStateStatus.idleBalancingTimeoutStatus = TIMEOUT_TRIGGERED_CELL_BALANCE_OFF;
 		}
-		else if( (BMS_PresentStateStatus.presentStateStatus == CHARGE_STATE) || (BMS_PresentStateStatus.idleAfterChargeBalancingTimeoutStatus == TIMEOUT_NOT_TRIGGERED) )
+		else if((BMS_PresentStateStatus.presentStateStatus == CHARGE_STATE) || (BMS_PresentStateStatus.idleBalancingTimeoutStatus == TIMEOUT_NOT_TRIGGERED) ||
+				(BMS_PresentStateStatus.presentStateStatus == IDLE_AFTER_CHG_STATE))
 		{
 			if(BQ_Faults.PermanentFail == 0)
 			{
@@ -585,6 +591,14 @@ static void cellBalancingUpdateTask()
 				writeDataFromSubCommand(CB_ACTIVE_CELLS, (uint8_t *)&BQ_WriteBalanceFlagFromSubCommand, 2);
 			}
 		}
+	}
+	else if(cellBalanceStatus.cellBalanceActiveFlag == 1)
+	{
+		WEC_STD_Library_memset((uint8_t *)&cellBalanceStatus, 0, (size_t)sizeof(Struct_Cell_Balance_Status));
+
+		BQ_WriteBalanceFlagFromSubCommand = 0;
+
+		writeDataFromSubCommand(CB_ACTIVE_CELLS, (uint8_t *)&BQ_WriteBalanceFlagFromSubCommand, 2);
 	}
 	/**************Cell balance section end here********************/
 
@@ -649,15 +663,7 @@ static void faultsUpdateTask()
 #endif /*NON_CAN_BASED_CHARGER_FAULT*/
 
 #if (REVERSE_CURRENT_FAULT_FEATURE == FEATURE_ENABLE)
-	if(chargerConnectionStatus == 1)
-	{
-		BQ_Faults.reverseCurrentFault = analyseUnderFault(BQ_Faults.reverseCurrentFault, cellVoltageAndCurrent.CC2_Current, DSG_Current_WithChargerFaultConfig, &DSG_Current_WithChargerFaultAccumulator, BMS_LoopSpeed);
-	}
-	else
-	{
-		BQ_Faults.reverseCurrentFault = 0;
-		WEC_STD_Library_memset((void *)&DSG_Current_WithChargerFaultAccumulator, -1, sizeof(Struct_Fault_Accumulators));
-	}
+	BQ_Faults.reverseCurrentFault = analyseUnderFault(BQ_Faults.reverseCurrentFault, (chargerConnectionStatus == 1) ? cellVoltageAndCurrent.CC2_Current : 0, DSG_Current_WithChargerFaultConfig, &DSG_Current_WithChargerFaultAccumulator, BMS_LoopSpeed);
 #endif /*REVERSE_CURRENT_FAULT_FEATURE*/
 
 	/*Read safety status*/
@@ -805,6 +811,10 @@ static void outputControlUpdateTask()
 		{
 			new_CHGFET_Status = ENABLE_FET;
 		}
+		else
+		{
+			new_CHGFET_Status = DISABLE_FET;
+		}
 
 		if( (dischargeRelatedFaultStatus != 1) && (IgnitionKeyStatus == 1) && (BQ_FaultAlertTriggerStatus == 0))
 		{
@@ -824,20 +834,21 @@ static void outputControlUpdateTask()
 			new_DSGFET_Status = DISABLE_FET;
 		}
 
-		if(new_CHGFET_Status != current_CHGFET_Status)
-		{
-			buffer[0] = (new_CHGFET_Status << CHGFET_BIT_POS);
-
-			writeDataFromSubCommand(FET_CONTROL, buffer, 1);
-		}
-
 		if(both_OFF_ControllerSide_BMS_FaultStatus == 1)
 		{
 			BQ_FaultAlertTriggerStatus = 1;
 
 			new_DSGFET_Status = DISABLE_FET;
+			new_CHGFET_Status = DISABLE_FET;
 
 			both_OFF_ControllerSide_BMS_FaultStatus = 0;
+		}
+
+		if(new_CHGFET_Status != current_CHGFET_Status)
+		{
+			buffer[0] = (new_CHGFET_Status << CHGFET_BIT_POS);
+
+			writeDataFromSubCommand(FET_CONTROL, buffer, 1);
 		}
 
 		if(new_DSGFET_Status != current_DSGFET_Status)
@@ -848,22 +859,20 @@ static void outputControlUpdateTask()
 		oldSwitchState = switchState;
 		current_CHGFET_Status = new_CHGFET_Status;
 		current_DSGFET_Status = new_DSGFET_Status;
-
-		if(( BMS_PresentStateStatus.presentStateStatus != CHARGE_STATE ) || ( BMS_PresentStateStatus.presentStateStatus != IDLE_AFTER_CHG_STATE ))
-		{
-			BQ_WriteBalanceFlagFromSubCommand = 0;	/*It helps if BMS change its state in between balance ON period, balancing flag stay turn ON and lead to damage of balancing FETS.
-															So to avoid such condition this function stop cell balance.*/
-			writeDataFromSubCommand(CB_ACTIVE_CELLS, (uint8_t *)&BQ_WriteBalanceFlagFromSubCommand, 2);
-		}
 	}
 }
 
 static void serialCommunicationUpdateTask()
 {
+	BLE_Restart_Sequence(BMS_LoopSpeed);
+
 	if(terminalPrintDelayAccumulator <= 0)
 	{
 #if(WEBBER_MATLAB_SERIAL_APP == FEATURE_ENABLE)
-		sendRuntimeDataToSerialMonitor(BMS_LoopSpeed);
+	    if(BLE_PowerOFF_Status == 0)
+	    {
+	    	sendRuntimeDataToSerialMonitor(BMS_LoopSpeed);
+	    }
 #else
 		terminalPrintFunction();
 #endif	/*WEBBER_MATLAB_SERIAL_APP*/

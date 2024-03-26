@@ -106,19 +106,24 @@ void softwareDelay(volatile int32_t counter)
 FRESULT SD_Card_Initialize(void)
 {
 	/*Initialize only during restart (when there is no initial error) or after SD Card fail timeout*/
-	if((fresult != FR_DISK_ERR) || (uSD_CardRetryAccumulator >= SD_CARD_RETRY_DELAY))
+	if((fresult == FR_OK) || (uSD_CardRetryAccumulator >= SD_CARD_RETRY_DELAY))
 	{
 		if(uSD_CardRetryAccumulator >= SD_CARD_RETRY_DELAY)
 		{
+#if 0
 			/*If already SD card detected and removed runtime*/
 			if(USERPath[0] != 0)
 			{
 				FATFS_UnLinkDriver(USERPath);
 			}
 			FATFS_LinkDriver(&USER_Driver, USERPath);
+#endif
+			fresult = f_mount(NULL, "", 1);
+			softwareDelay(100);
+			WEC_STD_Library_memset(&fs, 0, sizeof(fs));
 		}
 		/*Force mount logical drive*/
-		fresult = f_mount(&fs, "", 1);
+		fresult = f_mount(&fs, "", 0);
 		softwareDelay(2000);
 
 		uSD_CardRetryAccumulator = 0;

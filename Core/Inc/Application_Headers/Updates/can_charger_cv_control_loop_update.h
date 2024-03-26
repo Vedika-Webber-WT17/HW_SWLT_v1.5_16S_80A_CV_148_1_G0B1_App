@@ -26,4 +26,6 @@ typedef struct
     int32_t outputCurrent;
 } Struct_CV_RuntimeParameter;
 
+int32_t CAN_Charger_CV_ControlLoopAnalyze(int32_t presentVoltage, Struct_CV_Config CV_ControlLoopConfig,Struct_CV_RuntimeParameter *CV_ControlLoopRuntimeParameter, int32_t loopSpeed);
+
 #endif /* INC_APPLICATION_HEADERS_UPDATES_CAN_CHARGER_CV_CONTROL_LOOP_UPDATE_H_ */

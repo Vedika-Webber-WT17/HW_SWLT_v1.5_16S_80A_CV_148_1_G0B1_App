@@ -24,6 +24,7 @@ void softwareDelay(volatile int32_t counter);
 
 extern SPI_HandleTypeDef hspi2;
 extern volatile uint8_t Timer1, Timer2;                    /* 10ms 마다 감소하는 타이머 */
+extern volatile int32_t uSD_CardCommunictionTimeout;
 
 static volatile DSTATUS Stat = STA_NOINIT;              /* 디스크 상태 Flag*/
 static uint8_t CardType;                                /* SD 타입 0:MMC, 1:SDC, 2:Block addressing */
@@ -49,16 +50,18 @@ static void SPI_TxByte(BYTE data)
 {
   //while (HAL_SPI_GetState(&hspi2) != HAL_SPI_STATE_READY);
   //HAL_SPI_Transmit(&hspi2, &data, 1, SPI_TIMEOUT);
-	for(int16_t i = 0; i < 30; i++)
+	for(int16_t i = 0; i < 10; i++)
 	{
 		if(HAL_SPI_GetState(&hspi2) == HAL_SPI_STATE_READY)
 		{
-			HAL_SPI_Transmit(&hspi2, &data, 1, 5000);
 			break;
 		}
-		softwareDelay(1000);
-		HEART_BEAT_LED_Toggle();
 	}
+
+	SELECT();
+	HAL_SPI_Transmit(&hspi2, &data, 1, SPI_TIMEOUT);
+	DESELECT();
+	//softwareDelay(100);
 }
 
 /* SPI 데이터 송수신 리턴형 함수 */
@@ -71,15 +74,18 @@ static uint8_t SPI_RxByte(void)
   //while ((HAL_SPI_GetState(&hspi2) != HAL_SPI_STATE_READY));
   //HAL_SPI_TransmitReceive(&hspi2, &dummy, &data, 1, SPI_TIMEOUT);
 
-	for(int16_t i = 0; i < 30; i++)
+	for(int16_t i = 0; i < 10; i++)
 	{
 		if(HAL_SPI_GetState(&hspi2) == HAL_SPI_STATE_READY)
 		{
-			HAL_SPI_TransmitReceive(&hspi2, &dummy, &data, 1, 5000);
 			break;
 		}
-		softwareDelay(1000);
 	}
+
+	SELECT();
+	HAL_SPI_TransmitReceive(&hspi2, &dummy, &data, 1, SPI_TIMEOUT);
+	DESELECT();
+	//softwareDelay(10);
 
 
   return data;
@@ -97,7 +103,7 @@ static uint8_t SD_ReadyWait(void)
   uint8_t res;
 
   /* 500ms 카운터 준비 */
-  Timer2 = 50;
+  Timer2 = 20;
   SPI_RxByte();
 
   do
@@ -171,7 +177,7 @@ static bool SD_RxDataBlock(BYTE *buff, UINT btr)
   uint8_t token;
 
   /* 100ms 타이머 */
-  Timer1 = 10;
+  Timer1 = 8;
 
   /* 응답 대기 */
   do
@@ -238,7 +244,8 @@ static bool SD_TxDataBlock(const BYTE *buff, BYTE token)
     }
 
     /* SPI 수신 버퍼 Clear */
-    while (SPI_RxByte() == 0);
+    uSD_CardCommunictionTimeout = 0;
+    while ((SPI_RxByte() == 0) && (uSD_CardCommunictionTimeout < 200));
   }
 
   if ((resp & 0x1F) == 0x05)
@@ -320,7 +327,7 @@ DSTATUS SD_disk_initialize(BYTE drv)
   if (SD_SendCmd(CMD0, 0) == 1)
   {
     /* 타이머 1초 설정 */
-    Timer1 = 100;
+    Timer1 = 50;
 
     /* SD 인터페이스 동작 조건 확인 */
     if (SD_SendCmd(CMD8, 0x1AA) == 1)

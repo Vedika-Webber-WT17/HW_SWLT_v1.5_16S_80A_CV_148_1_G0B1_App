@@ -8,6 +8,7 @@
 #include "bq769xx.h"
 #include "charge_termination_update.h"
 #include "state_update.h"
+#include "board_defines.h"
 
 /*It is read by @PendSV_Handler*/
 volatile Struct_Charge_Termination_Config chargeTerminationConfig = {
@@ -27,14 +28,17 @@ extern volatile Struct_BMS_CellVolt_And_Current cellVoltageAndCurrent;
 
 extern volatile int32_t controllerAccumulatedCharge;
 
+extern volatile Struct_BQ769xx_Faults BQ_Faults;
+extern volatile Struct_BMS_Present_State_Status BMS_PresentStateStatus;
+
 void checkAndUpdateChargeTerminationCondition(uint8_t *chargeTerminationStatus, uint8_t presentStateStatus, int32_t currentValue, int16_t minCellVolt,
 		Struct_Charge_Termination_Config chargeTerminationConfig, Struct_Charge_Termination_Accumulator * chargeTerminationAccumulator, int32_t loopSpeed)
 {
 	if(*chargeTerminationStatus == 0)
 	{
-		/*voltage and current based termination*/
-		if( (currentValue >= CHARGE_CURRENT_THRESHOLD) && (currentValue <= chargeTerminationConfig.ChargeCurrentTaperingThershold)
-			&& (minCellVolt >= chargeTerminationConfig.minCellThreshold) )
+		if(/*((currentValue >= CHARGE_CURRENT_THRESHOLD) && (currentValue <= chargeTerminationConfig.ChargeCurrentTaperingThershold)
+			&& (minCellVolt >= chargeTerminationConfig.minCellThreshold)) ||*/ (minCellVolt >= chargeTerminationConfig.minCellThreshold) &&
+			(BMS_PresentStateStatus.presentStateStatus == CHARGE_STATE) && ((BQ_Faults.COV_Fault == 1) || (BQ_Faults.POV_Fault == 1)))
 		{
 			chargeTerminationAccumulator->triggerDelayAccumulator += (chargeTerminationAccumulator->triggerDelayAccumulator == -1) ? 1 : loopSpeed;
 

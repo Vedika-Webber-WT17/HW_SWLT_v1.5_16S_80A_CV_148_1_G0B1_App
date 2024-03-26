@@ -86,3 +86,13 @@ HW:31, SW:3.2.0.6.S, CV:0.4.32.0.0
 11. NCU18XH103F60RB temperature sensor logic is implemented from MOSFET temperature sensor.
 12. Non-CAN charger fault logic is improvised.
 
+HW:31, SW:3.3.0.6.S, CV:0.4.33.0.0
+----------------------------------
+1. Firmware reference is taken from 0.4.32.0.0.
+2. COV or POV based charge termination is implemented.
+3. BMS internal CC-CV loop feature is enabled.
+4. BLE power through GPIO pin feature is implemented.
+5. IdleAfterCharge state to idle state timeout is reduced to 1 hour, to allow charging if capacity is reduced due to self discharge.
+6. In idle state balancing is allowed for 48 hours.
+7. uSD card timings are optimised to protect the BMS from restarting due to uSD communication.
+8. If the CV loop falls below 3 ampere, then BMS set lower request to 3 ampere. So that COV or POV can trigger.

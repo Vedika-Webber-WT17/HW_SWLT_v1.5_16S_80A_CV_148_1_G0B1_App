@@ -309,7 +309,7 @@ void update_BMS_ConfigurationThrough_CAN(void)
 		else if(configUpdateFrameIndex == 1)
 		{
 			/*Error handling*/
-			if( (tempUserConfig.COV_RecoveryDelay > 1800) || (tempUserConfig.COV_RecoveryDelay < 120) || (tempUserConfig.CUV_Threshold > 3400) || (tempUserConfig.CUV_Threshold < 2000) ||
+			if( (tempUserConfig.COV_RecoveryDelay > 1800) || (tempUserConfig.COV_RecoveryDelay < 1) || (tempUserConfig.CUV_Threshold > 3400) || (tempUserConfig.CUV_Threshold < 2000) ||
 					(tempUserConfig.CUV_TriggerDelay > 10) || (tempUserConfig.CUV_TriggerDelay < 1) || (tempUserConfig.CUV_RecoveryThreshold > 3500) || (tempUserConfig.CUV_RecoveryThreshold < 2000))
 	        {
 	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 0;
@@ -356,7 +356,7 @@ void update_BMS_ConfigurationThrough_CAN(void)
 		else if(configUpdateFrameIndex == 4)
 		{
 	        /*Error handling*/
-	        if( (tempUserConfig.OTM_Threshold > 92) || (tempUserConfig.OTM_Threshold < 50) || (tempUserConfig.OTM_RecoveryThreshold > 60) || (tempUserConfig.OTM_RecoveryThreshold < 30) ||
+	        if( (tempUserConfig.OTM_Threshold > 92) || (tempUserConfig.OTM_Threshold < 50) || (tempUserConfig.OTM_RecoveryThreshold > 85) || (tempUserConfig.OTM_RecoveryThreshold < 30) ||
 	            (tempUserConfig.OTM_TriggerDelay > 12) || (tempUserConfig.OTM_TriggerDelay < 1) || (tempUserConfig.UTC_Threshold > 25) || (tempUserConfig.UTC_Threshold < -20) ||
 	            (tempUserConfig.UTC_RecoveryThreshold > 30) || (tempUserConfig.UTC_RecoveryThreshold < -20) || (tempUserConfig.UTC_TriggerDelay > 240) || (tempUserConfig.UTC_TriggerDelay < 1) ||
 					(tempUserConfig.highTempFaultRecoveryThr > 70) || (tempUserConfig.highTempFaultRecoveryThr < 20) || (tempUserConfig.temperatureSensorMaxIgnore > 6) || (tempUserConfig.temperatureSensorMaxIgnore < 0))
@@ -849,7 +849,7 @@ static int16_t send_BMS_BroadcastMessageThrough_CAN(void)
 
 	CAN_Tx_Data[2] = BMS_PresentStateStatus.presentStateStatus;
 	CAN_Tx_Data[3] = chargeTerminationStatus;
-	CAN_Tx_Data[4] = BMS_PresentStateStatus.idleAfterChargeBalancingTimeoutStatus;
+	CAN_Tx_Data[4] = BMS_PresentStateStatus.idleBalancingTimeoutStatus;
 	CAN_Tx_Data[5] = read_BQ_SleepStateStatus;
 	CAN_Tx_Data[6] = 0;	/*Reserved for hand break*/
 	CAN_Tx_Data[7] = chargerDetectionFlag;
@@ -1145,7 +1145,7 @@ static int16_t send_BMS_ConfigurationThrough_CAN(void)
 
 int16_t charger_CAN_Communication(void)
 {
-	CAN_chargerSetVolatge = (activeCells.totalNumberOfCellsUsed * (chargeTerminationConfig.minCellThreshold + 50)) / 100;
+	CAN_chargerSetVolatge = CAN_CHGR_DEFAULT_SET_VOLTAGE;
 
 	if((chargerWakeUp == 0xAA) || (charger_ACK_Status == 0))
 	{
@@ -1198,16 +1198,19 @@ int16_t charger_CAN_Communication(void)
 			CAN_Tx_Data[2] = (20 >> 8) & 0xFF;
 			CAN_Tx_Data[3] = (20 & 0xFF);
 		}
-		else if(maxChargerCurrent == 0)
-		{
-			CAN_Tx_Data[2] = (CAN_CHGR_DEFAULT_SET_CURRENT >> 8) & 0xFF;
-			CAN_Tx_Data[3] = (CAN_CHGR_DEFAULT_SET_CURRENT & 0xFF);
-		}
 		else
 		{
 #if (CC_CV_LOOP_FEATURE == FEATURE_ENABLE)
-			CAN_Tx_Data[2] = (charger_CV_SetCurrent >> 8) & 0xFF;
-			CAN_Tx_Data[3] = (charger_CV_SetCurrent & 0xFF);
+			if(charger_CV_SetCurrent < 30)
+			{
+				CAN_Tx_Data[2] = (30 >> 8) & 0xFF;
+				CAN_Tx_Data[3] = (30 & 0xFF);
+			}
+			else
+			{
+				CAN_Tx_Data[2] = (charger_CV_SetCurrent >> 8) & 0xFF;
+				CAN_Tx_Data[3] = (charger_CV_SetCurrent & 0xFF);
+			}
 #else
 			CAN_Tx_Data[2] = (maxChargerCurrent >> 8) & 0xFF;
 			CAN_Tx_Data[3] = (maxChargerCurrent & 0xFF);
@@ -1217,7 +1220,7 @@ int16_t charger_CAN_Communication(void)
 		CAN_Tx_Data[4] = 0;
 		CAN_Tx_Data[5] = (chargeTerminationStatus == 1) ? 2 : (!BQ_ReedBack_CHGFET_Status);
 		CAN_Tx_Data[6] = (0 << 1) | (BQ_ReedBack_CHGFET_Status << 0);
-		CAN_Tx_Data[7] = (BQ_Faults.SUV_PF << 7) | (BQ_Faults.SCD_Fault << 6) | (BQ_Faults.OCD_Fault << 5) | (BQ_Faults.OCC_Fault << 4) | /*(BQ_Faults.PUV_Fault << 3) |*/  (BQ_Faults.POV_Fault << 2) | (BQ_Faults.UTC_Fault << 1) | (BQ_Faults.OTC_Fault << 0);
+		CAN_Tx_Data[7] = (BQ_Faults.SUV_PF << 7) | (BQ_Faults.SCD_Fault << 6) | (BQ_Faults.OCD_Fault << 5) | (BQ_Faults.OCC_Fault << 4) | /*(BQ_Faults.PUV_Fault << 3) | (BQ_Faults.POV_Fault << 2) |*/ (BQ_Faults.UTC_Fault << 1) | (BQ_Faults.OTC_Fault << 0);
 
 		TxHeader.Identifier = CHGR_REPEATED_DATA_EXTD_TX_ID;
 		HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);

@@ -59,8 +59,8 @@ void Error_Handler(void);
 /* Private defines -----------------------------------------------------------*/
 #define GPIO_OUT_1_Pin GPIO_PIN_0
 #define GPIO_OUT_1_GPIO_Port GPIOA
-#define IGNITION_2_Pin GPIO_PIN_1
-#define IGNITION_2_GPIO_Port GPIOA
+#define BLE_Power_Pin GPIO_PIN_1
+#define BLE_Power_GPIO_Port GPIOA
 #define INS_DETECT_IN_Pin GPIO_PIN_4
 #define INS_DETECT_IN_GPIO_Port GPIOA
 #define M_TS1_Pin GPIO_PIN_5

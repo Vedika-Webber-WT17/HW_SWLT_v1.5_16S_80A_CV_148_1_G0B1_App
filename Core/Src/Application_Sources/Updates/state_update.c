@@ -16,7 +16,7 @@ volatile Struct_BMS_Present_State_Config BMS_PresentStateConfig = {
 				.dischargeCurrentThreshold 						= DISCHARGE_CURRENT_THRESHOLD,
 				.idleAfterChargeToIdleBasedOnVoltThreshold		= IDLE_AFTR_CHG_TO_IDLE_VOLT_BASED_SWITCH,
 				.chargeToIdleStateTimeoutDelay					= CHG_TO_IDLE_WAIT_TIME,
-				.idleAfterChargeCellBalance_OFF_TimeoutDelay	= IDLE_AFTR_CHG_BALANCE_OFF_TIME,
+				.idleCellBalance_OFF_TimeoutDelay				= IDLE_BALANCE_OFF_TIME,
 				.idleAfterChargeToIdleBasedOnTimeDelay			= IDLE_AFTR_CHG_TO_IDLE_TIME_BASED_SWITCH
 
 };
@@ -27,7 +27,7 @@ static volatile Struct_BMS_Present_State_Accumulator BMS_PresentStateAccumulator
 				.chargeStateAccumulator								= -1,
 				.dischargeStateAccumulator							= -1,
 				.chargeToIdleStateTimeoutAccumulator				=  0,
-				.idleAfterChargeCellBalance_OFF_TimeoutAccumulator	=  0,
+				.idleCellBalance_OFF_TimeoutAccumulator				=  0,
 
 				.idleAfterChargeToIdleBasedOnTimeAccumulator 		= -1,
 
@@ -36,7 +36,7 @@ static volatile Struct_BMS_Present_State_Accumulator BMS_PresentStateAccumulator
 /*It is written by @BMS_PresentStateCheckAndUpdate, read by @terminalPrintFunction, @sevenSegment_LED_Print, @PendSV_Handler and @send_BMS_DataToClientThrough_CAN */
 volatile Struct_BMS_Present_State_Status BMS_PresentStateStatus = {
 		.presentStateStatus 					= IDLE_STATE,
-		.idleAfterChargeBalancingTimeoutStatus 	= TIMEOUT_NOT_TRIGGERED
+		.idleBalancingTimeoutStatus 			= TIMEOUT_NOT_TRIGGERED
 };
 
 /*It is written by @readFrom_EEPROM_AndUpdate_BMS_Config, read by @PendSV_Handler, @filterCellBalance, @balanceCellVoltage and @filterCellVoltage*/
@@ -116,26 +116,27 @@ void BMS_PresentStateCheckAndUpdate(int32_t currentValue, int16_t maxCellVoltage
 	{
 		BMS_PresentStateAccumulator.idleAfterChargeStateAccumulator = -1;
 	}
+	/*******************section for @IDLE_AFTER_CHG_SATE end**********************/
 
-	/*check the condition to turn OFF cell balance after BMS stay in @IDLE_AFTER_CHG state for @idleAfterChargeToIdleStateWait time.*/
-	if( (BMS_PresentStateStatus.presentStateStatus == IDLE_AFTER_CHG_STATE) && (BMS_PresentStateStatus.idleAfterChargeBalancingTimeoutStatus == TIMEOUT_NOT_TRIGGERED))
+	/*******************section for @IDLE_SATE balancing timeout start**********************/
+	/*check the condition to turn OFF cell balance after BMS stay in @IDLE_STATE state for @idleCellBalance_OFF_TimeoutDelay time.*/
+	if((BMS_PresentStateStatus.presentStateStatus == IDLE_STATE) && (BMS_PresentStateStatus.idleBalancingTimeoutStatus == TIMEOUT_NOT_TRIGGERED))
 	{
-		(BMS_PresentStateAccumulator.idleAfterChargeCellBalance_OFF_TimeoutAccumulator < BMS_PresentStateConfig.idleAfterChargeCellBalance_OFF_TimeoutDelay) ?
-			(BMS_PresentStateAccumulator.idleAfterChargeCellBalance_OFF_TimeoutAccumulator += loopSpeed) : BMS_PresentStateAccumulator.idleAfterChargeCellBalance_OFF_TimeoutAccumulator ;
+		(BMS_PresentStateAccumulator.idleCellBalance_OFF_TimeoutAccumulator < BMS_PresentStateConfig.idleCellBalance_OFF_TimeoutDelay) ?
+			(BMS_PresentStateAccumulator.idleCellBalance_OFF_TimeoutAccumulator += loopSpeed) : BMS_PresentStateAccumulator.idleCellBalance_OFF_TimeoutAccumulator ;
 
-		if(BMS_PresentStateAccumulator.idleAfterChargeCellBalance_OFF_TimeoutAccumulator >= BMS_PresentStateConfig.idleAfterChargeCellBalance_OFF_TimeoutDelay)
+		if(BMS_PresentStateAccumulator.idleCellBalance_OFF_TimeoutAccumulator >= BMS_PresentStateConfig.idleCellBalance_OFF_TimeoutDelay)
 		{
-			BMS_PresentStateStatus.idleAfterChargeBalancingTimeoutStatus = TIMEOUT_TRIGGERED_CELL_BALANCE_ON;
+			BMS_PresentStateStatus.idleBalancingTimeoutStatus = TIMEOUT_TRIGGERED_CELL_BALANCE_ON;
 
-			BMS_PresentStateAccumulator.idleAfterChargeCellBalance_OFF_TimeoutAccumulator = 0;
+			BMS_PresentStateAccumulator.idleCellBalance_OFF_TimeoutAccumulator = 0;
 		}
 	}
 	else
 	{
-		BMS_PresentStateAccumulator.idleAfterChargeCellBalance_OFF_TimeoutAccumulator = 0;
+		BMS_PresentStateAccumulator.idleCellBalance_OFF_TimeoutAccumulator = 0;
 	}
-	/*******************section for @IDLE_AFTER_CHG_SATE end**********************/
-
+	/*******************section for @IDLE_SATE balancing timeout end**********************/
 
 	/***********************section for @IDLE_SATE start*********************/
 	/*If the current neither reach charge current threshold nor discharge current threshold*/
@@ -216,8 +217,9 @@ void BMS_PresentStateCheckAndUpdate(int32_t currentValue, int16_t maxCellVoltage
 	{
 		stateChangeFlag = 0;
 
-		BMS_PresentStateStatus.idleAfterChargeBalancingTimeoutStatus = TIMEOUT_NOT_TRIGGERED;
+		BMS_PresentStateStatus.idleBalancingTimeoutStatus = TIMEOUT_NOT_TRIGGERED;
 
+#if 0
 		if( BMS_PresentStateStatus.presentStateStatus == IDLE_AFTER_CHG_STATE)
 		{
 			variablesReinitializePointer->cellBalanceConfigPointer->maxVoltThreshold 	= EEPROM_ChargeCellBalanceConfig.maxVoltThreshold + 50;
@@ -239,6 +241,7 @@ void BMS_PresentStateCheckAndUpdate(int32_t currentValue, int16_t maxCellVoltage
 		{
 			WEC_STD_Library_memset((uint8_t *)variablesReinitializePointer->cellBalanceStatusPointer, 0, (int32_t)sizeof(Struct_Cell_Balance_Status));
 		}
+#endif
 	}
 }
 
