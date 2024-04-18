@@ -110,21 +110,21 @@ FRESULT SD_Card_Initialize(void)
 	{
 		if(uSD_CardRetryAccumulator >= SD_CARD_RETRY_DELAY)
 		{
-#if 0
+			HAL_SPI_DeInit(&hspi2);
+			HAL_Delay(10);
+			HAL_SPI_Init(&hspi2);
+
 			/*If already SD card detected and removed runtime*/
 			if(USERPath[0] != 0)
 			{
 				FATFS_UnLinkDriver(USERPath);
 			}
 			FATFS_LinkDriver(&USER_Driver, USERPath);
-#endif
-			fresult = f_mount(NULL, "", 1);
-			softwareDelay(100);
-			WEC_STD_Library_memset(&fs, 0, sizeof(fs));
+
 		}
 		/*Force mount logical drive*/
 		fresult = f_mount(&fs, "", 0);
-		softwareDelay(2000);
+		softwareDelay(100);
 
 		uSD_CardRetryAccumulator = 0;
 	}

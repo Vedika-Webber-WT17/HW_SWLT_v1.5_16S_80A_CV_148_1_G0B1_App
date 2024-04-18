@@ -280,7 +280,7 @@ volatile uint8_t IWDG_RelodeStaus;
 volatile uint8_t BQ_FaultAlertTriggerStatus;
 
 static uint8_t COV_PreviousFault, POV_PreviousFault, OCC_PreviousFault, idleAfterChargeStatePreviousStatus;
-static uint8_t both_OFF_ControllerSide_BMS_FaultStatus = 0; /*This variable is used to turn OFF DSG MOSFET when charge related faults triggered, for 3000 mSec*/
+volatile uint8_t both_OFF_ControllerSide_BMS_FaultStatus = 0; /*This variable is used to turn OFF DSG MOSFET when charge related faults triggered, for 7000 mSec*/
 
 #if (ADC_SCAN_ALERT_FEATUERE == FEATURE_DISABLE)
 volatile uint8_t clearAlarmStatus = 0;	/*written by @PendSV_Handler @HAL_GPIO_EXTI_Falling_Callback, read by @PendSV_Handler*/
@@ -729,7 +729,9 @@ static void faultsUpdateTask()
     	POV_PreviousFault 						= BQ_Faults.POV_Fault;
     	OCC_PreviousFault						= BQ_Faults.OCC_Fault;
     	idleAfterChargeStatePreviousStatus		= BMS_PresentStateStatus.presentStateStatus;
+
     	both_OFF_ControllerSide_BMS_FaultStatus = 1;
+    	BQ_FaultAlertTriggerStatus = 1;
     }
     else
     {
@@ -751,7 +753,7 @@ static void outputControlUpdateTask()
     IgnitionKeyStatus = ((ignition_1_Status == 1) && (ignition_2_Status == 1)) ? 1 : 0;
 
     chargeRelatedFaultStatus = ((BQ_Faults.POV_Fault == 1) || (BQ_Faults.COV_Fault == 1) || (BQ_Faults.OTC_Fault == 1) ||
-    		(BQ_Faults.OTF_Fault == 1) || (BQ_Faults.UTF_Fault == 1) || (BQ_Faults.UTC_Fault == 1) || (BQ_Faults.OCC_Fault == 1) || (thermalRunawayStatus == 1) || (highTemperatureAlarmStatus == 1));
+    		(BQ_Faults.OTF_Fault == 1) || (BQ_Faults.UTF_Fault == 1) || (BQ_Faults.UTC_Fault == 1) || (BQ_Faults.OCC_Fault == 1) || (thermalRunawayStatus == 1) || (highTemperatureAlarmStatus == 1) || (BQ_Faults.reverseCurrentFault == 1));
     dischargeRelatedFaultStatus = ((BQ_Faults.PUV_Fault == 1) || (BQ_Faults.CUV_Fault == 1) || (BQ_Faults.OTD_Fault == 1) || (BQ_Faults.OTF_Fault == 1) ||
     		(BQ_Faults.UTF_Fault == 1) || (BQ_Faults.UTD_Fault == 1) || (BQ_Faults.OCD_Fault == 1) || (thermalRunawayStatus == 1)  || (highTemperatureAlarmStatus == 1) || (BQ_Faults.reverseCurrentFault == 1));
 
@@ -807,7 +809,7 @@ static void outputControlUpdateTask()
 			new_CHGFET_Status = DISABLE_FET;
 		}
 
-        if( ((bodyDiodeProtectionStatus.charge_FET_BodyDiodeProtectionStatus == 1) || (new_CHGFET_Status == ENABLE_FET)) || (regenerationCurrentAllowStatus == 1) )
+        if( ((bodyDiodeProtectionStatus.charge_FET_BodyDiodeProtectionStatus == 1) || (new_CHGFET_Status == ENABLE_FET)) || (regenerationCurrentAllowStatus == 1))
 		{
 			new_CHGFET_Status = ENABLE_FET;
 		}
@@ -825,7 +827,7 @@ static void outputControlUpdateTask()
 			new_DSGFET_Status = DISABLE_FET;
 		}
 		/*check ignition if key is turn ON, then switch ON the discharge MOSFET*/
-		if((bodyDiodeProtectionStatus.discharge_FET_BodyDiodeProtectionStatus == 1) || (new_DSGFET_Status == ENABLE_FET) || (chargeAllowStatus == 1) )
+		if((bodyDiodeProtectionStatus.discharge_FET_BodyDiodeProtectionStatus == 1) || (new_DSGFET_Status == ENABLE_FET) || (chargeAllowStatus == 1))
 		{
 			new_DSGFET_Status = ENABLE_FET;
 		}
@@ -836,12 +838,12 @@ static void outputControlUpdateTask()
 
 		if(both_OFF_ControllerSide_BMS_FaultStatus == 1)
 		{
-			BQ_FaultAlertTriggerStatus = 1;
+			/*BQ_FaultAlertTriggerStatus = 1;*/
 
 			new_DSGFET_Status = DISABLE_FET;
 			new_CHGFET_Status = DISABLE_FET;
 
-			both_OFF_ControllerSide_BMS_FaultStatus = 0;
+			/*both_OFF_ControllerSide_BMS_FaultStatus = 0;*/
 		}
 
 		if(new_CHGFET_Status != current_CHGFET_Status)

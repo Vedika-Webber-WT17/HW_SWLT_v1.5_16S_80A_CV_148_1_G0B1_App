@@ -18,16 +18,16 @@
 #include "bq769xx_data_memory_config_update.h"
 
 /*Macros for configuration update parameter start*/
-#define V_CELL_OFFSET					8			/*LFP = 8, NMC  = 10*/
+#define V_CELL_OFFSET					10			/*LFP = 8, NMC  = 10*/
 #define V_CELL_MODE						PRESENT_ACTIVE_CELLS
 #define PROTECTION_CONFIG				258			/*OCDL recovery:: 258,for open wire and 770, for current based recovery*/
 
-#define SHUTDWN_CELL_VOLTAGE			2500		/*LFP = 2450, NMC  = 2680*/
+#define SHUTDWN_CELL_VOLTAGE			2680		/*LFP = 2450, NMC  = 2680*/
 
 #define CUV_THRESHOLD					20
 #define CUV_REC_HYSTERESIS				2
 
-#define COV_THRESHOLD					75			/*LFP = 75, NMC  = 85*/
+#define COV_THRESHOLD					85			/*LFP = 75, NMC  = 85*/
 #define COV_REC_HYSTERESIS				1
 
 #define OCC_THRESHOLD					10
@@ -39,8 +39,8 @@
 #define OCD3_THRESHOLD					-6000
 #define OCD3_DELAY						20
 
-#define PERMANENT_FAIL_SUV_THR			1900		/*LFP = 1900, NMC  = 2000*/
-#define PERMANENT_FAIL_SOV_THR			3900		/*LFP = 3900, NMC  = 4400*/
+#define PERMANENT_FAIL_SUV_THR			2000		/*LFP = 1900, NMC  = 2000*/
+#define PERMANENT_FAIL_SOV_THR			4400		/*LFP = 3900, NMC  = 4400*/
 
 /*Macros for configuration update parameter end*/
 

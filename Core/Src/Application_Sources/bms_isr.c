@@ -534,6 +534,8 @@ volatile int32_t uSD_CardCommunictionTimeout = 0;
 /*SD Card related variable section end*/
 #endif /*MICRO_SD_CARD_FEATURE_STATUS*/
 
+extern volatile uint8_t both_OFF_ControllerSide_BMS_FaultStatus;
+
 void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 {
 	if(htim->Instance == TIM2)	/*2 mSec time interval continuous timer*/
@@ -593,6 +595,8 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 				BQ_FaultAlertTriggerStatus = 0;
 				BQ_FaultAlertRecoveryAccumulator = -1;
 
+				both_OFF_ControllerSide_BMS_FaultStatus = 0;
+
 				if( (dischargeRelatedFaultStatus != 1) && (IgnitionKeyStatus == 1) && (BQ_FaultAlertTriggerStatus == 0))
 				{
 					new_DSGFET_Status = ENABLE_FET;
@@ -602,7 +606,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 					new_DSGFET_Status = DISABLE_FET;
 				}
 				/*check ignition if key is turn ON, then switch ON the discharge MOSFET*/
-				if((bodyDiodeProtectionStatus.discharge_FET_BodyDiodeProtectionStatus == 1) || (new_DSGFET_Status == ENABLE_FET) || (chargeAllowStatus == 1) )
+				if((bodyDiodeProtectionStatus.discharge_FET_BodyDiodeProtectionStatus == 1) || (new_DSGFET_Status == ENABLE_FET) || (chargeAllowStatus == 1))
 				{
 					new_DSGFET_Status = ENABLE_FET;
 				}

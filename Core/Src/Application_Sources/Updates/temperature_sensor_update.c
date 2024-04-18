@@ -222,7 +222,8 @@ void temperatureSensorFailureWarningAndValueCompensation(int16_t temperatureArra
 		/*If warning is not triggered, then code below will find & trigger the warning*/
 		if(((BMS_WarningFalg >> counter) & 0x01) == 0)
 		{
-			if((temperatureArray[counter] <= FAILURE_SENSOR_ABSOLUTE_VALUE) || (tmperatureFluctuationAccumulatorBuffer[counter] >= FAILURE_SENSOR_NEGATIVE_FLUCTUATION_ACCM_THR))
+			if((temperatureArray[counter] <= FAILURE_SENSOR_ABSOLUTE_MIN_VALUE) || (temperatureArray[counter] >= FAILURE_SENSOR_ABSOLUTE_MAX_VALUE) ||
+																	(tmperatureFluctuationAccumulatorBuffer[counter] >= FAILURE_SENSOR_NEGATIVE_FLUCTUATION_ACCM_THR))
 			{
 				temperatureSensorWarningTriggerAaccumulator[counter] += (temperatureSensorWarningTriggerAaccumulator[counter] == -1) ? 1 : loopSpeed;
 
@@ -271,7 +272,8 @@ void temperatureSensorFailureWarningAndValueCompensation(int16_t temperatureArra
 	WorkingSensorCounter = 0;
 	for(volatile uint8_t counter = 0; counter < (TOTAL_TEMP_SENSOR - 1)/*As one sensor is used for MOSFET*/; counter ++)
 	{
-        if((((BMS_WarningFalg >> counter) & 0x01) == 0) && (temperatureArray[counter] > FAILURE_SENSOR_ABSOLUTE_VALUE))
+		if((((BMS_WarningFalg >> counter) & 0x01) == 0) && (temperatureArray[counter] > FAILURE_SENSOR_ABSOLUTE_MIN_VALUE) &&
+								        		(temperatureArray[counter] < FAILURE_SENSOR_ABSOLUTE_MAX_VALUE))
 		{
 		    WorkingSensorCounter++;
 			averageCellTemp += temperatureArray[counter];
@@ -307,7 +309,7 @@ void temperatureSensorFailureWarningAndValueCompensation(int16_t temperatureArra
 
 	if(((BMS_WarningFalg >> 6) & 0x01) == 0)
 	{
-		if((temperatureInCelsius->BQ_TS3_Temp <= FAILURE_SENSOR_ABSOLUTE_VALUE))
+		if((temperatureInCelsius->BQ_TS3_Temp <= FAILURE_SENSOR_ABSOLUTE_MIN_VALUE) || (temperatureInCelsius->BQ_TS3_Temp >= FAILURE_SENSOR_ABSOLUTE_MAX_VALUE))
 		{
 			MOSFET_TemperatureSensorWarningTriggerAaccumulator += (MOSFET_TemperatureSensorWarningTriggerAaccumulator == -1) ? 1 : loopSpeed;
 
