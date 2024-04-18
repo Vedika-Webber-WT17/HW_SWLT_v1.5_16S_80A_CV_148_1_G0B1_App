@@ -9,7 +9,7 @@
 volatile Struct_CV_Config CV_MaxCellControlLoopConfig =
 {
     .CV_SetVoltage      = CV_SET_VOLTAGE_AT_MAX_CELL,
-    .chargerMaxCurrent  = CHARGER_DEFAULT_MAX_CURRENT,
+    .chargerMaxCurrent  = (CAN_CHGR_DEFAULT_SET_CURRENT * 100),
     .constant_KI        = KI_CONSTANT,
     .constant_KP        = KP_CONSTANT
 };
@@ -21,7 +21,7 @@ volatile Struct_CV_RuntimeParameter CV_MaxCellControlLoopRuntimeParameter = {0};
 volatile Struct_CV_Config CV_MinCellControlLoopConfig =
 {
     .CV_SetVoltage      = CV_SET_VOLTAGE_AT_MIN_CELL,
-    .chargerMaxCurrent  = CHARGER_DEFAULT_MAX_CURRENT,
+    .chargerMaxCurrent  = (CAN_CHGR_DEFAULT_SET_CURRENT * 100),
     .constant_KI        = KI_CONSTANT,
     .constant_KP        = KP_CONSTANT
 };
@@ -37,7 +37,7 @@ int32_t CAN_Charger_CV_ControlLoopAnalyze(int32_t presentVoltage, Struct_CV_Conf
 
 	float loopFrequency = (float)1000 / loopSpeed; /*Conversion of time to frequency*/
 
-	CV_ControlLoopConfig.chargerMaxCurrent = (maxChargerCurrent == 0) ? CHARGER_DEFAULT_MAX_CURRENT : (maxChargerCurrent * 100);
+	CV_ControlLoopConfig.chargerMaxCurrent = (maxChargerCurrent == 0) ? (CAN_CHGR_DEFAULT_SET_CURRENT * 100) : (maxChargerCurrent * 100);
 
     CV_ControlLoopRuntimeParameter->error = CV_ControlLoopConfig.CV_SetVoltage - presentVoltage;
 

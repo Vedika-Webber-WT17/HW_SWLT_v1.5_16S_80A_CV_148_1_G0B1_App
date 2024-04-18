@@ -96,3 +96,9 @@ HW:31, SW:3.3.0.6.S, CV:0.4.33.0.0
 6. In idle state balancing is allowed for 48 hours.
 7. uSD card timings are optimised to protect the BMS from restarting due to uSD communication.
 8. If the CV loop falls below 3 ampere, then BMS set lower request to 3 ampere. So that COV or POV can trigger.
+
+HW:31, SW:3.4.0.6.S, CV:0.4.34.0.0
+----------------------------------
+1. Firmware reference is taken from 0.4.34.0.0.
+2. If any cell or MOSFET temeprature value is <= -15 degree or >= 127 degree, then that sensor is considered as failure sensor.
+3. SD card communication retry feature is enabled.
