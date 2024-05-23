@@ -102,3 +102,8 @@ HW:31, SW:3.4.0.6.S, CV:0.4.34.0.0
 1. Firmware reference is taken from 0.4.34.0.0.
 2. If any cell or MOSFET temeprature value is <= -15 degree or >= 127 degree, then that sensor is considered as failure sensor.
 3. SD card communication retry feature is enabled.
+
+HW:31, SW:4.0.0.6.S, CV:0.4.35.0.0
+----------------------------------
+1. Firmware reference is taken from 0.4.34.0.0.
+2. EEPROM feature is implemented.

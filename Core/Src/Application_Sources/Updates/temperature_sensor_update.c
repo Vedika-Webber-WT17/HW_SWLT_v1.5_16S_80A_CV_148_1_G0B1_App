@@ -147,6 +147,7 @@ static Struct_Fault_Accumulators UTD_faultDelayAccumulator =
 /*Written by @read_BQ_TemperatureAndUpdateFaults and read by @read_BQ_TemperatureAndUpdateFaults, @ampere_SOP, @send_BMS_DataToClientThrough_CAN,
  * @permanentFailAndSafetyStatus_LED_And_Buzzer_Indication, @sendRuntimeDataToSerialMonitor, @task_Handler, @analyzeThermalRunaway*/
 volatile int16_t maxCellTemperature = 0, minCellTemperature = 0;
+volatile uint8_t maxCellTempIndex, minCellTempIndex;
 volatile int16_t secondMaxCellTemperature;
 static int16_t temperatureSecondMaxArray[TOTAL_TEMP_SENSOR];
 
@@ -564,16 +565,20 @@ static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * 
 		{
 			maxCellTemperature = temperatureArray[counter];
 			minCellTemperature	= temperatureArray[counter];
+			maxCellTempIndex = 0;
+			minCellTempIndex = 0;
 		}
 		else
 		{
 			if(temperatureArray[counter] > maxCellTemperature)
 			{
 				maxCellTemperature	= temperatureArray[counter];
+				maxCellTempIndex = counter;
 			}
 			if(temperatureArray[counter] < minCellTemperature)
 			{
 				minCellTemperature	= temperatureArray[counter];
+				minCellTempIndex = counter;
 			}
 		}
 	}

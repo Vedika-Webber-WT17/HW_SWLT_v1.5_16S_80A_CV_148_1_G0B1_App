@@ -9,6 +9,7 @@
 #include "main.h"
 #include "bms_config.h"
 #include "fault_and_recovery.h"
+#include "peripherals.h"
 
 #include "state_update.h"
 #include "cellbalancing_update.h"
@@ -19,6 +20,7 @@
 #include "can_charger_cv_control_loop_update.h"
 #include "eeprom_update.h"
 #include "bq769xx_data_memory_config_update.h"
+#include "m95p32_eeprom_update.h"
 
 #if (CAN_PROTOCOL_FEATURE_STATUS == FEATURE_ENABLE)
 
@@ -184,6 +186,8 @@ extern volatile uint8_t current_DSGFET_Status;
 extern volatile uint8_t userExitConfigUpdateModeRequest;
 
 extern volatile uint16_t SOH_DropPercentage;
+
+extern volatile Struct_M95P32_EEPROM_MetaData M95P32_EEPROM_MetaData;
 /**********extern symbol section end**********/
 
 static int32_t configurationUpdateDelayAccumulator = -1;
@@ -825,7 +829,7 @@ static int16_t send_BMS_BroadcastMessageThrough_CAN(void)
 #if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
 			CAN_Tx_Data[0] = config_File.SD_CardStatus;
 #else
-			CAN_Tx_Data[0] = 1;
+			CAN_Tx_Data[0] = !M95P32_EEPROM_MetaData.EEPROM_ConnectionStatus;
 #endif /*MICRO_SD_CARD_FEATURE_STATUS*/
 	CAN_Tx_Data[1] = chargerConnectionStatus;
 	CAN_Tx_Data[2] = (serialPrintBalanceStatus & 0xFF); 			/*C0 to C7*/

@@ -18,6 +18,7 @@
 #include "user_command_process_update.h"
 #include "sd_card_update.h"
 #include "eeprom_update.h"
+#include "m95p32_eeprom_data_retrieve_update.h"
 
 #define UART_RX_BUFFER_SIZE			40
 
@@ -94,6 +95,14 @@ extern volatile int32_t uSD_CardDataRetrieveTimeoutAccumulator;
 /*uSD Card data retrieve section end*/
 #endif /*MICRO_SD_CARD_FEATURE_STATUS*/
 
+#if (M95P32_EEPROM_FEATURE_STATUS == FEATURE_ENABLE)
+/*EEPROM data retrieve section start*/
+extern volatile Struct_EEPROM_Status EEPROM_MasterStatus;
+extern volatile uint8_t EEPROM_DataRetrievRequestStatus;
+extern volatile int32_t EEPROM_DataRetrieveTimeoutAccumulator;
+/*EEPROM data retrieve section end*/
+#endif /*M95P32_EEPROM_FEATURE_STATUS*/
+
 extern volatile Struct_EEPROM_User_Config_Data tempUserConfig;
 extern volatile Struct_CAN_Based_ConfigUpdate CAN_Based_ConfigUpdate;
 
@@ -111,6 +120,9 @@ volatile uint8_t ignition_1_Status = 0;   /*Ignition switch connected to on-boar
 /*written by @ HAL_TIM_PeriodElapsedCallback and read by @HAL_TIM_PeriodElapsedCallback, @checkAndUpdate_MOSFET_InitialStatus*/
 volatile uint8_t ignition_2_Status = 0;   /*Ignition switch connected to OLED display*/
 
+volatile uint8_t userConfig_EraseStatus;
+
+volatile uint8_t M95P32_EEPROM_EraseStatus;
 volatile uint8_t userConfig_EraseStatus;
 
 void HAL_FDCAN_ErrorCallback(FDCAN_HandleTypeDef *hfdcan)
@@ -252,6 +264,22 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 #endif /*MICRO_SD_CARD_FEATURE_STATUS*/
 	/*******uSD card data Retrieval functionality section end*******/
 
+	/*******EEPROM data Retrieval functionality section start*******/
+#if (M95P32_EEPROM_FEATURE_STATUS == FEATURE_ENABLE)
+	if(RxHeader.Identifier == EEPROM_SLAVE_STATUS_ID)
+	{
+		EEPROM_MasterStatus.connectionStatus 		= RxData[0];
+		EEPROM_MasterStatus.frameAckStatus			= RxData[1];
+		EEPROM_MasterStatus.dataStatus				= RxData[2];
+		EEPROM_MasterStatus.days					= RxData[3];
+		EEPROM_MasterStatus.totalFileSize			= ((uint16_t)RxData[5] << 8) | RxData[4];
+		EEPROM_MasterStatus.transferedFileSize		= ((uint16_t)RxData[7] << 8) | RxData[6];
+
+		EEPROM_DataRetrievRequestStatus = 1;
+		EEPROM_DataRetrieveTimeoutAccumulator = 0;
+	}
+#endif /*M95P32_EEPROM_FEATURE_STATUS*/
+	/*******EEPROM data Retrieval functionality section end*******/
 
 	/*****************Configuration update section start*****************/
 	if(CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 1)
@@ -643,6 +671,15 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 	    }
 	    /******uSD Card Data Retrieve section end******/
 #endif /*MICRO_SD_CARD_FEATURE_STATUS*/
+
+#if(M95P32_EEPROM_FEATURE_STATUS == FEATURE_ENABLE)
+	    /******EEPROM Data Retrieve section start******/
+	    if(EEPROM_DataRetrievRequestStatus == 1)
+	    {
+	    	EEPROM_DataRetrieveTimeoutAccumulator += 100;
+	    }
+	    /******EEPROM Data Retrieve section end******/
+#endif/*M95P32_EEPROM_FEATURE_STATUS*/
 
 		/******CAN charger frame transmit allow section start******/
 		if(charger_ACK_Status == 0)

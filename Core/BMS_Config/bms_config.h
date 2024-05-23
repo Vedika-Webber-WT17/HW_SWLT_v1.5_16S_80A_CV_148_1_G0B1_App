@@ -12,15 +12,15 @@
 /******************BMS Version Info******************/
 #define BMS_HW_VERSION							31				/*2 Byte*/
 
-#define BMS_SW_VERSION_MAJOR					3				/*1 Byte*/
-#define BMS_SW_VERSION_MINOR					4				/*1 Byte*/
+#define BMS_SW_VERSION_MAJOR					4				/*1 Byte*/
+#define BMS_SW_VERSION_MINOR					0				/*1 Byte*/
 #define BMS_SW_VERSION_PATCH					0				/*2 Byte*/	/*Bug Fix Count*/
 #define BMS_SW_VERSION_FEATURE					6				/*1 Byte*/
 #define BMS_SW_VERSION_STATUS					'S'				/*1 Byte*/	/*s: Stable, D: Developing Stage*/
 
 #define CLIENT_UNQ_NUMBER						0U 								/*2 Byte, Each client has a unique number assigned by Webber*/
 #define BMS_SERIES								4U 								/*1 Byte*/
-#define BMS_SOFTWARE_UPDATE						34U								/*2 Byte*/
+#define BMS_SOFTWARE_UPDATE						35U								/*2 Byte*/
 #define BMS_CONFIG_MODIFY_COUNT					0U 								/*1 Byte*/
 #define BMS_FIRMWARE_MINOR_UPDATE				0U								/*1 Byte*/
 
@@ -158,7 +158,8 @@
 #define ADC_SCAN_ALERT_FEATUERE					FEATURE_DISABLE
 #define BODY_DIODE_FEATURE_STATUS             	FEATURE_ENABLE
 #define	CAN_PROTOCOL_FEATURE_STATUS             FEATURE_ENABLE
-#define MICRO_SD_CARD_FEATURE_STATUS			FEATURE_ENABLE
+#define MICRO_SD_CARD_FEATURE_STATUS			FEATURE_DISABLE
+#define M95P32_EEPROM_FEATURE_STATUS			FEATURE_ENABLE
 #define OLED_DISPLAY_FEATURE_STATUS             FEATURE_DISABLE
 #define SOP_TABLE_FEATURE_STATUS				FEATURE_DISABLE
 #define WEBBER_MATLAB_SERIAL_APP				FEATURE_ENABLE
@@ -224,10 +225,12 @@
 /*******************Both FET turn OFF during alert related macros*********************/
 #define ALERT_BASED_FAULT_RECOVERY_DELAY		7000							/*In mSec*/
 
-/*****************SD Card related Macros***************/
+/*****************SD Card & EEPROM related Macros***************/
 /*#define SD_CARD_UPDATE_LOOP_SPEED				1000*/	/*In mSec*/
 #define SD_CARD_BACKUP_TOTAL_DAYS				60		/*In days*/
 #define SD_CARD_RETRY_DELAY						120000	/*In mSec*/
+
+#define M95P32_EEPROM_DATA_UPDATE_INTERVAL		90000	/*In mSec*/
 
 /*****************Temperature sensor Macros******************/
 #define TOTAL_TEMP_SENSOR						7								/*number*/

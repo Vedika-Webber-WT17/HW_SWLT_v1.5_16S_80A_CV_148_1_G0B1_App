@@ -76,3 +76,6 @@ HW:31, SW:3.4.0.6.S, CV:0.4.34.0.0
 1. Configuration is changed from LFP to NMC.
 2. BLE restart time is changed to 3 hours.
 3. Both MOSFET OFF logic bug is resolved (some times due to change in current polarity, this was unable to turn OFF both MOSFET, as body diode was triggered).
+
+HW:31, SW:4.0.0.6.S, CV:0.4.35.0.0
+----------------------------------
