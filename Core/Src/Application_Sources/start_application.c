@@ -37,6 +37,8 @@
 #include "charge_allow_update.h"
 #include "sd_card_data_retrieve_update.h"
 #include "temperature_sensor_update.h"
+#include "m95p32_eeprom_update.h"
+#include "m95p32_eeprom_data_retrieve_update.h"
 
 /*written by @checkAndUpdate_MOSFET_InitialStatus, @readFrom_EEPROM_AndUpdate_BMS_Config and read by @readFrom_EEPROM_AndUpdate_BMS_Config, @send_BMS_DataToClientThrough_CAN, @terminalPrintFunction*/
 volatile uint16_t BMS_RestartCounter = 0;
@@ -250,6 +252,7 @@ volatile uint16_t serialPrintBalanceStatus;
 /* variables below written by @PendSV_Handler, read by @PendSV_Handler, @terminalPrintFunction, @send_BMS_DataToClientThrough_CAN*/
 volatile int16_t maxCellVoltage, minCellVoltage, cellVoltDifference;
 volatile int32_t averageCellVoltage = 0;
+volatile uint8_t maxCellVoltageIndex, minCellVoltageIndex;
 
 /*written by @PendSV_Handler, and read by @sendRuntimeDataToSerialMonitor, @PendSV_Handler, @send_BMS_DataToClientThrough_CAN*/
 volatile float filteredCurrentValue = 0;
@@ -417,6 +420,8 @@ int16_t start_BMS(void)
     SF_LED_Set();
     config_File.SD_CardStatus = SD_Card_Initialize();
     SF_LED_Clear();
+#elif (M95P32_EEPROM_FEATURE_STATUS == FEATURE_ENABLE)
+    M95P32_EEPROM_Initial_Setup();
 #endif /*MICRO_SD_CARD_FEATURE_STATUS*/
 
     allowPendSV_TriggerStatus = 1;
@@ -427,6 +432,10 @@ int16_t start_BMS(void)
 	{
 #if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
 		uSD_CardDataRequestHandle();
+#endif
+
+#if (M95P32_EEPROM_FEATURE_STATUS == FEATURE_ENABLE)
+		EEPROM_DataRequestHandle();
 #endif
 
 		userCommandProcess();
@@ -489,16 +498,20 @@ static void cellVoltAndCurrentUpdateTask(void)
 				/*store first time of every loop 1st cell voltage to take a reference voltage to compare inside the loop*/
 				maxCellVoltage = cellVoltageAndCurrent.cellVoltage[0];
 				minCellVoltage = cellVoltageAndCurrent.cellVoltage[0];
+				maxCellVoltageIndex = 0;
+				minCellVoltageIndex = 0;
 			}
 			else
 			{
 				if(maxCellVoltage < cellVoltageAndCurrent.cellVoltage[counter])
 				{
 					maxCellVoltage = cellVoltageAndCurrent.cellVoltage[counter];
+					maxCellVoltageIndex = counter;
 				}
 				if(minCellVoltage > cellVoltageAndCurrent.cellVoltage[counter])
 				{
 					minCellVoltage = cellVoltageAndCurrent.cellVoltage[counter];
+					minCellVoltageIndex = counter;
 				}
 			}
 		}
@@ -886,6 +899,10 @@ static void serialCommunicationUpdateTask()
 		terminalPrintDelayAccumulator = terminalPrintDelayThreshold;
 	}
 	terminalPrintDelayAccumulator -= BMS_LoopSpeed;
+
+#if (M95P32_EEPROM_FEATURE_STATUS == FEATURE_ENABLE)
+		analyzeAndUpdateDataTo_M95P32_EEPROM(BMS_LoopSpeed);
+#endif /*M95P32_EEPROM_FEATURE_STATUS*/
 
     /*I2C error handling section start*/
     if(HAL_I2C_GetError(&hi2c1) == HAL_I2C_STATE_ERROR)

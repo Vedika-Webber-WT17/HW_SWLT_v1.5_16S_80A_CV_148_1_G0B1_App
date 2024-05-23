@@ -89,6 +89,9 @@ DSTATUS USER_initialize (
 
 #if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
     return SD_disk_initialize(pdrv);
+#else
+	Stat = STA_NOINIT;
+    return Stat;
 #endif /*MICRO_SD_CARD_FEATURE_STATUS*/
   /* USER CODE END INIT */
 }
@@ -110,6 +113,9 @@ DSTATUS USER_status (
 
 #if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
     return SD_disk_status(pdrv);
+#else
+	Stat = STA_NOINIT;
+    return Stat;
 #endif /*MICRO_SD_CARD_FEATURE_STATUS*/
   /* USER CODE END STATUS */
 }
@@ -136,6 +142,8 @@ DRESULT USER_read (
 
 #if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
     return SD_disk_read(pdrv, buff, sector, count);
+#else
+    return RES_OK;
 #endif /*MICRO_SD_CARD_FEATURE_STATUS*/
   /* USER CODE END READ */
 }
@@ -164,6 +172,8 @@ DRESULT USER_write (
 
 #if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
     return SD_disk_write(pdrv, buff, sector, count);
+#else
+    return RES_OK;
 #endif /*MICRO_SD_CARD_FEATURE_STATUS*/
   /* USER CODE END WRITE */
 }
@@ -191,6 +201,9 @@ DRESULT USER_ioctl (
 
 #if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
     return SD_disk_ioctl(pdrv, cmd, buff);
+#else
+    DRESULT res = RES_ERROR;
+    return res;
 #endif /*MICRO_SD_CARD_FEATURE_STATUS*/
   /* USER CODE END IOCTL */
 }

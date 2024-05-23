@@ -50,6 +50,12 @@
 #define HEART_BEAT_ON()     	HEART_BEAT_LED_Set()
 #define HEART_BEAT_OFF()    	HEART_BEAT_LED_Clear()
 
+#define EEPROM_WP_Set()			HAL_GPIO_WritePin(EEPROM_WP_GPIO_Port, EEPROM_WP_Pin, GPIO_PIN_SET)
+#define EEPROM_WP_Clear()		HAL_GPIO_WritePin(EEPROM_WP_GPIO_Port, EEPROM_WP_Pin, GPIO_PIN_RESET)
+
+#define EEPROM_HOLD_Set()		HAL_GPIO_WritePin(EEPROM_HOLD_GPIO_Port, EEPROM_HOLD_Pin, GPIO_PIN_SET)
+#define EEPROM_HOLD_Clear()		HAL_GPIO_WritePin(EEPROM_HOLD_GPIO_Port, EEPROM_HOLD_Pin, GPIO_PIN_RESET)
+
 #define USART_TRANSMIT(handler, txBuffer, len, delay) 	(HAL_UART_Transmit(handler, txBuffer, len, delay))
 #define USART_RECEIVE_IT(handler, rxBuffer, len)		(HAL_UART_Receive_IT(handler, rxBuffer, len))
 

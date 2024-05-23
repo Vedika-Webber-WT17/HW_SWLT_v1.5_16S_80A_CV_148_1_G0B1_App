@@ -19,6 +19,7 @@
 #include "state_update.h"
 #include "charge_termination_update.h"
 #include "sd_card_update.h"
+#include "m95p32_eeprom_update.h"
 
 extern UART_HandleTypeDef huart2;
 
@@ -63,7 +64,9 @@ extern volatile uint8_t current_DSGFET_Status;
 
 extern volatile uint8_t BQ_ReedBack_CHGFET_Status, BQ_ReedBack_DSGFET_Status;
 
+#if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
 extern volatile Struct_Config_File config_File;
+#endif /*MICRO_SD_CARD_FEATURE_STATUS*/
 
 static uint8_t configUpdateSubFunctionCodeStatus[USER_COMMAND_CONFIG_UPDATE_SUB_FUNCTION_NUMBER + 1] = {0};
 static uint8_t configUpdateSubFunctionCodeCounter = 0;
@@ -932,6 +935,8 @@ extern volatile int16_t secondMaxCellTemperature;
 extern volatile int16_t serialPrintCellVoltages[];
 extern volatile uint16_t serialPrintBalanceStatus;
 
+extern volatile Struct_M95P32_EEPROM_MetaData M95P32_EEPROM_MetaData;
+
 int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 {
 	if(configSerialTransferStatus == 1)
@@ -1293,7 +1298,7 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 	#if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
 		USART_Command_TX_Buffer[8] = config_File.SD_CardStatus;
 	#else
-		USART_Command_TX_Buffer[8] = 1;
+		USART_Command_TX_Buffer[8] = !M95P32_EEPROM_MetaData.EEPROM_ConnectionStatus;
 	#endif
 
 		USART_Command_TX_Buffer[9] 	= '+';
