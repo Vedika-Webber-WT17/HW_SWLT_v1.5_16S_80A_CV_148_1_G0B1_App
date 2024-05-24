@@ -20,7 +20,6 @@
 
 #define BQ_RST_IN_Get()			HAL_GPIO_ReadPin(BQ_RST_IN_GPIO_Port, BQ_RST_IN_Pin)
 #define IGNITION_1_Get()		HAL_GPIO_ReadPin(IGNITION_1_GPIO_Port, IGNITION_1_Pin)
-//#define IGNITION_2_Get()		HAL_GPIO_ReadPin(IGNITION_2_GPIO_Port, IGNITION_2_Pin)
 #define CHG_DETECT_Get()		HAL_GPIO_ReadPin(CHG_DETECT_GPIO_Port, CHG_DETECT_Pin)
 
 #define BQ_RST_SHTDWN_Set()		HAL_GPIO_WritePin(BQ_RST_SHTDWN_GPIO_Port, BQ_RST_SHTDWN_Pin, GPIO_PIN_SET)
@@ -55,6 +54,12 @@
 
 #define EEPROM_HOLD_Set()		HAL_GPIO_WritePin(EEPROM_HOLD_GPIO_Port, EEPROM_HOLD_Pin, GPIO_PIN_SET)
 #define EEPROM_HOLD_Clear()		HAL_GPIO_WritePin(EEPROM_HOLD_GPIO_Port, EEPROM_HOLD_Pin, GPIO_PIN_RESET)
+
+#define LDO_POWER_ON()			HAL_GPIO_WritePin(LDO_Control_GPIO_Port, LDO_Control_Pin, GPIO_PIN_SET)
+#define LDO_POWER_OFF()			HAL_GPIO_WritePin(LDO_Control_GPIO_Port, LDO_Control_Pin, GPIO_PIN_RESET)
+
+#define EXTERNAL_SUPPLY_ON()	HAL_GPIO_WritePin(EXT_12V_5V_Control_GPIO_Port, EXT_12V_5V_Control_Pin, GPIO_PIN_SET)
+#define EXTERNAL_SUPPLY_OFF()	HAL_GPIO_WritePin(EXT_12V_5V_Control_GPIO_Port, EXT_12V_5V_Control_Pin, GPIO_PIN_RESET)
 
 #define USART_TRANSMIT(handler, txBuffer, len, delay) 	(HAL_UART_Transmit(handler, txBuffer, len, delay))
 #define USART_RECEIVE_IT(handler, rxBuffer, len)		(HAL_UART_Receive_IT(handler, rxBuffer, len))

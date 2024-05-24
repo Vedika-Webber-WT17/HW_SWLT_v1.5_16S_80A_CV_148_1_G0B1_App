@@ -319,8 +319,10 @@ static void verify_M9532_EEPROM_Communication(int32_t loopSpeed)
 
 		HAL_SPI_DeInit(&hspi2);
 		EEPROM_HOLD_Clear();
+		LDO_POWER_OFF();
 		HAL_Delay(10);
 		HAL_SPI_Init(&hspi2);
+		LDO_POWER_ON();
 		EEPROM_HOLD_Set();
 	}
 

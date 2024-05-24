@@ -110,9 +110,11 @@ FRESULT SD_Card_Initialize(void)
 	{
 		if(uSD_CardRetryAccumulator >= SD_CARD_RETRY_DELAY)
 		{
+			LDO_POWER_OFF();
 			HAL_SPI_DeInit(&hspi2);
-			HAL_Delay(10);
+			HAL_Delay(50);
 			HAL_SPI_Init(&hspi2);
+			LDO_POWER_ON();
 
 			/*If already SD card detected and removed runtime*/
 			if(USERPath[0] != 0)

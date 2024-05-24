@@ -69,6 +69,8 @@ void Error_Handler(void);
 #define M_TS2_GPIO_Port GPIOA
 #define M_TS3_Pin GPIO_PIN_7
 #define M_TS3_GPIO_Port GPIOA
+#define TL_Ref_Volt_Pin GPIO_PIN_2
+#define TL_Ref_Volt_GPIO_Port GPIOB
 #define BUZZER_Pin GPIO_PIN_10
 #define BUZZER_GPIO_Port GPIOB
 #define CHG_DETECT_Pin GPIO_PIN_11
@@ -89,6 +91,8 @@ void Error_Handler(void);
 #define INS_DETECT_S2_GPIO_Port GPIOA
 #define INS_DETECT_S1_Pin GPIO_PIN_11
 #define INS_DETECT_S1_GPIO_Port GPIOA
+#define LDO_Control_Pin GPIO_PIN_12
+#define LDO_Control_GPIO_Port GPIOA
 #define BQ_RST_SHTDWN_Pin GPIO_PIN_15
 #define BQ_RST_SHTDWN_GPIO_Port GPIOA
 #define DFETOFF_Pin GPIO_PIN_0
@@ -99,6 +103,8 @@ void Error_Handler(void);
 #define SF_LED_GPIO_Port GPIOB
 #define HEART_BEAT_LED_Pin GPIO_PIN_5
 #define HEART_BEAT_LED_GPIO_Port GPIOB
+#define EXT_12V_5V_Control_Pin GPIO_PIN_6
+#define EXT_12V_5V_Control_GPIO_Port GPIOB
 #define ALERT_Pin GPIO_PIN_9
 #define ALERT_GPIO_Port GPIOB
 #define ALERT_EXTI_IRQn EXTI4_15_IRQn

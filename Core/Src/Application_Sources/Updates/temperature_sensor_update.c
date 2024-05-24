@@ -187,6 +187,13 @@ volatile int16_t MOSFET_TemperatureActualValue;
 
 extern volatile float filteredCurrentValue;
 
+uint32_t TL413_Raw_ADC_Data, TL413_Voltage;
+static float ADC_Error;
+uint32_t ADC_DataReadTImeoutAccumulator;
+int32_t TL413_SamplingTimeAccumulator = -1;
+
+Struct_Tempearature_Raw_data temperatureRawData;
+
 void analyzeCellTemperatureSensorPartialFailure(const int16_t temperatureArray[])
 {
 
@@ -465,8 +472,6 @@ static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * 
 
 	int16_t temperatureArray[TOTAL_TEMP_SENSOR] = { 0 };			/*It holds all temperature sensor value  to find maximum and minimum temperature*/
 
-	Struct_Tempearature_Raw_data temperatureRawData;
-
 	/*read the raw temperature data from BQ*/
 	getDataFromSubCommand(DASTATUS6, buffer, 32);
 
@@ -482,15 +487,64 @@ static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * 
 	temperatureInCelsius->BQ_InternalTemp = *(int16_t *)&buffer[0];
 	temperatureInCelsius->BQ_InternalTemp = (((double)temperatureInCelsius->BQ_InternalTemp / 10) - 273.15);
 
+#if(ADC_ERROR_CALIBRATION_FEATURE == FEATURE_ENABLE)
+	/*TL413 reference voltage reading section start*/
+	if(TL413_SamplingTimeAccumulator == -1)
+	{
+		select_ADC_Channel(ADC_CHANNEL_10, ADC_REGULAR_RANK_1);
+		HAL_ADC_Start_IT(&hadc1);
+
+		ADC_DataReadTImeoutAccumulator = 0;
+		while(ADC_ScanComplete != 1)
+		{
+			ADC_DataReadTImeoutAccumulator++;
+			if(ADC_DataReadTImeoutAccumulator >= 1000)
+			{
+				ADC_DataReadTImeoutAccumulator = 0;
+				break;
+			}
+		}
+
+		HAL_ADC_Stop_IT(&hadc1);
+		ADC_ConversionStop(&hadc1);
+		ADC_ScanComplete = 0;
+
+		TL413_Raw_ADC_Data = HAL_ADC_GetValue(&hadc1);
+		TL413_Voltage = (TL413_Raw_ADC_Data * TL431_VOLTAGE_REFERENCE / 4095);
+		ADC_Error = (((float)(TL431_VOLTAGE_REFERENCE / 2) - (float)TL413_Voltage) / (float)(TL431_VOLTAGE_REFERENCE / 2));
+
+		if((ADC_Error >= (float)0.20) || (ADC_Error <= (float)-0.20))
+		{
+			ADC_Error = 0;
+		}
+	}
+
+	TL413_SamplingTimeAccumulator += (TL413_SamplingTimeAccumulator == -1) ? 1 : loopSpeed;
+
+	if(TL413_SamplingTimeAccumulator >= 3600000 /*Each 1 hour*/)
+	{
+		TL413_SamplingTimeAccumulator = -1;
+	}
+
+	/*TL413 reference voltage reading section end*/
+#endif	/*ADC_ERROR_CALIBRATION_FEATURE*/
+
 	for(uint8_t counter = 0; counter < 3; counter ++)
 	{
 		select_ADC_Channel(channel[counter], ADC_REGULAR_RANK_1);
 		HAL_ADC_Start_IT(&hadc1);
 
+		ADC_DataReadTImeoutAccumulator = 0;
 		while(ADC_ScanComplete != 1)
 		{
-		  ;
+			ADC_DataReadTImeoutAccumulator++;
+			if(ADC_DataReadTImeoutAccumulator >= 1000)
+			{
+				ADC_DataReadTImeoutAccumulator = 0;
+				break;
+			}
 		}
+
 		HAL_ADC_Stop_IT(&hadc1);
 		ADC_ConversionStop(&hadc1);
 		ADC_ScanComplete = 0;
@@ -498,17 +552,17 @@ static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * 
 		if(counter == 0)
 		{
 			temperatureRawData.Controller_TS1_RawData = HAL_ADC_GetValue(&hadc1);
-			temperatureInCelsius->controller_TS1_Temp = getTemperatureFromResistance( getResistanceFromVolt( (temperatureRawData.Controller_TS1_RawData * EXTERNAL_REF_VOLTAGE / 4095) ));
+			temperatureInCelsius->controller_TS1_Temp = getTemperatureFromResistance( getResistanceFromVolt(((1 + ADC_Error) * temperatureRawData.Controller_TS1_RawData * EXTERNAL_REF_VOLTAGE / 4095)));
 		}
 		else if(counter == 1)
 		{
 			temperatureRawData.Controller_TS2_RawData = HAL_ADC_GetValue(&hadc1);
-			temperatureInCelsius->controller_TS2_Temp = getTemperatureFromResistance( getResistanceFromVolt( (temperatureRawData.Controller_TS2_RawData * EXTERNAL_REF_VOLTAGE / 4095) ));
+			temperatureInCelsius->controller_TS2_Temp = getTemperatureFromResistance( getResistanceFromVolt(((1 + ADC_Error) * temperatureRawData.Controller_TS2_RawData * EXTERNAL_REF_VOLTAGE / 4095)));
 		}
 		else if(counter == 2)
 		{
 			temperatureRawData.Controller_TS3_RawData = HAL_ADC_GetValue(&hadc1);
-			temperatureInCelsius->controller_TS3_Temp = getTemperatureFromResistance( getResistanceFromVolt( (temperatureRawData.Controller_TS3_RawData * EXTERNAL_REF_VOLTAGE / 4095) ));
+			temperatureInCelsius->controller_TS3_Temp = getTemperatureFromResistance( getResistanceFromVolt(((1 + ADC_Error) * temperatureRawData.Controller_TS3_RawData * EXTERNAL_REF_VOLTAGE / 4095)));
 		}
 	}
 	/*convert raw data to temperature*/

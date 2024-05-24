@@ -107,3 +107,11 @@ HW:31, SW:4.0.0.6.S, CV:0.4.35.0.0
 ----------------------------------
 1. Firmware reference is taken from 0.4.34.0.0.
 2. EEPROM feature is implemented.
+
+HW:35, SW:5.0.0.6.S, CV:0.4.36.0.0
+----------------------------------
+1. Firmware reference is taken from 0.4.35.0.0.
+2. ADC error calibration using TL413 reference voltage is implemented.
+3. SD_Card or EEPROM power supply control from software is implemented using LDO control through GPIO.
+4. External 12v or 5V power control through GPIO is implemented.
+5. LDO power control during SD_Card or EEPROM retry is implemented.

@@ -729,10 +729,11 @@ static void MX_GPIO_Init(void)
 
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(GPIOA, GPIO_OUT_1_Pin|BLE_Power_Pin|SPI2_CS_Pin|EEPROM_HOLD_Pin
-                          |INS_DETECT_S2_Pin|INS_DETECT_S1_Pin|BQ_RST_SHTDWN_Pin, GPIO_PIN_RESET);
+                          |INS_DETECT_S2_Pin|INS_DETECT_S1_Pin|LDO_Control_Pin|BQ_RST_SHTDWN_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOB, BUZZER_Pin|PF_LED_Pin|SF_LED_Pin|HEART_BEAT_LED_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOB, BUZZER_Pin|PF_LED_Pin|SF_LED_Pin|HEART_BEAT_LED_Pin
+                          |EXT_12V_5V_Control_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(EEPROM_WP_GPIO_Port, EEPROM_WP_Pin, GPIO_PIN_RESET);
@@ -741,16 +742,18 @@ static void MX_GPIO_Init(void)
   HAL_GPIO_WritePin(DFETOFF_GPIO_Port, DFETOFF_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pins : GPIO_OUT_1_Pin BLE_Power_Pin SPI2_CS_Pin EEPROM_HOLD_Pin
-                           INS_DETECT_S2_Pin INS_DETECT_S1_Pin BQ_RST_SHTDWN_Pin */
+                           INS_DETECT_S2_Pin INS_DETECT_S1_Pin LDO_Control_Pin BQ_RST_SHTDWN_Pin */
   GPIO_InitStruct.Pin = GPIO_OUT_1_Pin|BLE_Power_Pin|SPI2_CS_Pin|EEPROM_HOLD_Pin
-                          |INS_DETECT_S2_Pin|INS_DETECT_S1_Pin|BQ_RST_SHTDWN_Pin;
+                          |INS_DETECT_S2_Pin|INS_DETECT_S1_Pin|LDO_Control_Pin|BQ_RST_SHTDWN_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 
-  /*Configure GPIO pins : BUZZER_Pin PF_LED_Pin SF_LED_Pin HEART_BEAT_LED_Pin */
-  GPIO_InitStruct.Pin = BUZZER_Pin|PF_LED_Pin|SF_LED_Pin|HEART_BEAT_LED_Pin;
+  /*Configure GPIO pins : BUZZER_Pin PF_LED_Pin SF_LED_Pin HEART_BEAT_LED_Pin
+                           EXT_12V_5V_Control_Pin */
+  GPIO_InitStruct.Pin = BUZZER_Pin|PF_LED_Pin|SF_LED_Pin|HEART_BEAT_LED_Pin
+                          |EXT_12V_5V_Control_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;

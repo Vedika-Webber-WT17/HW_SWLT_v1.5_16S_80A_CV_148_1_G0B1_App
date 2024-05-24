@@ -359,6 +359,8 @@ volatile int32_t BLE_PowerRestartAccumulator;
 int16_t start_BMS(void)
 {
 	HEART_BEAT_LED_Set();		/*LED is set to indicate that configuration is updating....*/
+	EXTERNAL_SUPPLY_OFF();
+	LDO_POWER_ON();
 
 	Timer_Initialize();
 
@@ -404,6 +406,7 @@ int16_t start_BMS(void)
     }
 
     HEART_BEAT_LED_Clear();		/*LED is cleared to indicate that configuration is done.*/
+    //EXTERNAL_SUPPLY_ON();
 
     checkAndUpdate_MOSFET_InitialStatus();
 
