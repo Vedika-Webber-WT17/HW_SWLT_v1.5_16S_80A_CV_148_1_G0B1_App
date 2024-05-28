@@ -406,7 +406,6 @@ int16_t start_BMS(void)
     }
 
     HEART_BEAT_LED_Clear();		/*LED is cleared to indicate that configuration is done.*/
-    //EXTERNAL_SUPPLY_ON();
 
     checkAndUpdate_MOSFET_InitialStatus();
 

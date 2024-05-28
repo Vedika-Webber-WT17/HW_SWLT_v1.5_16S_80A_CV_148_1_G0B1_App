@@ -507,8 +507,8 @@ extern volatile uint8_t PF_BuzzerAlertFlag;
 
 extern volatile Struct_BQ769xx_Faults BQ_Faults;
 
-static uint8_t shutDownFlag = 0;   /*Written by @TC0_Handler_Callback , read by @TC0_Handler_Callback*/
-static int32_t shutDownAccumulator = 0;
+//static uint8_t shutDownFlag = 0;   /*Written by @TC0_Handler_Callback , read by @TC0_Handler_Callback*/
+//static int32_t shutDownAccumulator = 0;
 
 #if (OLED_DISPLAY_FEATURE_STATUS == FEATURE_ENABLE)
 static uint8_t ignition_2_StatusLock  = 0;
@@ -736,14 +736,17 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 			if(PF_BuzzerToggleDelayTimeAccumulator <= (int32_t)buzzerTurn_ON_TimePeriod)
 			{
 				BUZZER_Set();
+				EXTERNAL_SUPPLY_ON();
 			}
 			else if(PF_BuzzerToggleDelayTimeAccumulator <= (int32_t)(buzzerTurn_OFF_TimePeriod + buzzerTurn_ON_TimePeriod))
 			{
 				BUZZER_Clear();
+				EXTERNAL_SUPPLY_OFF();
 			}
 			else
 			{
 				BUZZER_Clear();
+				EXTERNAL_SUPPLY_OFF();
 				PF_BuzzerToggleDelayTimeAccumulator = 0;
 			}
 
@@ -752,10 +755,11 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 		else
 		{
 			BUZZER_Clear();
+			EXTERNAL_SUPPLY_OFF();
 			PF_BuzzerToggleDelayTimeAccumulator = 0;
 		}
 		/****************Buzzer update section end***************/
-
+#if 0
 		/****************RST_SHUTDOWN update section start***************/
 	    /*Check if RST_IN pin is asserted for @BQ_RST_SHTDWN_TIMEOUT time then send the RST_SHTDWN signal to BQ*/
 	    if( (BQ_RST_IN_Get() == 0) && (shutDownAccumulator < (int32_t)BQ_SHTDWN_TIMEOUT))
@@ -774,7 +778,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 	        shutDownAccumulator = 0;
 	    }
 	    /****************RST_SHUTDOWN update section end***************/
-
+#endif
 	    /****************Ignition update section start***************/
 #if (OLED_DISPLAY_FEATURE_STATUS == FEATURE_ENABLE)
 	    if(((!IGNITION_2_Get()) == 1) && (ignition_2_StatusLock == 0))

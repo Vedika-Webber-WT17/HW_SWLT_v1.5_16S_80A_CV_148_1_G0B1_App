@@ -85,3 +85,8 @@ HW:35, SW:5.0.0.6.S, CV:0.4.36.0.0
 1. SD Card feature is enabled.
 2. ADC reference voltage value is changed from 2481 mV to 2500 mV.
 3. ADC data reading timeout is implemted while waiting for the read complete interrupt.
+
+HW:35, SW:5.0.1.6.S, CV:0.4.36.0.1
+----------------------------------
+1. 12V/5V supply is mapped to buzzer beeping pattern.
+2. Pin based shutdown feature is disabled.
