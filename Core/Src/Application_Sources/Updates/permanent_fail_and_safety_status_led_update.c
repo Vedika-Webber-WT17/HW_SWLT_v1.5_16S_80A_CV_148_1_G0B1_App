@@ -35,14 +35,14 @@ void permanentFailAndSafetyStatus_LED_And_Buzzer_Indication(Struct_BQ769xx_Fault
 	else if((maxCellTemperature >= thermalRunawayMaxCellThreshold) || thermalRunawayStatus || ((maxCellTemperature - secondMaxCellTemperature) >= thermalRunaway_dT_Threshold))
 	{
 		PF_BuzzerAlertFlag = 1;
-		buzzerTurn_ON_TimePeriod  = 375;
-		buzzerTurn_OFF_TimePeriod = 1125;
+		buzzerTurn_ON_TimePeriod  = 1250;
+		buzzerTurn_OFF_TimePeriod = 3750;
 	}
 	else if((maxCellTemperature >= highTemperatureAlarm_Config.faultThreshold) || (highTemperatureAlarmStatus == 1))
 	{
 		PF_BuzzerAlertFlag = 1;
-		buzzerTurn_ON_TimePeriod  = 1250;
-		buzzerTurn_OFF_TimePeriod = 3750;
+		buzzerTurn_ON_TimePeriod  = 1750;
+		buzzerTurn_OFF_TimePeriod = 5250;
 	}
 	else
 	{

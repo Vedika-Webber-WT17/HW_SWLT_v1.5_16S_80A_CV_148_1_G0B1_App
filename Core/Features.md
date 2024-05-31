@@ -119,3 +119,8 @@ HW:35, SW:5.0.0.6.S, CV:0.4.36.0.0
 HW:35, SW:5.0.1.6.S, CV:0.4.36.0.1
 ----------------------------------
 1. Firmware reference is taken from 0.4.36.0.0.
+
+HW:35, SW:5.0.1.6.S, CV:0.4.36.0.2
+----------------------------------
+1. Firmware reference is taken from 0.4.36.0.1.
+2. Buzzer turn ON period is increased to test the 12V switching pattern (tester can detect through multimeter).

@@ -90,3 +90,6 @@ HW:35, SW:5.0.1.6.S, CV:0.4.36.0.1
 ----------------------------------
 1. 12V/5V supply is mapped to buzzer beeping pattern.
 2. Pin based shutdown feature is disabled.
+
+HW:35, SW:5.0.1.6.S, CV:0.4.36.0.2
+----------------------------------

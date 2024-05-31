@@ -22,7 +22,7 @@
 #define BMS_SERIES								4U 								/*1 Byte*/
 #define BMS_SOFTWARE_UPDATE						36U								/*2 Byte*/
 #define BMS_CONFIG_MODIFY_COUNT					0U 								/*1 Byte*/
-#define BMS_FIRMWARE_MINOR_UPDATE				1U								/*1 Byte*/
+#define BMS_FIRMWARE_MINOR_UPDATE				2U								/*1 Byte*/
 
 /******************Battery Pack Config******************/
 #define BMS_MAX_CELL_CAPACITY					16
