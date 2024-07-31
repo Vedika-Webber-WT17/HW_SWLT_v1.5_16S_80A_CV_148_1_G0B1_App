@@ -18,7 +18,7 @@
 #define ENABLE_FET              0
 #define DISABLE_FET             1
 
-#define BQ_RST_IN_Get()			HAL_GPIO_ReadPin(BQ_RST_IN_GPIO_Port, BQ_RST_IN_Pin)
+//#define BQ_RST_IN_Get()			HAL_GPIO_ReadPin(BQ_RST_IN_GPIO_Port, BQ_RST_IN_Pin)
 #define IGNITION_1_Get()		HAL_GPIO_ReadPin(IGNITION_1_GPIO_Port, IGNITION_1_Pin)
 #define CHG_DETECT_Get()		HAL_GPIO_ReadPin(CHG_DETECT_GPIO_Port, CHG_DETECT_Pin)
 
@@ -60,6 +60,9 @@
 
 #define EXTERNAL_SUPPLY_ON()	HAL_GPIO_WritePin(EXT_12V_5V_Control_GPIO_Port, EXT_12V_5V_Control_Pin, GPIO_PIN_SET)
 #define EXTERNAL_SUPPLY_OFF()	HAL_GPIO_WritePin(EXT_12V_5V_Control_GPIO_Port, EXT_12V_5V_Control_Pin, GPIO_PIN_RESET)
+
+#define CAN_STB_HIGH()          HAL_GPIO_WritePin(CAN_STB_GPIO_Port, CAN_STB_Pin, GPIO_PIN_SET) 	//Used for NON-ISO BMS only
+#define CAN_STB_LOW()           HAL_GPIO_WritePin(CAN_STB_GPIO_Port, CAN_STB_Pin, GPIO_PIN_RESET)	//Used for NON-ISO BMS only
 
 #define USART_TRANSMIT(handler, txBuffer, len, delay) 	(HAL_UART_Transmit(handler, txBuffer, len, delay))
 #define USART_RECEIVE_IT(handler, rxBuffer, len)		(HAL_UART_Receive_IT(handler, rxBuffer, len))

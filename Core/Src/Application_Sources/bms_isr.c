@@ -239,6 +239,11 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 			user_BMS_SerialNumberUpdateStatus = 1;
 			user_BMS_SerialNumber = (((uint32_t)RxData[7] << 24) | ((uint32_t)RxData[6] << 16) | ((uint32_t)RxData[5] << 8) | (uint32_t)RxData[4]);
 		}
+		/*M95P32 EEPROM Erase*/
+		else if((RxData[0] == 4) && (M95P32_EEPROM_EraseStatus == 0))
+		{
+			M95P32_EEPROM_EraseStatus = 1;
+		}
 		/*User Config Erase*/
 		else if((RxData[0] == 5) && (userConfig_EraseStatus == 0))
 		{

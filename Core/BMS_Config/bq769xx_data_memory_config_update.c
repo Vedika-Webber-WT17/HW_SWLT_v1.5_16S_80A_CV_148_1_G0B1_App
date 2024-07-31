@@ -68,7 +68,9 @@ Struct_Calibration_Voltage cali_Voltage 				= {
 														.cell_13_Gain 			= 12137,
 														.cell_14_Gain 			= 12137,
 														.cell_15_Gain 			= 12137,
-														.cell_16_Gain 			= 12137
+														.cell_16_Gain 			= 12137,
+														.cell_Pack_Gain			= 36747,
+														.cell_LD_Gain			= 36674
 														};
 
 volatile Struct_Calibration_Current cali_Current 				= {
@@ -533,46 +535,56 @@ status_t write_BQ769xx_DataMemorySettings(uint8_t BMS_ConfigUpdateModeStatus)
 }
 
 
-status_t update_DMS_Calibration_Voltage(const Struct_Calibration_Voltage * cali_VoltageRead)
+status_t update_DMS_Calibration_Voltage(const Struct_Calibration_Voltage * cali_Voltage)
 {
 	//TODO: add PV, TOS, LD and rest gain
 
 	uint16_t returnStatus = 0;
 
-	tempBuffer[0] = (cali_VoltageRead->cell_1_Gain & 0xFF);
-	tempBuffer[1] = (cali_VoltageRead->cell_1_Gain >> 8);
-	tempBuffer[2] = (cali_VoltageRead->cell_2_Gain & 0xFF);
-	tempBuffer[3] = (cali_VoltageRead->cell_2_Gain >> 8);
-	tempBuffer[4] = (cali_VoltageRead->cell_3_Gain & 0xFF);
-	tempBuffer[5] = (cali_VoltageRead->cell_3_Gain >> 8);
-	tempBuffer[6] = (cali_VoltageRead->cell_4_Gain & 0xFF);
-	tempBuffer[7] = (cali_VoltageRead->cell_4_Gain >> 8);
-	tempBuffer[8] = (cali_VoltageRead->cell_5_Gain & 0xFF);
-	tempBuffer[9] = (cali_VoltageRead->cell_5_Gain >> 8);
-	tempBuffer[10] = (cali_VoltageRead->cell_6_Gain & 0xFF);
-	tempBuffer[11] = (cali_VoltageRead->cell_6_Gain >> 8);
-	tempBuffer[12] = (cali_VoltageRead->cell_7_Gain & 0xFF);
-	tempBuffer[13] = (cali_VoltageRead->cell_7_Gain >> 8);
-	tempBuffer[14] = (cali_VoltageRead->cell_8_Gain & 0xFF);
-	tempBuffer[15] = (cali_VoltageRead->cell_8_Gain >> 8);
-	tempBuffer[16] = (cali_VoltageRead->cell_9_Gain & 0xFF);
-	tempBuffer[17] = (cali_VoltageRead->cell_9_Gain >> 8);
-	tempBuffer[18] = (cali_VoltageRead->cell_10_Gain & 0xFF);
-	tempBuffer[19] = (cali_VoltageRead->cell_10_Gain >> 8);
-	tempBuffer[20] = (cali_VoltageRead->cell_11_Gain & 0xFF);
-	tempBuffer[21] = (cali_VoltageRead->cell_11_Gain >> 8);
-	tempBuffer[22] = (cali_VoltageRead->cell_12_Gain & 0xFF);
-	tempBuffer[23] = (cali_VoltageRead->cell_12_Gain >> 8);
-	tempBuffer[24] = (cali_VoltageRead->cell_13_Gain & 0xFF);
-	tempBuffer[25] = (cali_VoltageRead->cell_13_Gain >> 8);
-	tempBuffer[26] = (cali_VoltageRead->cell_14_Gain & 0xFF);
-	tempBuffer[27] = (cali_VoltageRead->cell_14_Gain >> 8);
-	tempBuffer[28] = (cali_VoltageRead->cell_15_Gain & 0xFF);
-	tempBuffer[29] = (cali_VoltageRead->cell_15_Gain >> 8);
-	tempBuffer[30] = (cali_VoltageRead->cell_16_Gain & 0xFF);
-	tempBuffer[31] = (cali_VoltageRead->cell_16_Gain >> 8);
+	tempBuffer[0] = (cali_Voltage->cell_1_Gain & 0xFF);
+	tempBuffer[1] = (cali_Voltage->cell_1_Gain >> 8);
+	tempBuffer[2] = (cali_Voltage->cell_2_Gain & 0xFF);
+	tempBuffer[3] = (cali_Voltage->cell_2_Gain >> 8);
+	tempBuffer[4] = (cali_Voltage->cell_3_Gain & 0xFF);
+	tempBuffer[5] = (cali_Voltage->cell_3_Gain >> 8);
+	tempBuffer[6] = (cali_Voltage->cell_4_Gain & 0xFF);
+	tempBuffer[7] = (cali_Voltage->cell_4_Gain >> 8);
+	tempBuffer[8] = (cali_Voltage->cell_5_Gain & 0xFF);
+	tempBuffer[9] = (cali_Voltage->cell_5_Gain >> 8);
+	tempBuffer[10] = (cali_Voltage->cell_6_Gain & 0xFF);
+	tempBuffer[11] = (cali_Voltage->cell_6_Gain >> 8);
+	tempBuffer[12] = (cali_Voltage->cell_7_Gain & 0xFF);
+	tempBuffer[13] = (cali_Voltage->cell_7_Gain >> 8);
+	tempBuffer[14] = (cali_Voltage->cell_8_Gain & 0xFF);
+	tempBuffer[15] = (cali_Voltage->cell_8_Gain >> 8);
+	tempBuffer[16] = (cali_Voltage->cell_9_Gain & 0xFF);
+	tempBuffer[17] = (cali_Voltage->cell_9_Gain >> 8);
+	tempBuffer[18] = (cali_Voltage->cell_10_Gain & 0xFF);
+	tempBuffer[19] = (cali_Voltage->cell_10_Gain >> 8);
+	tempBuffer[20] = (cali_Voltage->cell_11_Gain & 0xFF);
+	tempBuffer[21] = (cali_Voltage->cell_11_Gain >> 8);
+	tempBuffer[22] = (cali_Voltage->cell_12_Gain & 0xFF);
+	tempBuffer[23] = (cali_Voltage->cell_12_Gain >> 8);
+	tempBuffer[24] = (cali_Voltage->cell_13_Gain & 0xFF);
+	tempBuffer[25] = (cali_Voltage->cell_13_Gain >> 8);
+	tempBuffer[26] = (cali_Voltage->cell_14_Gain & 0xFF);
+	tempBuffer[27] = (cali_Voltage->cell_14_Gain >> 8);
+	tempBuffer[28] = (cali_Voltage->cell_15_Gain & 0xFF);
+	tempBuffer[29] = (cali_Voltage->cell_15_Gain >> 8);
+	tempBuffer[30] = (cali_Voltage->cell_16_Gain & 0xFF);
+	tempBuffer[31] = (cali_Voltage->cell_16_Gain >> 8);
 
 	returnStatus = writeToDataMemory(CALIBRATION_VOLTAGE_CELL_1_GAIN, tempBuffer, 32);
+
+	tempBuffer[0] = (cali_Voltage->cell_Pack_Gain & 0xFF);
+	tempBuffer[1] = (cali_Voltage->cell_Pack_Gain >> 8);
+
+	returnStatus = writeToDataMemory(CALIBRATION_PACK_GAIN, tempBuffer, 2);
+
+	tempBuffer[0] = (cali_Voltage->cell_LD_Gain & 0xFF);
+	tempBuffer[1] = (cali_Voltage->cell_LD_Gain >> 8);
+
+	returnStatus = writeToDataMemory(CALIBRATION_LD_GAIN, tempBuffer, 2);
 
 	return returnStatus;
 }
@@ -1439,6 +1451,14 @@ status_t read_DMS_Calibration_Voltage(Struct_Calibration_Voltage * caliVoltageRe
 		caliVoltageRead->cell_14_Gain  = (tempBuffer[27]) << 8 | (tempBuffer[26] & 0xFF);
 		caliVoltageRead->cell_15_Gain  = (tempBuffer[29]) << 8 | (tempBuffer[28] & 0xFF);
 		caliVoltageRead->cell_16_Gain  = (tempBuffer[31]) << 8 | (tempBuffer[30] & 0xFF);
+	}
+
+	returnStatus = readFromDataMemory(CALIBRATION_PACK_GAIN, tempBuffer, 6);
+	if(returnStatus == STATUS_SUCCESS)
+	{
+		caliVoltageRead->cell_Pack_Gain  = ((uint16_t)tempBuffer[1]) << 8 | (tempBuffer[0] & 0xFF);
+		caliVoltageRead->cell_TOS_Gain  = ((uint16_t)tempBuffer[3]) << 8 | (tempBuffer[2] & 0xFF);
+		caliVoltageRead->cell_LD_Gain  = ((uint16_t)tempBuffer[5]) << 8 | (tempBuffer[4] & 0xFF);
 	}
 
 	return returnStatus;

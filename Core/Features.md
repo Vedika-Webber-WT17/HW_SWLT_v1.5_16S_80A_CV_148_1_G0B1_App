@@ -124,3 +124,10 @@ HW:35, SW:5.0.1.6.S, CV:0.4.36.0.2
 ----------------------------------
 1. Firmware reference is taken from 0.4.36.0.1.
 2. Buzzer turn ON period is increased to test the 12V switching pattern (tester can detect through multimeter).
+
+HW:35, SW:5.1.0.6.S, CV:0.4.36.0.3
+----------------------------------
+1. Firmware reference is taken from 0.4.36.0.2.
+2. BMS shutdown through GPIO is disabled.
+3. CAN STB pin is added to make compatible with Non-ISO CAN BMS v2.
+4. Auto ADC calibration is implemented.

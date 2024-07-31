@@ -93,3 +93,11 @@ HW:35, SW:5.0.1.6.S, CV:0.4.36.0.1
 
 HW:35, SW:5.0.1.6.S, CV:0.4.36.0.2
 ----------------------------------
+
+HW:35, SW:5.1.0.6.S, CV:0.4.36.0.3
+----------------------------------
+1. Temperature sensor TL413 pin based calibration is changed from gain based to offset based.
+2. STM32 software gain is replaced with BQ software gain.
+3. Extra 2 degree offset from STM32 temperature is removed.
+4. External ADC reference voltage is changed from 2500 mV to 2485 mV.
+5. pack pin & LD pin gain is calibrated.

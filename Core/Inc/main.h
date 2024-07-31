@@ -85,8 +85,8 @@ void Error_Handler(void);
 #define EEPROM_HOLD_GPIO_Port GPIOA
 #define EEPROM_WP_Pin GPIO_PIN_6
 #define EEPROM_WP_GPIO_Port GPIOC
-#define BQ_RST_IN_Pin GPIO_PIN_7
-#define BQ_RST_IN_GPIO_Port GPIOC
+#define CAN_STB_Pin GPIO_PIN_7
+#define CAN_STB_GPIO_Port GPIOC
 #define INS_DETECT_S2_Pin GPIO_PIN_10
 #define INS_DETECT_S2_GPIO_Port GPIOA
 #define INS_DETECT_S1_Pin GPIO_PIN_11

@@ -359,7 +359,6 @@ volatile int32_t BLE_PowerRestartAccumulator;
 int16_t start_BMS(void)
 {
 	HEART_BEAT_LED_Set();		/*LED is set to indicate that configuration is updating....*/
-	EXTERNAL_SUPPLY_OFF();
 	LDO_POWER_ON();
 
 	Timer_Initialize();
@@ -377,6 +376,7 @@ int16_t start_BMS(void)
 
 #if (CAN_PROTOCOL_FEATURE_STATUS == FEATURE_ENABLE)
     CAN_Initialization();
+    CAN_STB_LOW();
 #endif /*CAN_PROTOCOL_FEATURE_STATUS*/
 
     /*Reset the AFE*/
@@ -429,6 +429,13 @@ int16_t start_BMS(void)
     allowPendSV_TriggerStatus = 1;
 
     writeWithDirectCommand(ALARM_STATUS, 0xFFFF);
+
+	/* Run the ADC calibration */
+	if (HAL_ADCEx_Calibration_Start(&hadc1) != HAL_OK)
+	{
+		/* Calibration Error */
+		Error_Handler();
+	}
 
 	while(1)
 	{

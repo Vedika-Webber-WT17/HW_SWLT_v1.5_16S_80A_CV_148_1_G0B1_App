@@ -13,8 +13,8 @@
 #define BMS_HW_VERSION							35				/*2 Byte*/
 
 #define BMS_SW_VERSION_MAJOR					5				/*1 Byte*/
-#define BMS_SW_VERSION_MINOR					0				/*1 Byte*/
-#define BMS_SW_VERSION_PATCH					1				/*2 Byte*/	/*Bug Fix Count*/
+#define BMS_SW_VERSION_MINOR					1				/*1 Byte*/
+#define BMS_SW_VERSION_PATCH					0				/*2 Byte*/	/*Bug Fix Count*/
 #define BMS_SW_VERSION_FEATURE					6				/*1 Byte*/
 #define BMS_SW_VERSION_STATUS					'S'				/*1 Byte*/	/*s: Stable, D: Developing Stage*/
 
@@ -22,7 +22,7 @@
 #define BMS_SERIES								4U 								/*1 Byte*/
 #define BMS_SOFTWARE_UPDATE						36U								/*2 Byte*/
 #define BMS_CONFIG_MODIFY_COUNT					0U 								/*1 Byte*/
-#define BMS_FIRMWARE_MINOR_UPDATE				2U								/*1 Byte*/
+#define BMS_FIRMWARE_MINOR_UPDATE				3//2U								/*1 Byte*/
 
 /******************Battery Pack Config******************/
 #define BMS_MAX_CELL_CAPACITY					16
@@ -158,8 +158,8 @@
 #define ADC_SCAN_ALERT_FEATUERE					FEATURE_DISABLE
 #define BODY_DIODE_FEATURE_STATUS             	FEATURE_ENABLE
 #define	CAN_PROTOCOL_FEATURE_STATUS             FEATURE_ENABLE
-#define MICRO_SD_CARD_FEATURE_STATUS			FEATURE_ENABLE//FEATURE_DISABLE
-#define M95P32_EEPROM_FEATURE_STATUS			FEATURE_DISABLE//FEATURE_ENABLE
+#define MICRO_SD_CARD_FEATURE_STATUS			FEATURE_DISABLE//FEATURE_ENABLE//
+#define M95P32_EEPROM_FEATURE_STATUS			FEATURE_ENABLE//FEATURE_DISABLE//
 #define OLED_DISPLAY_FEATURE_STATUS             FEATURE_DISABLE
 #define SOP_TABLE_FEATURE_STATUS				FEATURE_DISABLE
 #define WEBBER_MATLAB_SERIAL_APP				FEATURE_ENABLE
@@ -236,9 +236,9 @@
 /*****************Temperature sensor Macros******************/
 #define TOTAL_TEMP_SENSOR						7								/*number*/
 #define BQ_ADC_LSB_COUNT_ADCIN_MEASUREMENT      0.241   						/*uV*/
-#define EXTERNAL_REF_VOLTAGE                 	2500							/*mVolt*/
+#define EXTERNAL_REF_VOLTAGE                 	2485							/*mVolt*/
 #define PULL_UP_RESISTOR                        30000							/*ohm*/
-#define TL431_VOLTAGE_REFERENCE					2500							/*In mVolt*/
+#define TL431_VOLTAGE_REFERENCE					2485							/*In mVolt*/
 
 /***********************user command process Macros***************************/
 #define USER_COMMAND_LENGTH                     17                          	/*byte*/
