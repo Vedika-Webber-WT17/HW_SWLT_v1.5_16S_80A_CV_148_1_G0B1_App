@@ -13,7 +13,7 @@
 #define BMS_HW_VERSION							35				/*2 Byte*/
 
 #define BMS_SW_VERSION_MAJOR					5				/*1 Byte*/
-#define BMS_SW_VERSION_MINOR					1				/*1 Byte*/
+#define BMS_SW_VERSION_MINOR					2				/*1 Byte*/
 #define BMS_SW_VERSION_PATCH					0				/*2 Byte*/	/*Bug Fix Count*/
 #define BMS_SW_VERSION_FEATURE					6				/*1 Byte*/
 #define BMS_SW_VERSION_STATUS					'S'				/*1 Byte*/	/*s: Stable, D: Developing Stage*/
@@ -22,7 +22,7 @@
 #define BMS_SERIES								4U 								/*1 Byte*/
 #define BMS_SOFTWARE_UPDATE						36U								/*2 Byte*/
 #define BMS_CONFIG_MODIFY_COUNT					0U 								/*1 Byte*/
-#define BMS_FIRMWARE_MINOR_UPDATE				3//2U								/*1 Byte*/
+#define BMS_FIRMWARE_MINOR_UPDATE				4								/*1 Byte*/
 
 /******************Battery Pack Config******************/
 #define BMS_MAX_CELL_CAPACITY					16
@@ -97,6 +97,7 @@
 #define CHG_TERMINATION_TRIGGER_DELAY                   1000                    /*In mSec*/
 
 /************Cell balancing macros*************/
+#define MAX_NO_OF_CELL_BALANCE					3
 #define CB_TRIGGER_DELAY						10000							/*In mSec*/
 
 #define CB_CHG_MAXTH							3600							/*In mVolt, max cell voltage should be above this threshold*/	/*LFP = 3300, NMC = 3600*/
@@ -169,6 +170,7 @@
 #define REVERSE_CURRENT_FAULT_FEATURE			FEATURE_ENABLE
 #define IGITION_ASSERT_ENABLE_FEATURE			FEATURE_DISABLE
 #define ADC_ERROR_CALIBRATION_FEATURE			FEATURE_ENABLE
+#define CELL_BALANCE_LIMIT_FEATURE				FEATURE_DISABLE
 
 #if (SOP_TABLE_FEATURE_STATUS == FEATURE_ENABLE)
 /****************SOP Table related Macros****************/
@@ -220,6 +222,10 @@
 
 
 /*------------------ Macros below are not needed to be changed for every project ------------------*/
+/*****Cell 1 reading corruption during sleep mode macros*****/
+#define CELL_VOLT_CORRUPTION_DELTA				100		/*In mV*/
+#define CELL_VOLT_CORRUPTION_RECOVERY_DELAY		60000	/*In mSec*/
+
 /*****************BLE related Macros***************/
 #define BLE_RESTART_TIMEOUT						10800000		/*In mSec*/
 

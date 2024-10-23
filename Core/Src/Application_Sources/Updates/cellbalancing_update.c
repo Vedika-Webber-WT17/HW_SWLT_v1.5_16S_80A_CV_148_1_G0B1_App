@@ -17,7 +17,7 @@
 /*It is written by @BMS_PresentStateCheckAndUpdate, @PendSV_Handler and @updateUserConfigTo_EEPROM,
  * 		read by @terminalPrintFunction, @PendSV_Handler and @updateUserConfigTo_EEPROM*/
 volatile Struct_Cell_Balance_Config cellBalanceConfig = {
-									.maxVoltThreshold	= CB_CHG_MAXTH,
+									.maxVoltThreshold	= CB_CHG_MAXTH,			/*In mVolt, Assign a high cell voltage value just to avoid fault cell balance, if the run time threshold update  is missed*/
 									.minVoltThreshold	= CB_CHG_MINTH,
 									.startDelta			= CB_CHG_START_DELTA,
 									.stopDelta			= CB_CHG_STOP_DELTA,
@@ -26,17 +26,16 @@ volatile Struct_Cell_Balance_Config cellBalanceConfig = {
 									.noOfCellUsed 		= BMS_MAX_CELL_CAPACITY
 								 };
 
-/*It is written by @readUserConfigAndUpdateTo_BMS_Configuration, @BMS_PresentStateCheckAndUpdate, and @updateUserConfigTo_EEPROM,
- * 		and read by @updateUserConfigTo_EEPROM*/
+/*read by @BMS_PresentStateCheckAndUpdate  and written by @readFrom_EEPROM_AndUpdate_BMS_Config*/
 volatile Struct_Cell_Balance_Config EEPROM_ChargeCellBalanceConfig = {
-									.maxVoltThreshold	= CB_CHG_MAXTH,
+									.maxVoltThreshold	= CB_CHG_MAXTH,			/*In mVolt, Assign a high cell voltage value just to avoid fault cell balance, if the run time threshold update  is missed*/
 									.minVoltThreshold	= CB_CHG_MINTH,
 									.startDelta			= CB_CHG_START_DELTA,
 									.stopDelta			= CB_CHG_STOP_DELTA,
 									.balancingON_Time 	= CHG_BALANCE_ON_TIME,
 									.balancingOFF_Time 	= CHG_BALANCE_OFF_TIME,
 									.noOfCellUsed 		= BMS_MAX_CELL_CAPACITY
-	 	 	 	 	 	 	 	 };
+								 };
 
 /*It is written by @PendSV_Handler,	read by @segger_PrintFunction, @PendSV_Handler*/
 volatile Struct_Cell_Balance_Status  cellBalanceStatus = {
@@ -64,6 +63,29 @@ static uint8_t lastActiveCellReferenceFlag = 0;
 static int8_t lastActiveCellIndexNumber = -1;
 
 static int32_t balancingStartAccumulator = -1;
+
+#if (CELL_BALANCE_LIMIT_FEATURE == FEATURE_ENABLE)
+static void limitMaximumNumberOfCellBalancig(const  Struct_Cell_Balance_Config * balanceConfig, Struct_Cell_Balance_Status * balancingStatus)
+{
+	uint8_t maxAllowedCellBalance = 0; /*Initialize*/
+
+	if(cellBalanceFilterStatus.referenceCellIndex != -1)
+	{
+		for(volatile int8_t counter = 0; counter <= balanceConfig->noOfCellUsed; counter ++)
+		{
+			if((balancingStatus->balanceFlag[counter] == 1) && (counter != cellBalanceFilterStatus.referenceCellIndex) &&
+					(maxAllowedCellBalance < (MAX_NO_OF_CELL_BALANCE - 1)))
+			{
+				maxAllowedCellBalance++;
+			}
+			else if(counter != cellBalanceFilterStatus.referenceCellIndex)
+			{
+				balancingStatus->balanceFlag[counter] = 0;
+			}
+		}
+	}
+}
+#endif	/*CELL_BALANCE_LIMIT_FEATURE*/
 
 static void filterCellBalance(const int16_t * cellVoltage, const  Struct_Cell_Balance_Config * balanceConfig, Struct_Cell_Balance_Status * balancingStatus)
 {
@@ -151,6 +173,11 @@ static void filterCellBalance(const int16_t * cellVoltage, const  Struct_Cell_Ba
 					}
 				}
 			}
+
+#if (CELL_BALANCE_LIMIT_FEATURE == FEATURE_ENABLE)
+			/*Limit Maximum Number of Cell Balancing.*/
+			limitMaximumNumberOfCellBalancig(balanceConfig, balancingStatus);
+#endif	/*CELL_BALANCE_LIMIT_FEATURE*/
 		}
 	}
 	/*************Cell balance ON period and @dutyCycleCurrentValue is zero, section end**************/
@@ -242,6 +269,12 @@ static void filterCellBalance(const int16_t * cellVoltage, const  Struct_Cell_Ba
                 lastActiveCellIndexNumber = counter;
 			}
 		}
+
+#if (CELL_BALANCE_LIMIT_FEATURE == FEATURE_ENABLE)
+		/*Limit Maximum Number of Cell Balancing.*/
+		limitMaximumNumberOfCellBalancig(balanceConfig, balancingStatus);
+#endif	/*CELL_BALANCE_LIMIT_FEATURE*/
+
 		cellBalanceFilterStatus.switchCellBalanceCompleteFlag = 1;
         lastActiveCellReferenceFlag = 0;
         lastActiveCellIndexNumber = -1;
