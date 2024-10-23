@@ -18,13 +18,10 @@
 #include "bms_config.h"
 #include "board_defines.h"
 
-void softwareDelay(volatile int32_t counter);
-
 #if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
 
 extern SPI_HandleTypeDef hspi2;
 extern volatile uint8_t Timer1, Timer2;                    /* 10ms 마다 감소하는 타이머 */
-extern volatile int32_t uSD_CardCommunictionTimeout;
 
 static volatile DSTATUS Stat = STA_NOINIT;              /* 디스크 상태 Flag*/
 static uint8_t CardType;                                /* SD 타입 0:MMC, 1:SDC, 2:Block addressing */
@@ -103,7 +100,7 @@ static uint8_t SD_ReadyWait(void)
   uint8_t res;
 
   /* 500ms 카운터 준비 */
-  Timer2 = 20;
+  Timer2 = 80;
   SPI_RxByte();
 
   do
@@ -122,7 +119,7 @@ static void SD_PowerOn(void)
   uint32_t Count = 0x1FFF;
 
   /* Deselect 상태에서 SPI 메시지를 전송하여 대기상태로 만든다. */
-  DESELECT();
+//  DESELECT();
 
   for(int i = 0; i < 10; i++)
   {
@@ -130,7 +127,7 @@ static void SD_PowerOn(void)
   }
 
   /* SPI Chips Select */
-  SELECT();
+//  SELECT();
 
   /* 초기 GO_IDLE_STATE 상태 전환 */
   cmd_arg[0] = (CMD0 | 0x40);
@@ -152,7 +149,7 @@ static void SD_PowerOn(void)
     Count--;
   }
 
-  DESELECT();
+//  DESELECT();
   SPI_TxByte(0XFF);
 
   PowerFlag = 1;
@@ -177,7 +174,7 @@ static bool SD_RxDataBlock(BYTE *buff, UINT btr)
   uint8_t token;
 
   /* 100ms 타이머 */
-  Timer1 = 8;
+  Timer1 = 50;
 
   /* 응답 대기 */
   do
@@ -244,8 +241,7 @@ static bool SD_TxDataBlock(const BYTE *buff, BYTE token)
     }
 
     /* SPI 수신 버퍼 Clear */
-    uSD_CardCommunictionTimeout = 0;
-    while ((SPI_RxByte() == 0) && (uSD_CardCommunictionTimeout < 200));
+    while (SPI_RxByte() == 0);
   }
 
   if ((resp & 0x1F) == 0x05)
@@ -318,7 +314,7 @@ DSTATUS SD_disk_initialize(BYTE drv)
   SD_PowerOn();
 
   /* SPI 통신을 위해 Chip Select */
-  SELECT();
+ // SELECT();
 
   /* SD카드 타입변수 초기화 */
   type = 0;
@@ -327,7 +323,7 @@ DSTATUS SD_disk_initialize(BYTE drv)
   if (SD_SendCmd(CMD0, 0) == 1)
   {
     /* 타이머 1초 설정 */
-    Timer1 = 50;
+    Timer1 = 150;
 
     /* SD 인터페이스 동작 조건 확인 */
     if (SD_SendCmd(CMD8, 0x1AA) == 1)
@@ -386,7 +382,7 @@ DSTATUS SD_disk_initialize(BYTE drv)
 
   CardType = type;
 
-  DESELECT();
+//  DESELECT();
 
   SPI_RxByte(); /* Idle 상태 전환 (Release DO) */
 
@@ -425,7 +421,7 @@ DRESULT SD_disk_read(BYTE pdrv, BYTE* buff, DWORD sector, UINT count)
   if (!(CardType & 4))
     sector *= 512;      /* 지정 sector를 Byte addressing 단위로 변경 */
 
-  SELECT();
+ // SELECT();
 
   if (count == 1)
   {
@@ -450,7 +446,7 @@ DRESULT SD_disk_read(BYTE pdrv, BYTE* buff, DWORD sector, UINT count)
     }
   }
 
-  DESELECT();
+//  DESELECT();
   SPI_RxByte(); /* Idle 상태(Release DO) */
 
   return count ? RES_ERROR : RES_OK;
@@ -472,7 +468,7 @@ DRESULT SD_disk_write(BYTE pdrv, const BYTE* buff, DWORD sector, UINT count)
   if (!(CardType & 4))
     sector *= 512; /* 지정 sector를 Byte addressing 단위로 변경 */
 
-  SELECT();
+//  SELECT();
 
   if (count == 1)
   {
@@ -505,7 +501,7 @@ DRESULT SD_disk_write(BYTE pdrv, const BYTE* buff, DWORD sector, UINT count)
     }
   }
 
-  DESELECT();
+ // DESELECT();
   SPI_RxByte();
 
   return count ? RES_ERROR : RES_OK;
@@ -550,7 +546,7 @@ DRESULT SD_disk_ioctl(BYTE drv, BYTE ctrl, void *buff)
     if (Stat & STA_NOINIT)
       return RES_NOTRDY;
 
-    SELECT();
+  //  SELECT();
 
     switch (ctrl)
     {
@@ -616,7 +612,7 @@ DRESULT SD_disk_ioctl(BYTE drv, BYTE ctrl, void *buff)
       res = RES_PARERR;
     }
 
-    DESELECT();
+  //  DESELECT();
     SPI_RxByte();
   }
 

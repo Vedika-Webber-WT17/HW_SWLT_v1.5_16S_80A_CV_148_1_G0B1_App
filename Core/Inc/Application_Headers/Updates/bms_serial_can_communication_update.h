@@ -64,6 +64,7 @@ typedef struct
 	uint8_t configurationRequest;
 	uint8_t enterConfigurationUpdateModeStatus;
 	uint8_t frameAnalyzeLockStatus;
+	uint8_t requested_BMS_Address;
 }Struct_CAN_Based_ConfigUpdate;
 
 int16_t charger_CAN_Communication(void);

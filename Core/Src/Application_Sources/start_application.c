@@ -297,6 +297,10 @@ volatile int32_t charger_CV_SetCurrent = 0;
 volatile int32_t charger_MaxCell_CV_SetCurrent = 0;
 volatile int32_t charger_MinCell_CV_SetCurrent = 0;
 
+volatile Struct_Cell_1_Volt_CorruptionAnalysis cell_1_Volt_CorruptionAnalysis;
+
+volatile uint8_t SD_CardProcessStatus;
+volatile uint8_t skip_SD_CardAccess;
 /**********extern symbol section start**********/
 extern I2C_HandleTypeDef hi2c1;
 extern UART_HandleTypeDef huart2;
@@ -353,7 +357,6 @@ extern volatile int32_t BMS_Max_Ah_Capacity;
 extern volatile int32_t BMS_Initial_Ah_Capacity;
 
 extern volatile uint8_t BLE_PowerOFF_Status;
-volatile int32_t BLE_PowerRestartAccumulator;
 /**********extern symbol section end**********/
 
 int16_t start_BMS(void)
@@ -419,9 +422,18 @@ int16_t start_BMS(void)
 #endif /*OLED_DISPLAY_FEATURE_STATUS*/
 
 #if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
-    SF_LED_Set();
-    config_File.SD_CardStatus = SD_Card_Initialize();
-    SF_LED_Clear();
+    if(skip_SD_CardAccess == 0)
+    {
+        SF_LED_Set();
+        SD_CardProcessStatus = 1;
+        config_File.SD_CardStatus = SD_Card_Initialize();
+        SD_CardProcessStatus = 0;
+        SF_LED_Clear();
+    }
+    else
+    {
+    	config_File.SD_CardStatus = 21;
+    }
 #elif (M95P32_EEPROM_FEATURE_STATUS == FEATURE_ENABLE)
     M95P32_EEPROM_Initial_Setup();
 #endif /*MICRO_SD_CARD_FEATURE_STATUS*/
@@ -440,14 +452,19 @@ int16_t start_BMS(void)
 	while(1)
 	{
 #if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
-		uSD_CardDataRequestHandle();
+	    if(skip_SD_CardAccess == 0)
+	    {
+			SD_CardProcessStatus = 1;
+			uSD_CardDataRequestHandle();
+			SD_CardProcessStatus = 0;
+	    }
 #endif
 
 #if (M95P32_EEPROM_FEATURE_STATUS == FEATURE_ENABLE)
 		EEPROM_DataRequestHandle();
 #endif
 
-		userCommandProcess();
+		//userCommandProcess();
 		update_BMS_ConfigurationThrough_CAN();
 		eraseUserConfigparametersFrom_EEPROM();
 
@@ -486,6 +503,66 @@ void pendingPendSVException(void)
 	*cortex_M0_ICSR = (0x1 << 28U);							/*Now pend the pendsv handler*/
 }
 
+static void analyzeCell_1_VoltCorruption(int32_t loopSpeed)
+{
+    if(cell_1_Volt_CorruptionAnalysis.corruptionStatus == 0)
+    {
+    	/*Initialization only one time*/
+    	if(cell_1_Volt_CorruptionAnalysis.cell_1_VoltRef == 0)
+    	{
+    		cell_1_Volt_CorruptionAnalysis.cell_1_VoltRef = cellVoltageAndCurrent.cellVoltage[0];
+    		cell_1_Volt_CorruptionAnalysis.corruptionRecoveryTriggerDelay = -1;
+    	}
+    	/*During sleep mode and no current is flowing*/
+    	else if((cellVoltageAndCurrent.CC2_Current < 250) && (cellVoltageAndCurrent.CC2_Current > -250)
+    			&& (read_BQ_SleepStateStatus == 1))
+    	{
+    		if(((cell_1_Volt_CorruptionAnalysis.cell_1_VoltRef - CELL_VOLT_CORRUPTION_DELTA) >= cellVoltageAndCurrent.cellVoltage[0]) ||
+    				((cell_1_Volt_CorruptionAnalysis.cell_1_VoltRef + CELL_VOLT_CORRUPTION_DELTA) <= cellVoltageAndCurrent.cellVoltage[0]))
+			{
+    			cellVoltageAndCurrent.cellVoltage[0] = cell_1_Volt_CorruptionAnalysis.cell_1_VoltRef;
+
+    			cell_1_Volt_CorruptionAnalysis.corruptionStatus = 1;
+    			cell_1_Volt_CorruptionAnalysis.corruptionRecoveryTriggerDelay = -1;
+			}
+    		else
+    		{
+    			cell_1_Volt_CorruptionAnalysis.cell_1_VoltRef = cellVoltageAndCurrent.cellVoltage[0];
+    		}
+    	}
+		else
+		{
+			cell_1_Volt_CorruptionAnalysis.cell_1_VoltRef = cellVoltageAndCurrent.cellVoltage[0];
+		}
+    }
+    else
+    {
+		if((((cell_1_Volt_CorruptionAnalysis.cell_1_VoltRef - CELL_VOLT_CORRUPTION_DELTA) <= cellVoltageAndCurrent.cellVoltage[0]) &&
+				((cell_1_Volt_CorruptionAnalysis.cell_1_VoltRef + CELL_VOLT_CORRUPTION_DELTA) >= cellVoltageAndCurrent.cellVoltage[0])) ||
+				(cellVoltageAndCurrent.CC2_Current >= 250) || (cellVoltageAndCurrent.CC2_Current <= -250)/* || (read_BQ_SleepStateStatus == 0)*/)
+		{
+			cell_1_Volt_CorruptionAnalysis.corruptionStatus = 0;
+			cell_1_Volt_CorruptionAnalysis.cell_1_VoltRef = cellVoltageAndCurrent.cellVoltage[0];
+			cell_1_Volt_CorruptionAnalysis.corruptionRecoveryTriggerDelay = -1;
+		}
+		else
+		{
+	    	cell_1_Volt_CorruptionAnalysis.corruptionRecoveryTriggerDelay += (cell_1_Volt_CorruptionAnalysis.corruptionRecoveryTriggerDelay == -1) ? 1 : loopSpeed;
+
+	    	if((int32_t)cell_1_Volt_CorruptionAnalysis.corruptionRecoveryTriggerDelay >= (int32_t)CELL_VOLT_CORRUPTION_RECOVERY_DELAY)
+	    	{
+				cell_1_Volt_CorruptionAnalysis.corruptionStatus = 0;
+				cell_1_Volt_CorruptionAnalysis.cell_1_VoltRef = cellVoltageAndCurrent.cellVoltage[0];
+				cell_1_Volt_CorruptionAnalysis.corruptionRecoveryTriggerDelay = -1;
+	    	}
+	    	else
+	    	{
+	    		cellVoltageAndCurrent.cellVoltage[0] = cell_1_Volt_CorruptionAnalysis.cell_1_VoltRef;
+	    	}
+		}
+    }
+}
+
 static void cellVoltAndCurrentUpdateTask(void)
 {
 	getVoltageCurrentFromDirectCommand((Struct_BMS_CellVolt_And_Current *)&cellVoltageAndCurrent);
@@ -493,6 +570,8 @@ static void cellVoltAndCurrentUpdateTask(void)
     cellVoltageAndCurrent.stackVoltage      *= BMS_USER_VOLT;
     cellVoltageAndCurrent.stackVoltage		+= 100;			/*100 mvolt offset is added*/
     cellVoltageAndCurrent.PACK_PinVoltage   *= BMS_USER_VOLT;
+
+    analyzeCell_1_VoltCorruption(BMS_LoopSpeed);
 
 	filterCellVoltage((int16_t *)cellVoltageAndCurrent.cellVoltage, (const uint8_t *)cellBalanceStatus.balanceFlag);
 
@@ -902,7 +981,12 @@ static void serialCommunicationUpdateTask()
 #endif	/*WEBBER_MATLAB_SERIAL_APP*/
 
 #if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
-		config_File.SD_CardStatus = SD_Card_DataUpdate();
+	    if(skip_SD_CardAccess == 0)
+	    {
+			SD_CardProcessStatus = 1;
+			config_File.SD_CardStatus = SD_Card_DataUpdate();
+			SD_CardProcessStatus = 0;
+	    }
 #endif /*MICRO_SD_CARD_FEATURE_STATUS*/
 
 		terminalPrintDelayAccumulator = terminalPrintDelayThreshold;

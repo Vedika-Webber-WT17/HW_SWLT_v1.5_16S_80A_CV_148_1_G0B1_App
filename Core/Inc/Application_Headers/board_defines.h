@@ -117,6 +117,14 @@ typedef enum
 	SIGNAL_FROM_GPIO_PIN
 }Enum_Input_Control_Signal_Source;
 
+typedef struct
+{
+	int16_t cell_1_VoltRef;
+	int32_t corruptionRecoveryTriggerDelay;
+	uint8_t corruptionStatus;
+}Struct_Cell_1_Volt_CorruptionAnalysis;
+
+
 void delay(volatile uint32_t);
 
 void terminalPrintFunction();

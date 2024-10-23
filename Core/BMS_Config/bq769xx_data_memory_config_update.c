@@ -22,7 +22,7 @@
 #define V_CELL_MODE						PRESENT_ACTIVE_CELLS
 #define PROTECTION_CONFIG				258			/*OCDL recovery:: 258,for open wire and 770, for current based recovery*/
 
-#define SHUTDWN_CELL_VOLTAGE			2680		/*LFP = 2450, NMC  = 2680*/
+#define SHUTDWN_CELL_VOLTAGE			2600		/*LFP = 2450, NMC  = 2600*/
 
 #define CUV_THRESHOLD					20
 #define CUV_REC_HYSTERESIS				2
@@ -172,7 +172,7 @@ Struct_Settings_FET FET 								= {
 														.chgPumpControl 		= 1,
 														.prechargeStartVoltage 	= 0,
 														.prechargeStopVoltage 	= 0,
-														.predischargeTimeout 	= 50,
+														.predischargeTimeout 	= 10,
 														.predischargeStopDelta 	= 0
 														};
 
@@ -278,7 +278,7 @@ volatile Struct_Protection_Recovery prot_Recovery 				= {
 														};
 
 Struct_Protection_HWD prot_HWD 							= {
-														.delay 					= 15
+														.delay 					= 40
 														};
 
 Struct_Protection_LoadDetect prot_LoadDetect 			= {

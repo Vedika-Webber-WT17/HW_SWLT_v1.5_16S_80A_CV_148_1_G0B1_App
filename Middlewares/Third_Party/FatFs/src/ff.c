@@ -760,7 +760,7 @@ void unlock_fs (
 
 #endif
 
-extern volatile int32_t uSD_CardCommunictionTimeout;
+
 
 #if _FS_LOCK != 0
 /*-----------------------------------------------------------------------*/
@@ -1292,7 +1292,6 @@ FRESULT remove_chain (	/* FR_OK(0):succeeded, !=0:error */
 		if (res != FR_OK) return res;
 	}
 
-	uSD_CardCommunictionTimeout = 0;
 	/* Remove the chain */
 	do {
 		nxt = get_fat(obj, clst);			/* Get cluster status */
@@ -1326,7 +1325,7 @@ FRESULT remove_chain (	/* FR_OK(0):succeeded, !=0:error */
 		}
 #endif
 		clst = nxt;					/* Next cluster */
-	} while ((clst < fs->n_fatent) && (uSD_CardCommunictionTimeout < 200));	/* Repeat while not the last link */
+	} while (clst < fs->n_fatent);	/* Repeat while not the last link */
 
 #if _FS_EXFAT
 	if (fs->fs_type == FS_EXFAT) {
@@ -1493,8 +1492,7 @@ FRESULT dir_sdi (	/* FR_OK(0):succeeded, !=0:error */
 
 	} else {			/* Dynamic table (sub-directory or root-directory in FAT32+) */
 		csz = (DWORD)fs->csize * SS(fs);	/* Bytes per cluster */
-		uSD_CardCommunictionTimeout = 0;
-		while ((ofs >= csz) && (uSD_CardCommunictionTimeout < 100)) {				/* Follow cluster chain */
+		while (ofs >= csz) {				/* Follow cluster chain */
 			clst = get_fat(&dp->obj, clst);				/* Get next cluster */
 			if (clst == 0xFFFFFFFF) return FR_DISK_ERR;	/* Disk error */
 			if (clst < 2 || clst >= fs->n_fatent) return FR_INT_ERR;	/* Reached to end of table or internal error */
@@ -1601,7 +1599,6 @@ FRESULT dir_alloc (	/* FR_OK(0):succeeded, !=0:error */
 	res = dir_sdi(dp, 0);
 	if (res == FR_OK) {
 		n = 0;
-		uSD_CardCommunictionTimeout = 0;
 		do {
 			res = move_window(fs, dp->sect);
 			if (res != FR_OK) break;
@@ -1615,7 +1612,7 @@ FRESULT dir_alloc (	/* FR_OK(0):succeeded, !=0:error */
 				n = 0;					/* Not a blank entry. Restart to search */
 			}
 			res = dir_next(dp, 1);
-		} while ((res == FR_OK)  && (uSD_CardCommunictionTimeout < 200));	/* Next entry with table stretch enabled */
+		} while (res == FR_OK);	/* Next entry with table stretch enabled */
 	}
 
 	if (res == FR_NO_FILE) res = FR_DENIED;	/* No directory entry to allocate */
@@ -1769,12 +1766,11 @@ void put_lfn (
 
 	i = (ord - 1) * 13;				/* Get offset in the LFN working buffer */
 	s = wc = 0;
-	uSD_CardCommunictionTimeout = 0;
 	do {
 		if (wc != 0xFFFF) wc = lfn[i++];	/* Get an effective character */
 		st_word(dir + LfnOfs[s], wc);		/* Put it */
 		if (wc == 0) wc = 0xFFFF;		/* Padding characters for left locations */
-	} while ((++s < 13) && (uSD_CardCommunictionTimeout < 100));
+	} while (++s < 13);
 	if (wc == 0xFFFF || !lfn[i]) ord |= LLEF;	/* Last LFN part is the start of LFN sequence */
 	dir[LDIR_Ord] = ord;			/* Set the LFN order */
 }
@@ -1807,8 +1803,7 @@ void gen_numname (
 
 	if (seq > 5) {	/* In case of many collisions, generate a hash number instead of sequential number */
 		sr = seq;
-		uSD_CardCommunictionTimeout = 0;
-		while ((*lfn) && (uSD_CardCommunictionTimeout < 100)) {	/* Create a CRC */
+		while (*lfn) {	/* Create a CRC */
 			wc = *lfn++;
 			for (i = 0; i < 16; i++) {
 				sr = (sr << 1) + (wc & 1);
@@ -2145,8 +2140,7 @@ FRESULT dir_read (
 	BYTE ord = 0xFF, sum = 0xFF;
 #endif
 
-	uSD_CardCommunictionTimeout = 0;
-	while ((dp->sect) && (uSD_CardCommunictionTimeout < 200)) {
+	while (dp->sect) {
 		res = move_window(fs, dp->sect);
 		if (res != FR_OK) break;
 		c = dp->dir[DIR_Name];	/* Test for the entry type */
@@ -2250,7 +2244,6 @@ FRESULT dir_find (	/* FR_OK(0):succeeded, !=0:error */
 #if _USE_LFN != 0
 	ord = sum = 0xFF; dp->blk_ofs = 0xFFFFFFFF;	/* Reset LFN sequence */
 #endif
-	uSD_CardCommunictionTimeout = 0;
 	do {
 		res = move_window(fs, dp->sect);
 		if (res != FR_OK) break;
@@ -2282,7 +2275,7 @@ FRESULT dir_find (	/* FR_OK(0):succeeded, !=0:error */
 		if (!(dp->dir[DIR_Attr] & AM_VOL) && !mem_cmp(dp->dir, dp->fn, 11)) break;	/* Is it a valid entry? */
 #endif
 		res = dir_next(dp, 0);	/* Next entry */
-	} while ((res == FR_OK)  && (uSD_CardCommunictionTimeout < 200));
+	} while (res == FR_OK);
 
 	return res;
 }
@@ -2359,14 +2352,13 @@ FRESULT dir_register (	/* FR_OK:succeeded, FR_DENIED:no free entry or too many S
 		res = dir_sdi(dp, dp->dptr - nent * SZDIRE);
 		if (res == FR_OK) {
 			sum = sum_sfn(dp->fn);	/* Checksum value of the SFN tied to the LFN */
-			uSD_CardCommunictionTimeout = 0;
 			do {					/* Store LFN entries in bottom first */
 				res = move_window(fs, dp->sect);
 				if (res != FR_OK) break;
 				put_lfn(fs->lfnbuf, dp->dir, (BYTE)nent, sum);
 				fs->wflag = 1;
 				res = dir_next(dp, 0);	/* Next entry */
-			} while (res == FR_OK && --nent && (uSD_CardCommunictionTimeout < 100));
+			} while (res == FR_OK && --nent);
 		}
 	}
 
@@ -2412,7 +2404,6 @@ FRESULT dir_remove (	/* FR_OK:Succeeded, FR_DISK_ERR:A disk error */
 
 	res = (dp->blk_ofs == 0xFFFFFFFF) ? FR_OK : dir_sdi(dp, dp->blk_ofs);	/* Goto top of the entry block if LFN is exist */
 	if (res == FR_OK) {
-		uSD_CardCommunictionTimeout = 0;
 		do {
 			res = move_window(fs, dp->sect);
 			if (res != FR_OK) break;
@@ -2425,7 +2416,7 @@ FRESULT dir_remove (	/* FR_OK:Succeeded, FR_DISK_ERR:A disk error */
 			fs->wflag = 1;
 			if (dp->dptr >= last) break;	/* If reached last entry then all entries of the object has been deleted. */
 			res = dir_next(dp, 0);	/* Next entry */
-		} while ((res == FR_OK) && (uSD_CardCommunictionTimeout < 150));
+		} while (res == FR_OK);
 		if (res == FR_NO_FILE) res = FR_INT_ERR;
 	}
 #else			/* Non LFN configuration */
@@ -2477,8 +2468,7 @@ void get_fileinfo (		/* No return code */
 	{	/* On the FAT12/16/32 volume */
 		if (dp->blk_ofs != 0xFFFFFFFF) {	/* Get LFN if available */
 			i = j = 0;
-			uSD_CardCommunictionTimeout = 0;
-			while (((w = fs->lfnbuf[j++]) != 0) && (uSD_CardCommunictionTimeout < 150)) {	/* Get an LFN character */
+			while ((w = fs->lfnbuf[j++]) != 0) {	/* Get an LFN character */
 #if !_LFN_UNICODE
 				w = ff_convert(w, 0);		/* Unicode -> OEM */
 				if (w == 0) { i = 0; break; }	/* No LFN if it could not be converted */
@@ -4040,13 +4030,12 @@ FRESULT f_lseek (
 				do {
 					/* Get a fragment */
 					tcl = cl; ncl = 0; ulen += 2;	/* Top, length and used items */
-					uSD_CardCommunictionTimeout  = 0;
 					do {
 						pcl = cl; ncl++;
 						cl = get_fat(&fp->obj, cl);
 						if (cl <= 1) ABORT(fs, FR_INT_ERR);
 						if (cl == 0xFFFFFFFF) ABORT(fs, FR_DISK_ERR);
-					} while ((cl == pcl + 1) && (uSD_CardCommunictionTimeout < 200));
+					} while (cl == pcl + 1);
 					if (ulen <= tlen) {		/* Store the length and top of the fragment */
 						*tbl++ = ncl; *tbl++ = tcl;
 					}
@@ -4113,8 +4102,7 @@ FRESULT f_lseek (
 				fp->clust = clst;
 			}
 			if (clst != 0) {
-				uSD_CardCommunictionTimeout = 0;
-				while ((ofs > bcs) && (uSD_CardCommunictionTimeout < 100)) {						/* Cluster following loop */
+				while (ofs > bcs) {						/* Cluster following loop */
 					ofs -= bcs; fp->fptr += bcs;
 #if !_FS_READONLY
 					if (fp->flag & FA_WRITE) {			/* Check if in write mode or not */
@@ -4423,13 +4411,12 @@ FRESULT f_getfree (
 			nfree = 0;
 			if (fs->fs_type == FS_FAT12) {	/* FAT12: Sector unalighed FAT entries */
 				clst = 2; obj.fs = fs;
-				uSD_CardCommunictionTimeout = 0;
 				do {
 					stat = get_fat(&obj, clst);
 					if (stat == 0xFFFFFFFF) { res = FR_DISK_ERR; break; }
 					if (stat == 1) { res = FR_INT_ERR; break; }
 					if (stat == 0) nfree++;
-				} while ((++clst < fs->n_fatent) && (uSD_CardCommunictionTimeout < 150));
+				} while (++clst < fs->n_fatent);
 			} else {
 #if _FS_EXFAT
 				if (fs->fs_type == FS_EXFAT) {	/* exFAT: Scan bitmap table */
@@ -4452,7 +4439,6 @@ FRESULT f_getfree (
 				{	/* FAT16/32: Sector alighed FAT entries */
 					clst = fs->n_fatent; sect = fs->fatbase;
 					i = 0; p = 0;
-					uSD_CardCommunictionTimeout = 0;
 					do {
 						if (i == 0) {
 							res = move_window(fs, sect++);
@@ -4467,7 +4453,7 @@ FRESULT f_getfree (
 							if ((ld_dword(p) & 0x0FFFFFFF) == 0) nfree++;
 							p += 4; i -= 4;
 						}
-					} while ((--clst) && (uSD_CardCommunictionTimeout < 100));
+					} while (--clst);
 				}
 			}
 			*nclst = nfree;			/* Return the free clusters */
@@ -5563,7 +5549,6 @@ FRESULT f_mkfs (
 	} else
 #endif	/* _FS_EXFAT */
 	{	/* Create an FAT12/16/32 volume */
-		uSD_CardCommunictionTimeout = 0;
 		do {
 			pau = au;
 			/* Pre-determine number of clusters and FAT sub-type */
@@ -5633,7 +5618,7 @@ FRESULT f_mkfs (
 
 			/* Ok, it is the valid cluster configuration */
 			break;
-		} while (1 && (uSD_CardCommunictionTimeout < 200));
+		} while (1);
 
 #if _USE_TRIM
 		tbl[0] = b_vol; tbl[1] = b_vol + sz_vol - 1;	/* Inform the device the volume area can be erased */
@@ -5700,13 +5685,12 @@ FRESULT f_mkfs (
 				st_dword(buf + 0, (fmt == FS_FAT12) ? 0xFFFFF8 : 0xFFFFFFF8);	/* Entry 0 and 1 */
 			}
 			nsect = sz_fat;		/* Number of FAT sectors */
-			uSD_CardCommunictionTimeout = 0;
 			do {	/* Fill FAT sectors */
 				n = (nsect > sz_buf) ? sz_buf : nsect;
 				if (disk_write(pdrv, buf, sect, (UINT)n) != RES_OK) return FR_DISK_ERR;
 				mem_set(buf, 0, ss);
 				sect += n; nsect -= n;
-			} while (nsect && (uSD_CardCommunictionTimeout < 500));
+			} while (nsect);
 		}
 
 		/* Initialize root directory (fill with zero) */
