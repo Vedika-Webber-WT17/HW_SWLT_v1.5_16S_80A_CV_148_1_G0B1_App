@@ -131,3 +131,21 @@ HW:35, SW:5.1.0.6.S, CV:0.4.36.0.3
 2. BMS shutdown through GPIO is disabled.
 3. CAN STB pin is added to make compatible with Non-ISO CAN BMS v2.
 4. Auto ADC calibration is implemented.
+
+HW:35, SW:5.2.0.6.S, CV:0.4.36.0.4
+----------------------------------
+1. Firmware reference is taken from 0.4.36.0.3.
+2. CAN based user config logic is updated to 4.0 (BMS type query based).
+3. Cell 1 voltage corruption logic is added.
+4. BMS restart due to SD card issue is handled and data is backed up in EEPROM like SOC & uptime.
+5. CAN based shutdown & controller only restart feature is implemented.
+6. Cell balance limit feature is added and disabled.
+
+HW:35, SW:5.3.0.6.S, CV:0.4.36.0.5
+----------------------------------
+1. Firmware reference is taken from 0.4.36.0.4.
+2. dT based thermal runaway recovery logic is added.
+3. Restart is not required after current calibration command.
+4. SD card data extraction time is optimised.
+5. Charge MOSFET control through CAN is implemented.
+6. During BMS is in config update mode, SF LED only will blink.

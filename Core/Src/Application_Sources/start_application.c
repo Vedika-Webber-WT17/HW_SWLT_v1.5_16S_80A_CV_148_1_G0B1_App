@@ -47,7 +47,7 @@ volatile uint16_t BMS_RestartCounter = 0;
 volatile uint8_t IgnitionKeyStatus = 0;
 
 /*written by @checkAndUpdate_MOSFET_InitialStatus, @PendSV_Handler, @chargerDetection_PIN_Callback, @ignition_PIN_Callback and read by @PendSV_Handler, @chargerDetection_PIN_Callback, @ignition_PIN_Callback, @send_BMS_DataToClientThrough_CAN*/
-volatile uint8_t chargerDetectionFlag = 0;
+volatile uint8_t chargerDetectionFlag = 1;
 
 volatile uint8_t CAN_IgnitionKeySignal;
 volatile uint8_t ignitionControlSignalSource = SIGNAL_FROM_GPIO_PIN;
@@ -466,7 +466,6 @@ int16_t start_BMS(void)
 
 		//userCommandProcess();
 		update_BMS_ConfigurationThrough_CAN();
-		eraseUserConfigparametersFrom_EEPROM();
 
 #if (ADC_SCAN_ALERT_FEATUERE == FEATURE_ENABLE)
 		/*Below section is used for forcefully call the @PendSV_Handler after @BQ_AlertTimeoutAccumulator expires.*/
@@ -570,6 +569,11 @@ static void cellVoltAndCurrentUpdateTask(void)
     cellVoltageAndCurrent.stackVoltage      *= BMS_USER_VOLT;
     cellVoltageAndCurrent.stackVoltage		+= 100;			/*100 mvolt offset is added*/
     cellVoltageAndCurrent.PACK_PinVoltage   *= BMS_USER_VOLT;
+
+    if((cellVoltageAndCurrent.CC2_Current >= -200) && (cellVoltageAndCurrent.CC2_Current <= 100))
+    {
+    	cellVoltageAndCurrent.CC2_Current = 0;
+    }
 
     analyzeCell_1_VoltCorruption(BMS_LoopSpeed);
 
@@ -708,7 +712,7 @@ static void cellBalancingUpdateTask()
 
 	if(activeCells.totalNumberOfCellsUsed < activeCells.maxCellCapacity)
 	{
-		serialPrintBalanceStatus |= BQ_WriteBalanceFlagFromSubCommand >> (activeCells.maxCellCapacity - activeCells.totalNumberOfCellsUsed);
+		serialPrintBalanceStatus |= (BQ_WriteBalanceFlagFromSubCommand & 0x8000) >> (activeCells.maxCellCapacity - activeCells.totalNumberOfCellsUsed);
 
 	    serialPrintBalanceStatus &= ~(1 << (activeCells.maxCellCapacity - 1));
 	}
@@ -727,7 +731,8 @@ static void faultsUpdateTask()
 
 #if (DOD_CONTROL_PUV_FEATURE == FEATURE_ENABLE)
     /*DOD control logic start*/
-    if((PUV_DOD_ControlFaultStatus == 1) || (controllerAccumulatedCharge <= (int32_t)(BMS_Max_Ah_Capacity - BMS_Initial_Ah_Capacity)))
+    if((PUV_DOD_ControlFaultStatus == 1) ||
+    		((controllerAccumulatedCharge <= (int32_t)(BMS_Max_Ah_Capacity - BMS_Initial_Ah_Capacity)) && (cellVoltageAndCurrent.CC2_Current <= DISCHARGE_CURRENT_THRESHOLD)))
     {
     	DOD_Control_BAT_Voltage = cellVoltageAndCurrent.stackVoltage;
     }
@@ -738,7 +743,7 @@ static void faultsUpdateTask()
 	}
 
 	if(PUV_DOD_ControlFaultStatus == 0)
-	{                                                           ;
+	{
 		PUV_DOD_ControlFaultConfig.recoveryThreshold_1 	= cellVoltageAndCurrent.stackVoltage + 500;
 		PUV_DOD_ControlFaultConfig.recoveryThreshold_2 	= cellVoltageAndCurrent.stackVoltage + 500;
 	}
@@ -901,7 +906,7 @@ static void outputControlUpdateTask()
         }
 
 		/*check any charge based fault is not triggered and hardware switch is turn ON, then switch ON the charge MOSFET*/
-		if( (chargeRelatedFaultStatus != 1)	&& (BMS_PresentStateStatus.presentStateStatus != IDLE_AFTER_CHG_STATE) )
+		if((chargerDetectionFlag == 1) && (chargeRelatedFaultStatus != 1) && (BMS_PresentStateStatus.presentStateStatus != IDLE_AFTER_CHG_STATE))
 		{
 			new_CHGFET_Status = ENABLE_FET;
 		}

@@ -123,7 +123,6 @@ volatile uint8_t ignition_2_Status = 0;   /*Ignition switch connected to OLED di
 volatile uint8_t userConfig_EraseStatus;
 
 volatile uint8_t M95P32_EEPROM_EraseStatus;
-volatile uint8_t userConfig_EraseStatus;
 
 static uint8_t CAN_Based_ShutdownCommandFlag;
 static uint8_t CAN_Based_RestartCommandFlag;
@@ -211,8 +210,8 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 	{
 	   if((RxData[0] == 0x10) && (RxData[7] == 0x1A) && (RxData[1] <= 100))
 	   {
-			   SOC_UserUpdateRequestValue = RxData[1];
-			   SOC_UserUpdateRequestStatus = 1;
+		   SOC_UserUpdateRequestValue = RxData[1];
+		   SOC_UserUpdateRequestStatus = 1;
 	   }
 	}
 	else if(RxHeader.Identifier == 0x18100001U)
@@ -259,6 +258,11 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 		else if((RxData[0] == 10) && (RxData[1] == 2))
 		{
 			CAN_Based_RestartCommandFlag = 1;
+		}
+
+		if((RxData[0] <= 1) && (RxData[2] == 1))
+		{
+			chargerDetectionFlag = RxData[3];
 		}
 	}
 	/*******************Runtime Configuration Update Section End********************/
@@ -582,6 +586,7 @@ extern volatile uint8_t both_OFF_ControllerSide_BMS_FaultStatus;
 
 extern volatile uint8_t SD_CardProcessStatus;
 extern volatile uint8_t skip_SD_CardAccess;
+static uint8_t SD_CardFailureUpdateTo_EEPROM_Status;
 
 extern volatile Struct_EEPROM_Runtime_Parameter_Data EEPROM_RuntimeParameter;
 
@@ -859,7 +864,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 		{
 			;
 		}
-		if(IWDG_RelodeStaus == 1)
+	    else if(IWDG_RelodeStaus == 1)
 		{
 			/*Reloads IWDG counter*/
 			hiwdg.Instance->KR = IWDG_KEY_RELOAD;
@@ -877,6 +882,14 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 		else
 		{
 			/*After 10 Sec if BMS could not established communication then the Watch-dog fault is triggered and restart the BMS*/
+		}
+
+		if((SD_CardProcessStatus == 1) && (IWDG_RelodeTimeAccumulator >= 30000) && (SD_CardFailureUpdateTo_EEPROM_Status == 0))
+		{
+			skip_SD_CardAccess = 1;
+			SD_CardFailureUpdateTo_EEPROM_Status = 1;
+
+			runtimeParamterUpdate((Struct_EEPROM_Runtime_Parameter_Data *)&EEPROM_RuntimeParameter);
 		}
 		/*****IWDG timer reload section end here*****/
 
@@ -909,6 +922,8 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 		{
 			CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameTimeoutAccumulator +=
 					(CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameTimeoutAccumulator == -1) ? 1: 100;
+
+			SF_LED_Toggle();
 		}
 
 	    if(((CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 1) || (commandProcessingStatus.BMS_ConfigModeStateStatus == 1)) && (reset_BMS_Status == 0))

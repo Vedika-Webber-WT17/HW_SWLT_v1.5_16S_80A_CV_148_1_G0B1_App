@@ -13,7 +13,7 @@
 
 typedef struct
 {
-	int32_t ChargeCurrentTaperingThershold;
+	//int32_t ChargeCurrentTaperingThershold;
 
 	int16_t minCellThreshold;
 

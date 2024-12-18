@@ -87,6 +87,7 @@ extern volatile int32_t thermalRunawayRecoveryDelay;
 extern volatile int32_t thermalRunawayTriggerDelay;
 
 extern volatile Struct_Calibration_Current cali_Current;
+extern Struct_Calibration_Current cali_CurrentRead;
 extern volatile Struct_Calibration_VCellOffset cali_VCellOffset;
 extern volatile Struct_BMS_Present_State_Config BMS_PresentStateConfig;
 extern volatile uint32_t BMS_CycleCount;
@@ -113,8 +114,6 @@ extern volatile uint32_t cycleCountUpdateValue;
 
 extern volatile uint32_t user_BMS_SerialNumber;
 extern volatile uint16_t BMS_ConfigUpdateAccumulator;
-
-extern volatile uint8_t userConfig_EraseStatus;
 
 extern volatile uint32_t RTC_TimeAccumulator;
 extern volatile int32_t controllerAccumulatedCharge;
@@ -482,8 +481,8 @@ int16_t readUserConfigAndUpdateTo_BMS_Configuration(Struct_EEPROM_User_Config_Da
             chargeTerminationConfig.minCellThreshold = userConfig->chargeTerminationMinCellThreshold;
             OCC_L1_FaultConfig.faultTriggerDelay = (userConfig->OCC_1_TriggerDelay * CORE_RUN_MODE_LOOP_SPEED);
 
-            chargeTerminationConfig.ChargeCurrentTaperingThershold
-                                                = userConfig->chargeTerminationCurrent;
+/*            chargeTerminationConfig.ChargeCurrentTaperingThershold
+                                                = userConfig->chargeTerminationCurrent;*/
             OTC_Config.faultThreshold           = userConfig->OTC_Threshold;
             OTC_Config.recoveryThreshold_1      = userConfig->OTC_RecoveryThreshold;
             OTC_Config.recoveryThreshold_2      = userConfig->OTC_RecoveryThreshold;
@@ -564,12 +563,14 @@ int16_t readUserConfigAndUpdateTo_BMS_Configuration(Struct_EEPROM_User_Config_Da
             EEPROM_ChargeCellBalanceConfig.balancingOFF_Time = (userConfig->CB_balancingOFF_Time * 1000);
             EEPROM_ChargeCellBalanceConfig.startDelta = userConfig->CB_startDelta;
             EEPROM_ChargeCellBalanceConfig.stopDelta = userConfig->CB_stopDelta;
+            EEPROM_ChargeCellBalanceConfig.noOfCellUsed = userConfig->numberOfCell;
 
             cellBalanceConfig.minVoltThreshold 	= userConfig->CB_minVoltThreshold;
             cellBalanceConfig.balancingON_Time 	= (userConfig->CB_balancingON_Time * 1000);
             cellBalanceConfig.balancingOFF_Time	= (userConfig->CB_balancingOFF_Time * 1000);
             cellBalanceConfig.startDelta		= userConfig->CB_startDelta;
             cellBalanceConfig.stopDelta			= userConfig->CB_stopDelta;
+            cellBalanceConfig.noOfCellUsed		= userConfig->numberOfCell;
 
             thermalRunawayMaxCellThreshold 					= userConfig->thermalRunawayMaxTempThreshold;
             thermalRunaway_dT_Threshold 					= userConfig->thermalRunaway_dT_Threshold;
@@ -722,6 +723,17 @@ int16_t runtimeParamterUpdate(Struct_EEPROM_Runtime_Parameter_Data *EEPROM_Runti
 	/*If Data integrity matched with EEPROM data update all related global symbols*/
 	if(temp_CRC8 == EEPROM_RuntimeParameterMetadata.runtimeParameter_CRC8)
 	{
+		if(CAN_Updated_CC_GainStatus == 1)
+		{
+			cali_Current.CC_gain 		= EEPROM_RuntimeParameter->CAN_Updated_CC_GainValue;
+			cali_Current.capacityGain	= cali_Current.CC_gain * 298261.6178;   /*dependency on: @currentGain*/
+
+			enter_CONFIG_UPDATE_Mode();
+			update_DMS_Calibration_Current((const Struct_Calibration_Current *)&cali_Current);
+			read_DMS_Calibration_Current(&cali_CurrentRead);
+			exit_CONFIG_UPDATE_Mode();
+		}
+
 		return 0;
 	}
 	else
@@ -733,14 +745,9 @@ int16_t runtimeParamterUpdate(Struct_EEPROM_Runtime_Parameter_Data *EEPROM_Runti
 
 void eraseUserConfigparametersFrom_EEPROM(void)
 {
-	if(userConfig_EraseStatus == 1)
-	{
-		erase_EEPROM_Page(EEEPROM_SEC_1);
+	erase_EEPROM_Page(EEEPROM_SEC_1);
 
-	    WEC_STD_Library_memset((uint8_t *)&userConfig, 0, sizeof(Struct_EEPROM_User_Config_Data));
-	    WEC_STD_Library_memset((uint8_t *)&userConfigMetadata, 0, sizeof(Struct_EEPROM_User_Config_MetaData));
-
-	    userConfig_EraseStatus = 0;
-	}
+	WEC_STD_Library_memset((uint8_t *)&userConfig, 0, sizeof(Struct_EEPROM_User_Config_Data));
+	WEC_STD_Library_memset((uint8_t *)&userConfigMetadata, 0, sizeof(Struct_EEPROM_User_Config_MetaData));
 }
 

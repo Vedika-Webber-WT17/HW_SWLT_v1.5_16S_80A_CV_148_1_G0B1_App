@@ -79,6 +79,8 @@ static uint8_t ASCII_DataTransferRunningStatus;
 volatile uint8_t M95P32_ASCII_Buffer[800];
 volatile uint16_t ASCII_BufferDataByteCount;
 
+volatile static uint32_t frameRetransmitAccumulator;
+
 int16_t sendStatusToMasterThrough_CAN()
 {
 	int16_t returnStatus = 0;
@@ -163,7 +165,7 @@ void transmitBinaryBlock(uint32_t transmitSize)
 		HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
 
 		/*check for dirty delay to complete the CAN data transfer*/
-		check_CAN_StatusUsingDirtydelay(50000, 1);
+		check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
 
 		IWDG_RelodeStaus = 1;
 //		HAL_Delay(1);
@@ -184,7 +186,7 @@ void transmitBinaryBlock(uint32_t transmitSize)
 	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
 
 	/*check for dirty delay to complete the CAN data transfer*/
-	check_CAN_StatusUsingDirtydelay(50000, 1);
+	check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
 
 }
 
@@ -329,20 +331,25 @@ void transferDataFile(void)
 
 			if(EEPROM_DataRetrieveTimeoutAccumulator < (int32_t)EEPROM_TIMEOUT)
 			{
+				frameRetransmitAccumulator = 100;
 				while((EEPROM_MasterStatus.connectionStatus != EEPROM_RUNNING) && (EEPROM_MasterStatus.frameAckStatus != EEPROM_ACK)
 						&& (EEPROM_DataRetrieveTimeoutAccumulator < (int32_t)EEPROM_TIMEOUT))
 				{
-					EEPROM_SlaveStatus.connectionStatus 	= EEPROM_RUNNING;
-					EEPROM_SlaveStatus.frameAckStatus		= EEPROM_ACK_IDLE;
-					EEPROM_SlaveStatus.dataStatus			= (returnStatus == FR_OK) ? EEPROM_START : EEPROM_ERROR;
-					EEPROM_SlaveStatus.days					= slaveActualFileNumber;
-					EEPROM_SlaveStatus.totalFileSize		= dataFile.totalfileSize / 1024;
-					EEPROM_SlaveStatus.transferedFileSize 	= dataFile.transmitfileSize / 1024;
+					if(frameRetransmitAccumulator >= 100)
+					{
+						EEPROM_SlaveStatus.connectionStatus 	= EEPROM_RUNNING;
+						EEPROM_SlaveStatus.frameAckStatus		= EEPROM_ACK_IDLE;
+						EEPROM_SlaveStatus.dataStatus			= (returnStatus == FR_OK) ? EEPROM_START : EEPROM_ERROR;
+						EEPROM_SlaveStatus.days					= slaveActualFileNumber;
+						EEPROM_SlaveStatus.totalFileSize		= dataFile.totalfileSize / 1024;
+						EEPROM_SlaveStatus.transferedFileSize 	= dataFile.transmitfileSize / 1024;
 
-					sendStatusToMasterThrough_CAN();
-
-					HAL_Delay(100);
+						sendStatusToMasterThrough_CAN();
+					}
+					HAL_Delay(50);//100
+					frameRetransmitAccumulator += 50;
 				}
+				frameRetransmitAccumulator = 0;
 
 				WEC_STD_Library_memset((void *)&EEPROM_MasterStatus, 0, sizeof(EEPROM_MasterStatus));
 			}
@@ -396,18 +403,23 @@ void transferDataFile(void)
 
 				sendStatusToMasterThrough_CAN();
 
+				frameRetransmitAccumulator = 100;
 				while((EEPROM_MasterStatus.connectionStatus != EEPROM_RUNNING) && (EEPROM_MasterStatus.frameAckStatus != EEPROM_ACK)
 						&& (EEPROM_DataRetrieveTimeoutAccumulator < (int32_t)EEPROM_TIMEOUT))
 				{
+					if(frameRetransmitAccumulator >= 100)
+					{
 					EEPROM_SlaveStatus.connectionStatus 	= EEPROM_RUNNING;
 					EEPROM_SlaveStatus.frameAckStatus		= EEPROM_ACK_IDLE;
 					EEPROM_SlaveStatus.dataStatus			= EEPROM_END;
 					EEPROM_SlaveStatus.days				= slaveActualFileNumber;
 
 					sendStatusToMasterThrough_CAN();
-
-					HAL_Delay(100);
+					}
+					HAL_Delay(50);//100
+					frameRetransmitAccumulator += 50;
 				}
+				frameRetransmitAccumulator = 0;
 
 				WEC_STD_Library_memset((void *)&EEPROM_MasterStatus, 0, sizeof(EEPROM_MasterStatus));
 			}
@@ -417,17 +429,22 @@ void transferDataFile(void)
 
 		if(EEPROM_DataRetrieveTimeoutAccumulator < (int32_t)EEPROM_TIMEOUT)
 		{
+			frameRetransmitAccumulator = 100;
 			while((EEPROM_MasterStatus.connectionStatus != EEPROM_END) && (EEPROM_DataRetrieveTimeoutAccumulator < (int32_t)EEPROM_TIMEOUT))
 			{
-				EEPROM_SlaveStatus.connectionStatus 	= EEPROM_END;
-				EEPROM_SlaveStatus.frameAckStatus		= EEPROM_ACK_IDLE;
-				EEPROM_SlaveStatus.dataStatus			= EEPROM_IDLE;
-				EEPROM_SlaveStatus.days				= slaveActualFileNumber;
+				if(frameRetransmitAccumulator >= 100)
+				{
+					EEPROM_SlaveStatus.connectionStatus 	= EEPROM_END;
+					EEPROM_SlaveStatus.frameAckStatus		= EEPROM_ACK_IDLE;
+					EEPROM_SlaveStatus.dataStatus			= EEPROM_IDLE;
+					EEPROM_SlaveStatus.days				= slaveActualFileNumber;
 
-				sendStatusToMasterThrough_CAN();
-
-				HAL_Delay(100);
+					sendStatusToMasterThrough_CAN();
+				}
+				HAL_Delay(50);//100
+				frameRetransmitAccumulator += 50;
 			}
+			frameRetransmitAccumulator = 0;
 
 			WEC_STD_Library_memset((void *)&EEPROM_MasterStatus, 0, sizeof(EEPROM_MasterStatus));
 		}

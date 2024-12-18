@@ -711,8 +711,8 @@ int16_t sendConfigurationData(void)
 
     /*send Function:9, sub-function:4*/
     USART_Command_TX_Buffer[4]  = 4;
-    USART_Command_TX_Buffer[5]  = (chargeTerminationConfig.ChargeCurrentTaperingThershold >> 8);
-    USART_Command_TX_Buffer[6]  = (chargeTerminationConfig.ChargeCurrentTaperingThershold & 0xFF);
+    USART_Command_TX_Buffer[5]  = 0;//(chargeTerminationConfig.ChargeCurrentTaperingThershold >> 8);
+    USART_Command_TX_Buffer[6]  = 0;//(chargeTerminationConfig.ChargeCurrentTaperingThershold & 0xFF);
     USART_Command_TX_Buffer[7]  = OTC_Config.faultThreshold;
     USART_Command_TX_Buffer[8]  = OTC_Config.recoveryThreshold_1;
     USART_Command_TX_Buffer[9]  = (OTC_Config.faultTriggerDelay / 1000);
@@ -993,8 +993,8 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 
 	    /*Frame : 1, Sub frame : 4*/
 	    USART_Command_TX_Buffer[0]  = '+';
-	    USART_Command_TX_Buffer[1]  = (chargeTerminationConfig.ChargeCurrentTaperingThershold >> 8);
-	    USART_Command_TX_Buffer[2]  = (chargeTerminationConfig.ChargeCurrentTaperingThershold & 0xFF);
+	    USART_Command_TX_Buffer[1]  = 0;//(chargeTerminationConfig.ChargeCurrentTaperingThershold >> 8);
+	    USART_Command_TX_Buffer[2]  = 0;//(chargeTerminationConfig.ChargeCurrentTaperingThershold & 0xFF);
 	    USART_Command_TX_Buffer[3]  = OTC_Config.faultThreshold;
 	    USART_Command_TX_Buffer[4]  = OTC_Config.recoveryThreshold_1;
 	    USART_Command_TX_Buffer[5]  = (OTC_Config.faultTriggerDelay / 1000);
