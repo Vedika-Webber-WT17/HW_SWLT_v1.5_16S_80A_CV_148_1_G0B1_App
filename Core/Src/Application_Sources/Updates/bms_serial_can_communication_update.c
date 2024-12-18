@@ -188,6 +188,8 @@ extern volatile uint8_t userExitConfigUpdateModeRequest;
 extern volatile uint16_t SOH_DropPercentage;
 
 extern volatile Struct_M95P32_EEPROM_MetaData M95P32_EEPROM_MetaData;
+
+extern volatile uint8_t userConfig_EraseStatus;
 /**********extern symbol section end**********/
 
 static int32_t configurationUpdateDelayAccumulator = -1;
@@ -271,6 +273,10 @@ void update_BMS_ConfigurationThrough_CAN(void)
 			CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus = 1;
 
 			DSG_OFF();
+
+			PF_LED_Clear();
+			BUZZER_Clear();
+			HEART_BEAT_OFF();
 
 			temp_CHGFET_Status = (1 << CHGFET_BIT_POS);
 			writeDataFromSubCommand(FET_CONTROL, &temp_CHGFET_Status, 1);
@@ -460,7 +466,7 @@ void update_BMS_ConfigurationThrough_CAN(void)
 		{
 	           /*Error handling*/
 #if(BMS_CURRENT_CAPACITY == CURRENT_CONTACTOR)
-			if( (tempUserConfig.OCD_1_Threshold > 350) || (tempUserConfig.OCD_1_Threshold < 30) || (tempUserConfig.OCD_1_TriggerDelay > 250) || (tempUserConfig.OCD_1_TriggerDelay < 1) || (tempUserConfig.OCD_2_Threshold > 350) ||
+			if( (tempUserConfig.OCD_1_Threshold > 350) || (tempUserConfig.OCD_1_Threshold < 30) || (tempUserConfig.OCD_1_TriggerDelay > 250) || (tempUserConfig.OCD_1_TriggerDelay < 1) || (tempUserConfig.OCD_2_Threshold > 700) ||
 				(tempUserConfig.OCD_2_Threshold < 100) || (tempUserConfig.OCC_2_Threshold > 350) || (tempUserConfig.OCC_2_Threshold < 20) || (tempUserConfig.OCC_1_Threshold > 250) || (tempUserConfig.OCC_1_Threshold < 1))
 #elif (BMS_CURRENT_CAPACITY == CURRENT_75A)
 			if( (tempUserConfig.OCD_1_Threshold > 85) || (tempUserConfig.OCD_1_Threshold < 15) || (tempUserConfig.OCD_1_TriggerDelay > 250) || (tempUserConfig.OCD_1_TriggerDelay < 1) || (tempUserConfig.OCD_2_Threshold > 208) ||
@@ -602,8 +608,6 @@ void update_BMS_ConfigurationThrough_CAN(void)
 		/*check for dirty delay to complete the CAN data transfer*/
 		returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
 
-
-
 		CAN_Based_ConfigUpdate.frameAnalyzeLockStatus = 0;
 	}
 
@@ -622,6 +626,22 @@ void update_BMS_ConfigurationThrough_CAN(void)
         exit_CONFIG_UPDATE_Mode();
 
         writeWithDirectCommand(ALARM_STATUS, 0xFFFF);
+
+		WEC_STD_Library_memset((void *)CAN_Tx_Data, 0, sizeof(CAN_Tx_Data));
+
+        CAN_Tx_Data[0] = 2;	/*Timeout*/
+        CAN_Tx_Data[1] = USER_COMMAND_BMS_ADDRESS;
+        CAN_Tx_Data[2] = 0x20;
+
+        configUpdateFrameIndex = -1;
+    	CAN_Based_ConfigUpdate.configurationRequest = 0;
+    	CAN_Based_ConfigUpdate.commandProcessingError = 0;
+
+		TxHeader.Identifier = 0x18100400;
+		HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
+
+		/*check for dirty delay to complete the CAN data transfer*/
+		returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
 	}
 
 }
@@ -670,6 +690,12 @@ static void runtimeParameterUpdateThrough_CAN()
 
     	user_BMS_SerialNumberUpdateStatus = 0;
     }
+
+	if(userConfig_EraseStatus == 1)
+	{
+		eraseUserConfigparametersFrom_EEPROM();
+		userConfig_EraseStatus = 0;
+	}
 }
 
 static int16_t send_BMS_BroadcastMessageThrough_CAN(void)
@@ -712,8 +738,8 @@ static int16_t send_BMS_BroadcastMessageThrough_CAN(void)
 	CAN_Tx_Data[1] = *( (char *)( &controllerAccumulatedCharge) + 1 );
 	CAN_Tx_Data[2] = *( (char *)( &controllerAccumulatedCharge) + 2 );
 	CAN_Tx_Data[3] = *( (char *)( &controllerAccumulatedCharge) + 3 );
-	CAN_Tx_Data[4] = 0;	/*Reserved*/
-	CAN_Tx_Data[5] = 0;	/*Reserved*/
+	CAN_Tx_Data[4] = (cellVoltageAndCurrent.PACK_PinVoltage / 10) & 0xff;
+	CAN_Tx_Data[5] = ((cellVoltageAndCurrent.PACK_PinVoltage / 10) >> 8) & 0xff;
 	CAN_Tx_Data[6] = 0;
 	CAN_Tx_Data[7] = 0;
 
@@ -922,7 +948,7 @@ static int16_t send_BMS_BroadcastMessageThrough_CAN(void)
 	CAN_Tx_Data[4] = BMS_SW_VERSION_MINOR;
 	CAN_Tx_Data[5] = BMS_SW_VERSION_PATCH;
 	CAN_Tx_Data[6] = BMS_SW_VERSION_FEATURE;
-	CAN_Tx_Data[7] = BMS_SW_VERSION_STATUS;
+	CAN_Tx_Data[7] = USER_COMMAND_BMS_ADDRESS;
 
 	TxHeader.Identifier = (EXTD_TX_ID + 0x12);			/*Extended transmit ID : 0x1801A202 */
 	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
@@ -1016,8 +1042,8 @@ static int16_t send_BMS_ConfigurationThrough_CAN(void)
 	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
 
 	/********Frame 4********/
-	CAN_Tx_Data[0]  = (chargeTerminationConfig.ChargeCurrentTaperingThershold & 0xFF);
-	CAN_Tx_Data[1]  = (chargeTerminationConfig.ChargeCurrentTaperingThershold >> 8);
+	CAN_Tx_Data[0]  = 0;//(chargeTerminationConfig.ChargeCurrentTaperingThershold & 0xFF);
+	CAN_Tx_Data[1]  = 0;//(chargeTerminationConfig.ChargeCurrentTaperingThershold >> 8);
 	CAN_Tx_Data[2]  = OTC_Config.faultThreshold;
 	CAN_Tx_Data[3]  = OTC_Config.recoveryThreshold_1;
 	CAN_Tx_Data[4]  = (OTC_Config.faultTriggerDelay / 1000);

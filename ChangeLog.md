@@ -101,3 +101,21 @@ HW:35, SW:5.1.0.6.S, CV:0.4.36.0.3
 3. Extra 2 degree offset from STM32 temperature is removed.
 4. External ADC reference voltage is changed from 2500 mV to 2485 mV.
 5. pack pin & LD pin gain is calibrated.
+
+HW:35, SW:5.2.0.6.S, CV:0.4.36.0.4
+----------------------------------
+1. CAN auto retransmit logic is disabled.
+2. FATFS max sector size is changed from 4098 to 512.
+3. SD card timer speeds are reduced to provide time for communication if SD card is not working properly.
+4. HWD is changed from 15 to 40 seconds.
+5. PDSG trigger threshold is changed fro 500 mSec to 100 mSec.
+
+HW:35, SW:5.3.0.6.S, CV:0.4.36.0.5
+----------------------------------
+1. Firmwre is changed from EEPROM to SD card.
+2. OCD L2 filter max threshold in user config for contator is changed from 350 Amp to 700 Amp.
+3. User command configuration timeout indication is transmitted in CAN.
+4. CAN matrix is updated to 0.1.4.2.
+5. During idle state i.e. no current is flowing, BMS shows 0 Amp current.
+6. Cell balancing status indication bug is fixed.
+7. Ah dala calaculation of BQ during idle condition is discarded (to prevent long time idle state Ah shift).

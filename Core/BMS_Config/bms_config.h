@@ -13,7 +13,7 @@
 #define BMS_HW_VERSION							35				/*2 Byte*/
 
 #define BMS_SW_VERSION_MAJOR					5				/*1 Byte*/
-#define BMS_SW_VERSION_MINOR					2				/*1 Byte*/
+#define BMS_SW_VERSION_MINOR					3				/*1 Byte*/
 #define BMS_SW_VERSION_PATCH					0				/*2 Byte*/	/*Bug Fix Count*/
 #define BMS_SW_VERSION_FEATURE					6				/*1 Byte*/
 #define BMS_SW_VERSION_STATUS					'S'				/*1 Byte*/	/*s: Stable, D: Developing Stage*/
@@ -22,7 +22,7 @@
 #define BMS_SERIES								4U 								/*1 Byte*/
 #define BMS_SOFTWARE_UPDATE						36U								/*2 Byte*/
 #define BMS_CONFIG_MODIFY_COUNT					0U 								/*1 Byte*/
-#define BMS_FIRMWARE_MINOR_UPDATE				4								/*1 Byte*/
+#define BMS_FIRMWARE_MINOR_UPDATE				5								/*1 Byte*/
 
 /******************Battery Pack Config******************/
 #define BMS_MAX_CELL_CAPACITY					16
@@ -78,9 +78,9 @@
 
 #define	PUV_DOD_CONTROL_FAULT_THRESHOLD				(PUV_FAULT_THRESHOLD + (500 * TOTAL_NUMBER_OF_USED_CELL))				/*In mVolt*/
 #define	PUV_DOD_CONTROL_FAULT_TRIGGER_DELAY			3000							/*In mSec*/
-#define PUV_DOD_CONTROL_FAULT_RECOVERY_THRSHLD_1	(PUV_FAULT_RECOVERY_THRSHLD_1 + (500 * TOTAL_NUMBER_OF_USED_CELL))	/*In mVolt*/
+#define PUV_DOD_CONTROL_FAULT_RECOVERY_THRSHLD_1	(PUV_FAULT_RECOVERY_THRSHLD_1 + (125 * TOTAL_NUMBER_OF_USED_CELL))	/*In mVolt*/
 #define PUV_DOD_CONTROL_FAULT_RECOVERY_DELAY_1		90000   						/*In mSec*/
-#define PUV_DOD_CONTROL_FAULT_RECOVERY_THRSHLD_2	(PUV_FAULT_RECOVERY_THRSHLD_1 + (500 * TOTAL_NUMBER_OF_USED_CELL))	/*In mVolt*/
+#define PUV_DOD_CONTROL_FAULT_RECOVERY_THRSHLD_2	(PUV_FAULT_RECOVERY_THRSHLD_1 + (125 * TOTAL_NUMBER_OF_USED_CELL))	/*In mVolt*/
 #define PUV_DOD_CONTROL_FAULT_RECOVERY_DELAY_2		90000   						/*In mSec*/
 
 /******************Over Current protection Macros******************/
@@ -93,7 +93,7 @@
 
 /******************charge termination macros********************/
 #define CHG_TERMINATION_MIN_CELL_VOLT                   4175               		/*In mVolt*/	/*LFP = 3300, NMC = 4175*/
-#define CHG_TERMINATION_CURRENT_TAPERING_THRSHLD		4000					/*In mAmp*/		/*No use, it was used in old logics*/
+//#define CHG_TERMINATION_CURRENT_TAPERING_THRSHLD		4000					/*In mAmp*/		/*No use, it was used in old logics*/
 #define CHG_TERMINATION_TRIGGER_DELAY                   1000                    /*In mSec*/
 
 /************Cell balancing macros*************/
@@ -159,8 +159,8 @@
 #define ADC_SCAN_ALERT_FEATUERE					FEATURE_DISABLE
 #define BODY_DIODE_FEATURE_STATUS             	FEATURE_ENABLE
 #define	CAN_PROTOCOL_FEATURE_STATUS             FEATURE_ENABLE
-#define MICRO_SD_CARD_FEATURE_STATUS			FEATURE_DISABLE//FEATURE_ENABLE//
-#define M95P32_EEPROM_FEATURE_STATUS			FEATURE_ENABLE//FEATURE_DISABLE//
+#define MICRO_SD_CARD_FEATURE_STATUS			FEATURE_ENABLE//FEATURE_DISABLE//
+#define M95P32_EEPROM_FEATURE_STATUS			FEATURE_DISABLE//FEATURE_ENABLE//
 #define OLED_DISPLAY_FEATURE_STATUS             FEATURE_DISABLE
 #define SOP_TABLE_FEATURE_STATUS				FEATURE_DISABLE
 #define WEBBER_MATLAB_SERIAL_APP				FEATURE_ENABLE
@@ -198,6 +198,7 @@
 #define THERMAL_RUNAWAY_RECOVERY_THRESHOLD		55								/*In Degree Celsius*/
 #define THERMAL_RUNAWAY_TRIGGER_DELAY			60000							/*In mSeconds*/
 #define THERMAL_RUNAWAY_RECOVERY_DELAY			120000							/*In mSeconds*/
+#define THERMAL_RUNAWAY_RECOVERY_DELTA_THR		(THERMAL_RUNAWAY_DELTA_TEMP_THR - 2)	/*In Degree Celsius*/
 
 #define HIGH_TEMP_INDICATION_TRGR_THRSHLD		60							/*In Degree Celsius*/
 #define HIGH_TEMP_INDICATION_TRGR_DELAY			60000						/*In mSeconds*/
