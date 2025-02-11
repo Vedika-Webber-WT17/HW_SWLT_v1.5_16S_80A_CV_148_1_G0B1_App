@@ -65,6 +65,29 @@ static int8_t lastActiveCellIndexNumber = -1;
 
 static int32_t balancingStartAccumulator = -1;
 
+#if (CELL_LOW_BALANCING_FEATURE == FEATURE_ENABLE)
+static void limitMaximumNumberOfCellBalancig(const  Struct_Cell_Balance_Config * balanceConfig, Struct_Cell_Balance_Status * balancingStatus)
+{
+	uint8_t maxAllowedCellBalance = 0; /*Initialize*/
+
+	if(cellBalanceFilterStatus.referenceCellIndex != -1)
+	{
+		for(volatile int8_t counter = 0; counter <= balanceConfig->noOfCellUsed; counter ++)
+		{
+			if((balancingStatus->balanceFlag[counter] == 1) && (counter != cellBalanceFilterStatus.referenceCellIndex) &&
+					(maxAllowedCellBalance < (MAX_NO_OF_CELL_BALANCE - 1)))
+			{
+				maxAllowedCellBalance++;
+			}
+			else if(counter != cellBalanceFilterStatus.referenceCellIndex)
+			{
+				balancingStatus->balanceFlag[counter] = 0;
+			}
+		}
+	}
+}
+#endif	/*CELL_LOW_BALANCING_FEATURE*/
+
 static void filterCellBalance(const int16_t * cellVoltage, const  Struct_Cell_Balance_Config * balanceConfig, Struct_Cell_Balance_Status * balancingStatus)
 {
 	/*************Cell balance ON period and @dutyCycleCurrentValue is zero, section start**************/
@@ -151,6 +174,10 @@ static void filterCellBalance(const int16_t * cellVoltage, const  Struct_Cell_Ba
 					}
 				}
 			}
+#if (CELL_LOW_BALANCING_FEATURE == FEATURE_ENABLE)
+			/*Limit Maximum Number of Cell Balancing.*/
+			limitMaximumNumberOfCellBalancig(balanceConfig, balancingStatus);
+#endif	/*CELL_LOW_BALANCING_FEATURE*/
 		}
 	}
 	/*************Cell balance ON period and @dutyCycleCurrentValue is zero, section end**************/
@@ -242,6 +269,11 @@ static void filterCellBalance(const int16_t * cellVoltage, const  Struct_Cell_Ba
                 lastActiveCellIndexNumber = counter;
 			}
 		}
+#if (CELL_LOW_BALANCING_FEATURE == FEATURE_ENABLE)
+		/*Limit Maximum Number of Cell Balancing.*/
+		limitMaximumNumberOfCellBalancig(balanceConfig, balancingStatus);
+#endif	/*CELL_LOW_BALANCING_FEATURE*/
+
 		cellBalanceFilterStatus.switchCellBalanceCompleteFlag = 1;
         lastActiveCellReferenceFlag = 0;
         lastActiveCellIndexNumber = -1;

@@ -10,26 +10,26 @@
 #define BMS_CONFIG_H_
 
 /******************BMS Version Info******************/
-#define BMS_HW_VERSION							35				/*2 Byte*/
+#define BMS_HW_VERSION							39				/*2 Byte*/
 
 #define BMS_SW_VERSION_MAJOR					5				/*1 Byte*/
-#define BMS_SW_VERSION_MINOR					1				/*1 Byte*/
+#define BMS_SW_VERSION_MINOR					3				/*1 Byte*/
 #define BMS_SW_VERSION_PATCH					0				/*2 Byte*/	/*Bug Fix Count*/
 #define BMS_SW_VERSION_FEATURE					6				/*1 Byte*/
 #define BMS_SW_VERSION_STATUS					'S'				/*1 Byte*/	/*s: Stable, D: Developing Stage*/
 
-#define CLIENT_UNQ_NUMBER						0U 								/*2 Byte, Each client has a unique number assigned by Webber*/
-#define BMS_SERIES								4U 								/*1 Byte*/
-#define BMS_SOFTWARE_UPDATE						36U								/*2 Byte*/
-#define BMS_CONFIG_MODIFY_COUNT					0U 								/*1 Byte*/
-#define BMS_FIRMWARE_MINOR_UPDATE				3//2U								/*1 Byte*/
+#define CLIENT_UNQ_NUMBER						0 								/*2 Byte, Each client has a unique number assigned by Webber*/
+#define BMS_SERIES								13 								/*1 Byte*/
+#define BMS_SOFTWARE_UPDATE						38								/*2 Byte*/
+#define BMS_CONFIG_MODIFY_COUNT					0 								/*1 Byte*/
+#define BMS_FIRMWARE_MINOR_UPDATE				0								/*1 Byte*/
 
 /******************Battery Pack Config******************/
 #define BMS_MAX_CELL_CAPACITY					16
 #define TOTAL_NUMBER_OF_USED_CELL 				16
 #define PRESENT_ACTIVE_CELLS					0xFFFF							/*It indicates used cells, out of max cell capacity of the BMS*/
 
-#define BMS_MAX_MILLIAMPERE_HOUR 				60000							/*In milliampere-hour*/
+#define BMS_MAX_MILLIAMPERE_HOUR 				50000							/*In milliampere-hour*/
 
 #define CHARGE_CURRENT_THRESHOLD 				100 							/*In mAmp*/
 #define DISCHARGE_CURRENT_THRESHOLD 			-250							/*In mAmp*/
@@ -42,7 +42,7 @@
 #define CURRENT_60A								2
 #define CURRENT_45A								3
 
-#define BMS_CURRENT_CAPACITY					CURRENT_75A
+#define BMS_CURRENT_CAPACITY					CURRENT_60A
 
 /******************Cell Over Voltage Macros******************/
 #define	COV_FAULT_THRESHOLD						4245							/*In mVolt*/	/*LFP = 3645, NMC = 4245*/
@@ -97,14 +97,15 @@
 #define CHG_TERMINATION_TRIGGER_DELAY                   1000                    /*In mSec*/
 
 /************Cell balancing macros*************/
+#define MAX_NO_OF_CELL_BALANCE					3
 #define CB_TRIGGER_DELAY						10000							/*In mSec*/
 
 #define CB_CHG_MAXTH							3600							/*In mVolt, max cell voltage should be above this threshold*/	/*LFP = 3300, NMC = 3600*/
 #define CB_CHG_MINTH							3400							/*In mVolt, min cell voltage should be above this threshold*/	/*LFP = 3200, NMC = 3400*/
-#define CB_CHG_START_DELTA						15								/*In mVolt, charge state*/	/*LFP = 10, NMC = 15*/
-#define CB_CHG_STOP_DELTA						10								/*In mVolt, charge state*/	/*LFP = 5, NMC = 10*/
+#define CB_CHG_START_DELTA						10								/*In mVolt, charge state*/	/*LFP = 10, NMC = 15*/
+#define CB_CHG_STOP_DELTA						5								/*In mVolt, charge state*/	/*LFP = 5, NMC = 10*/
 #define CHG_BALANCE_ON_TIME						6000							/*In mSec, charge state*/
-#define CHG_BALANCE_OFF_TIME					1000							/*In mSec, charge state*/
+#define CHG_BALANCE_OFF_TIME					6000							/*In mSec, charge state*/
 
 /*************************Temperature fault related Macros*************************/
 #define OTC_FAULT_TRIGGER_THRESHOLD				55								/*In celsius*/
@@ -117,7 +118,7 @@
 #define OTD_FAULT_RECOVERY_THRESHOLD_1			55								/*In celsius*/
 #define OTD_FAULT_RECOVERY_THRESHOLD_2			55								/*In celsius*/
 
-#define OTF_FAULT_TRIGGER_THRESHOLD				90								/*In celsius*/
+#define OTF_FAULT_TRIGGER_THRESHOLD				85								/*In celsius*/
 #define OTF_FAULT_TRIGGER_DELAY					5000							/*In mSec*/
 #define OTF_FAULT_RECOVERY_THRESHOLD_1			70								/*In celsius*/
 #define OTF_FAULT_RECOVERY_THRESHOLD_2			70								/*In celsius*/
@@ -158,8 +159,8 @@
 #define ADC_SCAN_ALERT_FEATUERE					FEATURE_DISABLE
 #define BODY_DIODE_FEATURE_STATUS             	FEATURE_ENABLE
 #define	CAN_PROTOCOL_FEATURE_STATUS             FEATURE_ENABLE
-#define MICRO_SD_CARD_FEATURE_STATUS			FEATURE_DISABLE//FEATURE_ENABLE//
-#define M95P32_EEPROM_FEATURE_STATUS			FEATURE_ENABLE//FEATURE_DISABLE//
+#define MICRO_SD_CARD_FEATURE_STATUS			FEATURE_ENABLE//FEATURE_DISABLE//
+#define M95P32_EEPROM_FEATURE_STATUS			FEATURE_DISABLE//FEATURE_ENABLE//
 #define OLED_DISPLAY_FEATURE_STATUS             FEATURE_DISABLE
 #define SOP_TABLE_FEATURE_STATUS				FEATURE_DISABLE
 #define WEBBER_MATLAB_SERIAL_APP				FEATURE_ENABLE
@@ -169,6 +170,7 @@
 #define REVERSE_CURRENT_FAULT_FEATURE			FEATURE_ENABLE
 #define IGITION_ASSERT_ENABLE_FEATURE			FEATURE_DISABLE
 #define ADC_ERROR_CALIBRATION_FEATURE			FEATURE_ENABLE
+#define CELL_LOW_BALANCING_FEATURE				FEATURE_ENABLE
 
 #if (SOP_TABLE_FEATURE_STATUS == FEATURE_ENABLE)
 /****************SOP Table related Macros****************/
@@ -202,7 +204,7 @@
 #define HIGH_TEMP_INDICATION_RECOVERY_THRSHLD	58							/*In Degree Celsius*/
 
 /****************Failure sensor warning section start**********************/
-#define TEMPERATURE_SENSOR_WARNING_MAX_IGNORE 		2		/*In Number of sensor*/
+#define TEMPERATURE_SENSOR_WARNING_MAX_IGNORE 		1		/*In Number of sensor*/
 #define TEMPERATURE_SENSOR_WARNING_TRIGGER_DELAY	3000	/*In mSec*/
 #define TEMPERATURE_SENSOR_WARNING_RECOVERY_DELAY	90000	/*In mSec*/
 
@@ -215,11 +217,15 @@
 /***************************BMS voltage and current Config***************************/
 #define BMS_USER_AMP                            10                             	/*In mAmp*/
 #define BMS_USER_VOLT                           10                             	/*in mVolt*/
-#define BMS_SENS_RESISTOR_VALUE                 4                              	/* 1/x mOhm format*/
-#define BMS_CURRENT_GAIN						32.28110212
+#define BMS_SENS_RESISTOR_VALUE                 3                              	/* 1/x mOhm format*/
+#define BMS_CURRENT_GAIN						23.98113605
 
 
 /*------------------ Macros below are not needed to be changed for every project ------------------*/
+/*****Cell 1 reading corruption during sleep mode macros*****/
+#define CELL_VOLT_CORRUPTION_DELTA				100		/*In mV*/
+#define CELL_VOLT_CORRUPTION_RECOVERY_DELAY		60000	/*In mSec*/
+
 /*****************BLE related Macros***************/
 #define BLE_RESTART_TIMEOUT						10800000		/*In mSec*/
 
@@ -234,7 +240,7 @@
 #define M95P32_EEPROM_DATA_UPDATE_INTERVAL		90000	/*In mSec*/
 
 /*****************Temperature sensor Macros******************/
-#define TOTAL_TEMP_SENSOR						7								/*number*/
+#define TOTAL_TEMP_SENSOR						5								/*number*/
 #define BQ_ADC_LSB_COUNT_ADCIN_MEASUREMENT      0.241   						/*uV*/
 #define EXTERNAL_REF_VOLTAGE                 	2485							/*mVolt*/
 #define PULL_UP_RESISTOR                        30000							/*ohm*/

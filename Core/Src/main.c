@@ -240,7 +240,7 @@ static void MX_ADC1_Init(void)
 
   /** Configure Regular Channel
   */
-  sConfig.Channel = ADC_CHANNEL_4;
+  sConfig.Channel = ADC_CHANNEL_5;
   sConfig.Rank = ADC_REGULAR_RANK_1;
   sConfig.SamplingTime = ADC_SAMPLINGTIME_COMMON_1;
   if (HAL_ADC_ConfigChannel(&hadc1, &sConfig) != HAL_OK)
@@ -303,7 +303,7 @@ static void MX_FDCAN2_Init(void)
   hfdcan2.Init.ClockDivider = FDCAN_CLOCK_DIV1;
   hfdcan2.Init.FrameFormat = FDCAN_FRAME_CLASSIC;
   hfdcan2.Init.Mode = FDCAN_MODE_NORMAL;
-  hfdcan2.Init.AutoRetransmission = ENABLE;
+  hfdcan2.Init.AutoRetransmission = DISABLE;
   hfdcan2.Init.TransmitPause = DISABLE;
   hfdcan2.Init.ProtocolException = DISABLE;
   hfdcan2.Init.NominalPrescaler = 6;
@@ -725,65 +725,54 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOA_CLK_ENABLE();
   __HAL_RCC_GPIOB_CLK_ENABLE();
   __HAL_RCC_GPIOC_CLK_ENABLE();
-  __HAL_RCC_GPIOD_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOA, GPIO_OUT_1_Pin|BLE_Power_Pin|SPI2_CS_Pin|EEPROM_HOLD_Pin
-                          |INS_DETECT_S2_Pin|INS_DETECT_S1_Pin|LDO_Control_Pin|BQ_RST_SHTDWN_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOA, BQ_RST_SHTDWN_Pin|DFETOFF_Pin|CAN_STB_Pin|SPI2_CS_Pin
+                          |EEPROM_HOLD_Pin|LDO_Control_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOB, BUZZER_Pin|PF_LED_Pin|SF_LED_Pin|HEART_BEAT_LED_Pin
-                          |EXT_12V_5V_Control_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOB, BUZZER_Pin|BLE_Power_Pin|PF_LED_Pin|SF_LED_Pin
+                          |HEART_BEAT_LED_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOC, EEPROM_WP_Pin|CAN_STB_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(EEPROM_WP_GPIO_Port, EEPROM_WP_Pin, GPIO_PIN_RESET);
 
-  /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(DFETOFF_GPIO_Port, DFETOFF_Pin, GPIO_PIN_RESET);
-
-  /*Configure GPIO pins : GPIO_OUT_1_Pin BLE_Power_Pin SPI2_CS_Pin EEPROM_HOLD_Pin
-                           INS_DETECT_S2_Pin INS_DETECT_S1_Pin LDO_Control_Pin BQ_RST_SHTDWN_Pin */
-  GPIO_InitStruct.Pin = GPIO_OUT_1_Pin|BLE_Power_Pin|SPI2_CS_Pin|EEPROM_HOLD_Pin
-                          |INS_DETECT_S2_Pin|INS_DETECT_S1_Pin|LDO_Control_Pin|BQ_RST_SHTDWN_Pin;
+  /*Configure GPIO pins : BQ_RST_SHTDWN_Pin DFETOFF_Pin CAN_STB_Pin SPI2_CS_Pin
+                           EEPROM_HOLD_Pin LDO_Control_Pin */
+  GPIO_InitStruct.Pin = BQ_RST_SHTDWN_Pin|DFETOFF_Pin|CAN_STB_Pin|SPI2_CS_Pin
+                          |EEPROM_HOLD_Pin|LDO_Control_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 
-  /*Configure GPIO pins : BUZZER_Pin PF_LED_Pin SF_LED_Pin HEART_BEAT_LED_Pin
-                           EXT_12V_5V_Control_Pin */
-  GPIO_InitStruct.Pin = BUZZER_Pin|PF_LED_Pin|SF_LED_Pin|HEART_BEAT_LED_Pin
-                          |EXT_12V_5V_Control_Pin;
+  /*Configure GPIO pins : BUZZER_Pin BLE_Power_Pin PF_LED_Pin SF_LED_Pin
+                           HEART_BEAT_LED_Pin */
+  GPIO_InitStruct.Pin = BUZZER_Pin|BLE_Power_Pin|PF_LED_Pin|SF_LED_Pin
+                          |HEART_BEAT_LED_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
-  /*Configure GPIO pins : CHG_DETECT_Pin ALERT_Pin */
-  GPIO_InitStruct.Pin = CHG_DETECT_Pin|ALERT_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
-
-  /*Configure GPIO pin : IGNITION_1_Pin */
-  GPIO_InitStruct.Pin = IGNITION_1_Pin;
+  /*Configure GPIO pins : IGNITION_1_Pin CHG_DETECT_Pin */
+  GPIO_InitStruct.Pin = IGNITION_1_Pin|CHG_DETECT_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING_FALLING;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
-  HAL_GPIO_Init(IGNITION_1_GPIO_Port, &GPIO_InitStruct);
+  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
-  /*Configure GPIO pins : EEPROM_WP_Pin CAN_STB_Pin */
-  GPIO_InitStruct.Pin = EEPROM_WP_Pin|CAN_STB_Pin;
+  /*Configure GPIO pin : EEPROM_WP_Pin */
+  GPIO_InitStruct.Pin = EEPROM_WP_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-  HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
+  HAL_GPIO_Init(EEPROM_WP_GPIO_Port, &GPIO_InitStruct);
 
-  /*Configure GPIO pin : DFETOFF_Pin */
-  GPIO_InitStruct.Pin = DFETOFF_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  /*Configure GPIO pin : ALERT_Pin */
+  GPIO_InitStruct.Pin = ALERT_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-  HAL_GPIO_Init(DFETOFF_GPIO_Port, &GPIO_InitStruct);
+  HAL_GPIO_Init(ALERT_GPIO_Port, &GPIO_InitStruct);
 
   /* EXTI interrupt init*/
   HAL_NVIC_SetPriority(EXTI4_15_IRQn, 3, 0);

@@ -125,6 +125,9 @@ volatile uint8_t userConfig_EraseStatus;
 volatile uint8_t M95P32_EEPROM_EraseStatus;
 volatile uint8_t userConfig_EraseStatus;
 
+static uint8_t CAN_Based_ShutdownCommandFlag;
+static uint8_t CAN_Based_RestartCommandFlag;
+
 void HAL_FDCAN_ErrorCallback(FDCAN_HandleTypeDef *hfdcan)
 {
 
@@ -208,8 +211,8 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 	{
 	   if((RxData[0] == 0x10) && (RxData[7] == 0x1A) && (RxData[1] <= 100))
 	   {
-			   SOC_UserUpdateRequestValue = RxData[1];
-			   SOC_UserUpdateRequestStatus = 1;
+		   SOC_UserUpdateRequestValue = RxData[1];
+		   SOC_UserUpdateRequestStatus = 1;
 	   }
 	}
 	else if(RxHeader.Identifier == 0x18100001U)
@@ -248,6 +251,14 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 		else if((RxData[0] == 5) && (userConfig_EraseStatus == 0))
 		{
 			userConfig_EraseStatus = 1;
+		}
+		else if((RxData[0] == 10) && (RxData[1] == 1))
+		{
+			CAN_Based_ShutdownCommandFlag = 1;
+		}
+		else if((RxData[0] == 10) && (RxData[1] == 2))
+		{
+			CAN_Based_RestartCommandFlag = 1;
 		}
 	}
 	/*******************Runtime Configuration Update Section End********************/
@@ -430,6 +441,7 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 	if(RxHeader.Identifier == 0x18100020U)
 	{
 		CAN_Based_ConfigUpdate.configurationRequest = RxData[0];
+		CAN_Based_ConfigUpdate.requested_BMS_Address = RxData[1];
 
 		configUpdateFrameIndex = 0x20;
 	}
@@ -563,11 +575,16 @@ volatile uint8_t Timer1, Timer2;
 /*Written by @HAL_TIM_PeriodElapsedCallback, @SD_Card_Initialize and read by @SD_Card_Initialize*/
 volatile uint32_t uSD_CardRetryAccumulator;
 extern volatile Struct_Config_File config_File;
-volatile int32_t uSD_CardCommunictionTimeout = 0;
 /*SD Card related variable section end*/
 #endif /*MICRO_SD_CARD_FEATURE_STATUS*/
 
 extern volatile uint8_t both_OFF_ControllerSide_BMS_FaultStatus;
+
+extern volatile uint8_t SD_CardProcessStatus;
+extern volatile uint8_t skip_SD_CardAccess;
+static uint8_t SD_CardFailureUpdateTo_EEPROM_Status;
+
+extern volatile Struct_EEPROM_Runtime_Parameter_Data EEPROM_RuntimeParameter;
 
 void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 {
@@ -578,23 +595,22 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 #endif
 		/******SD card section start******/
 #if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
-		FAT_FsCounter += 2;
+		FAT_FsCounter += 1;
 		if(FAT_FsCounter >= 10)
 		{
 			FAT_FsCounter = 0;
 
 			if(Timer1 > 0)
 			{
-				Timer1 -= (Timer1 >= 1) ? 1 : Timer1;
+				Timer1 -=1;
 			}
 
 			if(Timer2 > 0)
 			{
-				Timer2 -= (Timer2 >= 1) ? 1 : Timer2;
+				Timer2 -=1;
 			}
 		}
 
-		uSD_CardCommunictionTimeout += 2;
 #endif /*MICRO_SD_CARD_FEATURE_STATUS*/
 		/******SD card section End******/
 	}
@@ -741,17 +757,14 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 			if(PF_BuzzerToggleDelayTimeAccumulator <= (int32_t)buzzerTurn_ON_TimePeriod)
 			{
 				BUZZER_Set();
-				EXTERNAL_SUPPLY_ON();
 			}
 			else if(PF_BuzzerToggleDelayTimeAccumulator <= (int32_t)(buzzerTurn_OFF_TimePeriod + buzzerTurn_ON_TimePeriod))
 			{
 				BUZZER_Clear();
-				EXTERNAL_SUPPLY_OFF();
 			}
 			else
 			{
 				BUZZER_Clear();
-				EXTERNAL_SUPPLY_OFF();
 				PF_BuzzerToggleDelayTimeAccumulator = 0;
 			}
 
@@ -760,7 +773,6 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 		else
 		{
 			BUZZER_Clear();
-			EXTERNAL_SUPPLY_OFF();
 			PF_BuzzerToggleDelayTimeAccumulator = 0;
 		}
 		/****************Buzzer update section end***************/
@@ -784,6 +796,10 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 	    }
 	    /****************RST_SHUTDOWN update section end***************/
 #endif
+	    if(CAN_Based_ShutdownCommandFlag == 1)
+	    {
+            BQ_RST_SHTDWN_Set();  /*After 1sec of this step controller loses it's power as BQ goes to SHUTDWN mode*/
+	    }
 	    /****************Ignition update section start***************/
 #if (OLED_DISPLAY_FEATURE_STATUS == FEATURE_ENABLE)
 	    if(((!IGNITION_2_Get()) == 1) && (ignition_2_StatusLock == 0))
@@ -834,7 +850,11 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 	    /****************Ignition update section end****************/
 
 		/*****IWDG timer reload section start here*****/
-		if(IWDG_RelodeStaus == 1)
+	    if(CAN_Based_RestartCommandFlag == 1)
+		{
+			;
+		}
+		else if(IWDG_RelodeStaus == 1)
 		{
 			/*Reloads IWDG counter*/
 			hiwdg.Instance->KR = IWDG_KEY_RELOAD;
@@ -853,8 +873,15 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 		{
 			/*After 10 Sec if BMS could not established communication then the Watch-dog fault is triggered and restart the BMS*/
 		}
-		/*****IWDG timer reload section end here*****/
 
+		if((SD_CardProcessStatus == 1) && (IWDG_RelodeTimeAccumulator >= 30000) && (SD_CardFailureUpdateTo_EEPROM_Status == 0))
+		{
+			skip_SD_CardAccess = 1;
+			SD_CardFailureUpdateTo_EEPROM_Status = 1;
+
+			runtimeParamterUpdate((Struct_EEPROM_Runtime_Parameter_Data *)&EEPROM_RuntimeParameter);
+		}
+		/*****IWDG timer reload section end here*****/
 
 	    /****************RTC time update section start***************/
 	    HAL_RTC_GetTime(&hrtc, (RTC_TimeTypeDef *)&RTC_Time, RTC_FORMAT_BIN);

@@ -58,9 +58,6 @@
 #define LDO_POWER_ON()			HAL_GPIO_WritePin(LDO_Control_GPIO_Port, LDO_Control_Pin, GPIO_PIN_SET)
 #define LDO_POWER_OFF()			HAL_GPIO_WritePin(LDO_Control_GPIO_Port, LDO_Control_Pin, GPIO_PIN_RESET)
 
-#define EXTERNAL_SUPPLY_ON()	HAL_GPIO_WritePin(EXT_12V_5V_Control_GPIO_Port, EXT_12V_5V_Control_Pin, GPIO_PIN_SET)
-#define EXTERNAL_SUPPLY_OFF()	HAL_GPIO_WritePin(EXT_12V_5V_Control_GPIO_Port, EXT_12V_5V_Control_Pin, GPIO_PIN_RESET)
-
 #define CAN_STB_HIGH()          HAL_GPIO_WritePin(CAN_STB_GPIO_Port, CAN_STB_Pin, GPIO_PIN_SET) 	//Used for NON-ISO BMS only
 #define CAN_STB_LOW()           HAL_GPIO_WritePin(CAN_STB_GPIO_Port, CAN_STB_Pin, GPIO_PIN_RESET)	//Used for NON-ISO BMS only
 
@@ -116,6 +113,13 @@ typedef enum
 	SIGNAL_FROM_CAN_COMMAND,
 	SIGNAL_FROM_GPIO_PIN
 }Enum_Input_Control_Signal_Source;
+
+typedef struct
+{
+	int16_t cell_1_VoltRef;
+	int32_t corruptionRecoveryTriggerDelay;
+	uint8_t corruptionStatus;
+}Struct_Cell_1_Volt_CorruptionAnalysis;
 
 void delay(volatile uint32_t);
 

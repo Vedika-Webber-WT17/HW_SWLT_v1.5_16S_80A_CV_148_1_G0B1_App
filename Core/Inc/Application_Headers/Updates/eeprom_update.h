@@ -52,6 +52,9 @@
 
 #define EEEPROM_RUNTIME_PARAM_META_DATA_SECTION_START	(EEEPROM_SEC_2_START + (EEEPROM_SOFTWARE_SUB_PAGE_SIZE * 4)) /*64 byte*/
 #define EEEPROM_RUNTIME_PARAM_META_DATA_SECTION_END		(EEEPROM_RUNTIME_PARAM_META_DATA_SECTION_START + (EEEPROM_SOFTWARE_SUB_PAGE_SIZE * 1) - 1)
+
+#define EEEPROM_RUNTIME_EXTRA_PARAM_META_DATA_SECTION_START		(EEEPROM_SEC_2_START + (EEEPROM_SOFTWARE_SUB_PAGE_SIZE * 6)) /*64 byte*/
+#define EEEPROM_RUNTIME_EXTRA_PARAM_META_DATA_SECTION_END		(EEEPROM_RUNTIME_EXTRA_PARAM_META_DATA_SECTION_START + (EEEPROM_SOFTWARE_SUB_PAGE_SIZE * 1) - 1)
 /*EEPROM Section 2 end*/
 
  typedef struct
@@ -149,6 +152,14 @@
 
  } Struct_EEPROM_Runtime_Parameter_Metadata;
 
+ typedef struct
+ {
+	uint32_t uptimeBackup;
+	int32_t availableCapacityBackup;
+	uint8_t SOC_UpdateStatus;
+	uint8_t dataValidationStatus;
+	uint8_t skip_SD_CardAccessStatus;
+ } Struct_EEPROM_Runtime_Extra_Parameter_Data;
 
 int16_t powerRestartParameterUpdate(Struct_EEPROM_Runtime_Parameter_Data *, Struct_EEPROM_User_Config_Data *);
 

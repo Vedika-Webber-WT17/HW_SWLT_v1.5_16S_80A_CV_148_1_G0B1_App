@@ -22,7 +22,7 @@
 #define V_CELL_MODE						PRESENT_ACTIVE_CELLS
 #define PROTECTION_CONFIG				258			/*OCDL recovery:: 258,for open wire and 770, for current based recovery*/
 
-#define SHUTDWN_CELL_VOLTAGE			2680		/*LFP = 2450, NMC  = 2680*/
+#define SHUTDWN_CELL_VOLTAGE			2600		/*LFP = 2400, NMC  = 2600*/
 
 #define CUV_THRESHOLD					20
 #define CUV_REC_HYSTERESIS				2
@@ -30,14 +30,14 @@
 #define COV_THRESHOLD					85			/*LFP = 75, NMC  = 85*/
 #define COV_REC_HYSTERESIS				1
 
-#define OCC_THRESHOLD					10
+#define OCC_THRESHOLD					15
 
-#define OCD1_THRESHOLD					15
+#define OCD1_THRESHOLD					20
 
-#define SCD_THRESHOLD					2
+#define SCD_THRESHOLD					2//3
 
 #define OCD3_THRESHOLD					-6000
-#define OCD3_DELAY						20
+#define OCD3_DELAY						30
 
 #define PERMANENT_FAIL_SUV_THR			2000		/*LFP = 1900, NMC  = 2000*/
 #define PERMANENT_FAIL_SOV_THR			4400		/*LFP = 3900, NMC  = 4400*/
@@ -172,7 +172,7 @@ Struct_Settings_FET FET 								= {
 														.chgPumpControl 		= 1,
 														.prechargeStartVoltage 	= 0,
 														.prechargeStopVoltage 	= 0,
-														.predischargeTimeout 	= 50,
+														.predischargeTimeout 	= 20,
 														.predischargeStopDelta 	= 0
 														};
 
@@ -278,7 +278,7 @@ volatile Struct_Protection_Recovery prot_Recovery 				= {
 														};
 
 Struct_Protection_HWD prot_HWD 							= {
-														.delay 					= 15
+														.delay 					= 40//15
 														};
 
 Struct_Protection_LoadDetect prot_LoadDetect 			= {

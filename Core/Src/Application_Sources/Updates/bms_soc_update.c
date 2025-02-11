@@ -59,6 +59,9 @@ volatile uint16_t SOH_DropPercentage;
 float ChargeCoulombicEfficiencyAccumulator;
 float DIschargeCoulombicEfficiencyAccumulator;
 
+volatile int32_t EEPROM_AvailableCapacityBackup;
+volatile uint8_t EEPROM_SOC_UpdateStatus;
+
 void SOH_Calaculation(void)
 {
 	SOH_DropPercentage = BMS_CycleCount / CYCLE_COUNT_1_PERCENT_SOH_DROP_CYCLE;
@@ -193,6 +196,19 @@ void BMS_SOC_Update(volatile int32_t BQ_AccumulatedDischarge, volatile uint8_t c
     {
     	SOC_UserUpdateRequestStatus = 0;
     	SOC_UserUpdateRequestValue = 0;
+    }
+    else if(EEPROM_SOC_UpdateStatus == 1)
+    {
+    	sendCommandOnlySubCommand(RESET_PASSQ);
+
+		BQ_AccumulatedDischargePreviousValue = 0;
+
+		controllerAccumulatedDischarge = -(BMS_Max_Ah_Capacity - EEPROM_AvailableCapacityBackup);
+
+		BMS_SOC_CalibrationFlag = SOC_RESET_NOT_ALLOWED;
+
+		EEPROM_SOC_UpdateStatus = 0;
+		EEPROM_AvailableCapacityBackup = 0;
     }
 
     if((BQ_Faults.PUV_Fault == 1) || (CUV_Fault == 1) || (chargeTerminationStatus == 1))

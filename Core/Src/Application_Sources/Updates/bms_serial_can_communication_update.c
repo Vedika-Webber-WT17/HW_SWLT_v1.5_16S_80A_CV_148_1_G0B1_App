@@ -265,7 +265,7 @@ void update_BMS_ConfigurationThrough_CAN(void)
 	{
 		CAN_Based_ConfigUpdate.frameAnalyzeLockStatus = 1;
 
-		if(CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 0)
+		if((CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 0) && (CAN_Based_ConfigUpdate.requested_BMS_Address == USER_COMMAND_BMS_ADDRESS))
 		{
 			/*set to configuration update mode*/
 			CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus = 1;
@@ -284,12 +284,22 @@ void update_BMS_ConfigurationThrough_CAN(void)
 			readWithDirectCommand(FET_STATUS, tempBuffer, 1);
 			BQ_ReedBack_CHGFET_Status = ( (tempBuffer[0] >> 0) & 0x1 );
 			BQ_ReedBack_DSGFET_Status = ( (tempBuffer[0] >> 2) & 0x1 );
+
+			CAN_Based_ConfigUpdate.commandProcessingError = 0;
+		}
+		else if((CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 1) && (CAN_Based_ConfigUpdate.requested_BMS_Address == USER_COMMAND_BMS_ADDRESS))
+		{
+			CAN_Based_ConfigUpdate.commandProcessingError = 0;
+		}
+		else
+		{
+			CAN_Based_ConfigUpdate.commandProcessingError = 1;
 		}
 
-		CAN_Based_ConfigUpdate.commandProcessingError = 0;
 	}
 	/*Configuration update parameters*/
-	else if((CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 1) && (CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameReceiveStart == 1) && (CAN_Based_ConfigUpdate.configurationRequest == 0) && (configUpdateFrameIndex != -1))
+	else if((CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 1) && (CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameReceiveStart == 1) &&
+			(CAN_Based_ConfigUpdate.configurationRequest == 0) && (configUpdateFrameIndex != -1))
 	{
 		CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameReceiveStart = 0;
 		CAN_Based_ConfigUpdate.frameAnalyzeLockStatus = 1;
@@ -329,7 +339,7 @@ void update_BMS_ConfigurationThrough_CAN(void)
 		{
 	        /*Error handling*/
 	        if( (tempUserConfig.cellDeepDischargeThreshold > 3300) || (tempUserConfig.cellDeepDischargeThreshold < 2000) ||
-	        		(tempUserConfig.chargeTerminationMinCellThreshold > 4250) || (tempUserConfig.chargeTerminationMinCellThreshold < 3350) ||
+	        		(tempUserConfig.chargeTerminationMinCellThreshold > 4250) || (tempUserConfig.chargeTerminationMinCellThreshold < 3300) ||
 					(tempUserConfig.OCC_1_TriggerDelay > 250) || (tempUserConfig.OCC_1_TriggerDelay < 1))
 	        {
 	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 0;
@@ -344,7 +354,7 @@ void update_BMS_ConfigurationThrough_CAN(void)
 		else if(configUpdateFrameIndex == 3)
 		{
 	        /*Error handling*/
-	        if( (tempUserConfig.chargeTerminationCurrent > 65000) || (tempUserConfig.chargeTerminationCurrent < 600) || (tempUserConfig.OTC_Threshold > 120) || (tempUserConfig.OTC_Threshold < 30) || (tempUserConfig.OTC_RecoveryThreshold > 120) || (tempUserConfig.OTC_RecoveryThreshold < 30) ||
+	        if( /*(tempUserConfig.chargeTerminationCurrent > 65000) || (tempUserConfig.chargeTerminationCurrent < 600) ||*/ (tempUserConfig.OTC_Threshold > 120) || (tempUserConfig.OTC_Threshold < 30) || (tempUserConfig.OTC_RecoveryThreshold > 120) || (tempUserConfig.OTC_RecoveryThreshold < 30) ||
 	            (tempUserConfig.OTC_TriggerDelay > 240) || (tempUserConfig.OTC_TriggerDelay < 1) || (tempUserConfig.OTD_Threshold > 120) || (tempUserConfig.OTD_Threshold < 30) || (tempUserConfig.OTD_RecoveryThreshold > 120) || (tempUserConfig.OTD_RecoveryThreshold < 30) ||
 	            (tempUserConfig.OTD_TriggerDelay > 240) || (tempUserConfig.OTD_TriggerDelay < 1))
 	        {
@@ -480,7 +490,8 @@ void update_BMS_ConfigurationThrough_CAN(void)
 		/********************Frame filter section end*******************/
 	}
     /*Apply configuration update*/
-    else if((CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 1) && (CAN_Based_ConfigUpdate.configurationRequest == 3))
+    else if((CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 1) && (CAN_Based_ConfigUpdate.configurationRequest == 3)
+    		&& (CAN_Based_ConfigUpdate.requested_BMS_Address == USER_COMMAND_BMS_ADDRESS))
     {
     	CAN_Based_ConfigUpdate.frameAnalyzeLockStatus = 1;
     	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameCounter = 0;
@@ -511,9 +522,6 @@ void update_BMS_ConfigurationThrough_CAN(void)
 
  			exit_CONFIG_UPDATE_Mode();
 
-// 			WEC_STD_Library_memset((void *)&CAN_Based_ConfigUpdate, 0, sizeof(CAN_Based_ConfigUpdate));
-// 			CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameTimeoutAccumulator = -1;
-
  			CAN_Based_ConfigUpdate.commandProcessingError = 0;
  		}
         else
@@ -522,6 +530,7 @@ void update_BMS_ConfigurationThrough_CAN(void)
         }
 
 		WEC_STD_Library_memset((void *)&tempUserConfig, 0, sizeof(tempUserConfig));
+		WEC_STD_Library_memset((void *)CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus, 0, sizeof(CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus));
     }
     /*exit configuration update*/
     else if(CAN_Based_ConfigUpdate.configurationRequest == 2)
@@ -544,7 +553,7 @@ void update_BMS_ConfigurationThrough_CAN(void)
 		CAN_Based_ConfigUpdate.commandProcessingError = 0;
     }
     /*check for read configuration request*/
-    else if(CAN_Based_ConfigUpdate.configurationRequest == 4)
+    else if((CAN_Based_ConfigUpdate.configurationRequest == 4) && (CAN_Based_ConfigUpdate.requested_BMS_Address == USER_COMMAND_BMS_ADDRESS))
     {
     	CAN_Based_ConfigUpdate.frameAnalyzeLockStatus = 1;
 
@@ -552,7 +561,14 @@ void update_BMS_ConfigurationThrough_CAN(void)
 
         CAN_Based_ConfigUpdate.commandProcessingError = 0;
     }
-    else if((CAN_Based_ConfigUpdate.configurationRequest != 0) && (configUpdateFrameIndex != -1))
+    /*check BMS Type*/
+    else if(CAN_Based_ConfigUpdate.configurationRequest == 5)
+    {
+    	CAN_Based_ConfigUpdate.frameAnalyzeLockStatus = 1;
+
+        CAN_Based_ConfigUpdate.commandProcessingError = 0;
+    }
+    else if((CAN_Based_ConfigUpdate.configurationRequest != 0) && ((CAN_Based_ConfigUpdate.requested_BMS_Address != USER_COMMAND_BMS_ADDRESS) || (configUpdateFrameIndex != -1)))
     {
     	CAN_Based_ConfigUpdate.frameAnalyzeLockStatus = 1;
 
@@ -586,8 +602,6 @@ void update_BMS_ConfigurationThrough_CAN(void)
 
 		/*check for dirty delay to complete the CAN data transfer*/
 		returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
-
-
 
 		CAN_Based_ConfigUpdate.frameAnalyzeLockStatus = 0;
 	}
@@ -697,8 +711,8 @@ static int16_t send_BMS_BroadcastMessageThrough_CAN(void)
 	CAN_Tx_Data[1] = *( (char *)( &controllerAccumulatedCharge) + 1 );
 	CAN_Tx_Data[2] = *( (char *)( &controllerAccumulatedCharge) + 2 );
 	CAN_Tx_Data[3] = *( (char *)( &controllerAccumulatedCharge) + 3 );
-	CAN_Tx_Data[4] = 0;	/*Reserved*/
-	CAN_Tx_Data[5] = 0;	/*Reserved*/
+	CAN_Tx_Data[4] = (cellVoltageAndCurrent.PACK_PinVoltage / 10) & 0xff;
+	CAN_Tx_Data[5] = ((cellVoltageAndCurrent.PACK_PinVoltage / 10) >> 8) & 0xff;
 	CAN_Tx_Data[6] = 0;
 	CAN_Tx_Data[7] = 0;
 
@@ -865,14 +879,14 @@ static int16_t send_BMS_BroadcastMessageThrough_CAN(void)
 	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
 
 	/********Frame 12********/
-	CAN_Tx_Data[0] = temperatureInCelsius.BQ_HDQ_Temp;
-	CAN_Tx_Data[1] = temperatureInCelsius.BQ_CFETOFF_Temp;
+	CAN_Tx_Data[0] = temperatureInCelsius.BQ_CFETOFF_Temp;
+	CAN_Tx_Data[1] = temperatureInCelsius.BQ_HDQ_Temp;
 	CAN_Tx_Data[2] = temperatureInCelsius.BQ_TS1_Temp;
-	CAN_Tx_Data[3] = temperatureInCelsius.controller_TS1_Temp;
+	CAN_Tx_Data[3] = temperatureInCelsius.BQ_TS3_Temp;
 	CAN_Tx_Data[4] = temperatureInCelsius.controller_TS2_Temp;
 	CAN_Tx_Data[5] = temperatureInCelsius.controller_TS3_Temp;
 	CAN_Tx_Data[6] = temperatureInCelsius.BQ_InternalTemp;
-	CAN_Tx_Data[7] = temperatureInCelsius.BQ_TS3_Temp;
+	CAN_Tx_Data[7] = temperatureInCelsius.controller_TS1_Temp;
 
 	TxHeader.Identifier = (EXTD_TX_ID + 0x10);			/*Extended transmit ID : 0x1801A200 */
 	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
@@ -907,7 +921,7 @@ static int16_t send_BMS_BroadcastMessageThrough_CAN(void)
 	CAN_Tx_Data[4] = BMS_SW_VERSION_MINOR;
 	CAN_Tx_Data[5] = BMS_SW_VERSION_PATCH;
 	CAN_Tx_Data[6] = BMS_SW_VERSION_FEATURE;
-	CAN_Tx_Data[7] = BMS_SW_VERSION_STATUS;
+	CAN_Tx_Data[7] = USER_COMMAND_BMS_ADDRESS;
 
 	TxHeader.Identifier = (EXTD_TX_ID + 0x12);			/*Extended transmit ID : 0x1801A202 */
 	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
@@ -1173,7 +1187,7 @@ int16_t charger_CAN_Communication(void)
 		}
 		else
 		{
-			CAN_Tx_Data[4] = ((maxChargerCurrent + 20) >> 8) & 0xFF;	/*Ex:25Amp*/
+			CAN_Tx_Data[4] = ((maxChargerCurrent + 20) >> 8) & 0xFF;
 			CAN_Tx_Data[5] = ((maxChargerCurrent + 20) & 0xFF);
 		}
 

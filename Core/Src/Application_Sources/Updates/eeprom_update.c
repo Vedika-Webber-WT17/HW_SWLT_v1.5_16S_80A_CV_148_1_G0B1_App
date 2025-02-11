@@ -35,6 +35,8 @@ volatile Struct_EEPROM_Runtime_Parameter_Data EEPROM_RuntimeParameter;
 
 static Struct_EEPROM_Runtime_Parameter_Metadata EEPROM_RuntimeParameterMetadata;
 
+volatile Struct_EEPROM_Runtime_Extra_Parameter_Data EEPROM_RuntimeExtraParameter;
+
 FLASH_EraseInitTypeDef flashEraseStruct =
 {
 		.Banks 		= FLASH_BANK_1,
@@ -113,6 +115,13 @@ extern volatile uint32_t user_BMS_SerialNumber;
 extern volatile uint16_t BMS_ConfigUpdateAccumulator;
 
 extern volatile uint8_t userConfig_EraseStatus;
+
+extern volatile uint32_t RTC_TimeAccumulator;
+extern volatile int32_t controllerAccumulatedCharge;
+extern volatile int8_t BMS_SOC_CalibrationFlag;
+extern volatile int32_t EEPROM_AvailableCapacityBackup;
+extern volatile uint8_t EEPROM_SOC_UpdateStatus;
+extern volatile uint8_t skip_SD_CardAccess;
 
 static void updateUserConfigFrom_EEPROM(Struct_EEPROM_User_Config_Data *userConfig)
 {
@@ -250,6 +259,41 @@ static void updateRuntimeParameterMetaDataTo_EEPROM(Struct_EEPROM_Runtime_Parame
 	HAL_FLASH_Lock();
 }
 
+/*Extra section start*/
+static void updateRuntimeExtraParameterFrom_EEPROM(Struct_EEPROM_Runtime_Extra_Parameter_Data *EEPROM_RuntimeExtraParameter)
+{
+    HAL_FLASH_Unlock();
+    FLASH_WaitForLastOperation(HAL_MAX_DELAY);
+
+    /*Read @Struct_EEPROM_Runtime_Extra_Parameter_Data structure data from Emulated EEPROM*/
+	for(int counter = 0; counter <= (sizeof(Struct_EEPROM_Runtime_Extra_Parameter_Data) / EEEPROM_READ_SIZE); counter  ++)
+	{
+		eepromReadBuffer[counter] = *(uint64_t *)(EEEPROM_RUNTIME_EXTRA_PARAM_META_DATA_SECTION_START + (EEEPROM_READ_SIZE * counter));
+		FLASH_WaitForLastOperation(HAL_MAX_DELAY);
+	}
+
+	WEC_STD_Library_memcpy((uint8_t *)EEPROM_RuntimeExtraParameter,  (uint8_t *)eepromReadBuffer, sizeof(Struct_EEPROM_Runtime_Extra_Parameter_Data));
+	WEC_STD_Library_memset(eepromReadBuffer, 0, sizeof(Struct_EEPROM_Runtime_Extra_Parameter_Data));
+
+	HAL_FLASH_Lock();
+}
+
+static void updateRuntimeExtraParameterTo_EEPROM(Struct_EEPROM_Runtime_Extra_Parameter_Data *EEPROM_RuntimeExtraParameter)
+{
+    HAL_FLASH_Unlock();
+    FLASH_WaitForLastOperation(HAL_MAX_DELAY);
+
+    /*write @Struct_EEPROM_Runtime_Extra_Parameter_Data structure data to Emulated EEPROM*/
+	for(uint8_t counter = 0; counter <= sizeof(Struct_EEPROM_Runtime_Extra_Parameter_Data); counter += EEEPROM_WRITE_SIZE)
+	{
+	  HAL_FLASH_Program(FLASH_TYPEPROGRAM_DOUBLEWORD, (uint32_t)(EEEPROM_RUNTIME_EXTRA_PARAM_META_DATA_SECTION_START + counter), *(uint64_t *)((uint8_t *)EEPROM_RuntimeExtraParameter + counter));
+	  FLASH_WaitForLastOperation(HAL_MAX_DELAY);
+	}
+
+	HAL_FLASH_Lock();
+}
+/*Extra section end*/
+
 static void erase_EEPROM_Page(uint8_t pageNumber)
 {
 	if((pageNumber != EEEPROM_SEC_1) && (pageNumber != EEEPROM_SEC_2))
@@ -290,6 +334,25 @@ int16_t powerRestartParameterUpdate(Struct_EEPROM_Runtime_Parameter_Data *EEPROM
 	/*Update the CRC of @EEPROM_RuntimeParameter*/
 	EEPROM_RuntimeParameterMetadata.runtimeParameter_CRC8 = CRC8((uint8_t *)EEPROM_RuntimeParameter, sizeof(Struct_EEPROM_Runtime_Parameter_Data));
 
+	/*Extra section starts*/
+	updateRuntimeExtraParameterFrom_EEPROM((Struct_EEPROM_Runtime_Extra_Parameter_Data *)&EEPROM_RuntimeExtraParameter);
+
+	if(EEPROM_RuntimeExtraParameter.dataValidationStatus == 1)
+	{
+		RTC_TimeAccumulator = EEPROM_RuntimeExtraParameter.uptimeBackup;
+		EEPROM_SOC_UpdateStatus = EEPROM_RuntimeExtraParameter.SOC_UpdateStatus;
+		EEPROM_AvailableCapacityBackup = EEPROM_RuntimeExtraParameter.availableCapacityBackup;
+
+		skip_SD_CardAccess = (EEPROM_RuntimeExtraParameter.skip_SD_CardAccessStatus == 1) ? 1 : 0;
+
+		EEPROM_RuntimeExtraParameter.SOC_UpdateStatus = 0;
+		EEPROM_RuntimeExtraParameter.availableCapacityBackup = 0;
+		EEPROM_RuntimeExtraParameter.uptimeBackup = 0;
+		EEPROM_RuntimeExtraParameter.skip_SD_CardAccessStatus = 0;
+		EEPROM_RuntimeExtraParameter.dataValidationStatus = 0;
+	}
+	/*Extra section ends*/
+
 	erase_EEPROM_Page(EEEPROM_SEC_2);
 
 	updateRuntimeParameterTo_EEPROM(EEPROM_RuntimeParameter);
@@ -300,6 +363,14 @@ int16_t powerRestartParameterUpdate(Struct_EEPROM_Runtime_Parameter_Data *EEPROM
 
 	updateRuntimeParameterFrom_EEPROM(EEPROM_RuntimeParameter);
 	updateRuntimeParameterMetaDataFrom_EEPROM(&EEPROM_RuntimeParameterMetadata);
+
+	/*Extra section starts*/
+	updateRuntimeExtraParameterTo_EEPROM((Struct_EEPROM_Runtime_Extra_Parameter_Data *)&EEPROM_RuntimeExtraParameter);
+
+	WEC_STD_Library_memset((uint8_t *)&EEPROM_RuntimeExtraParameter, 0, sizeof(Struct_EEPROM_Runtime_Extra_Parameter_Data));
+
+	updateRuntimeExtraParameterFrom_EEPROM((Struct_EEPROM_Runtime_Extra_Parameter_Data *)&EEPROM_RuntimeExtraParameter);
+	/*Extra section ends*/
 
 	/*Calculate CRC of @EEPROM_RuntimeParameter*/
 	temp_CRC8 = CRC8((uint8_t *)EEPROM_RuntimeParameter, sizeof(Struct_EEPROM_Runtime_Parameter_Data));
@@ -609,6 +680,23 @@ int16_t runtimeParamterUpdate(Struct_EEPROM_Runtime_Parameter_Data *EEPROM_Runti
 	/*Update the CRC of @EEPROM_RuntimeParameter*/
 	EEPROM_RuntimeParameterMetadata.runtimeParameter_CRC8 = CRC8((uint8_t *)EEPROM_RuntimeParameter, sizeof(Struct_EEPROM_Runtime_Parameter_Data));
 
+	/*Extra section starts*/
+	updateRuntimeExtraParameterFrom_EEPROM((Struct_EEPROM_Runtime_Extra_Parameter_Data *)&EEPROM_RuntimeExtraParameter);
+
+	if(skip_SD_CardAccess == 1)
+	{
+		EEPROM_RuntimeExtraParameter.dataValidationStatus = 1;
+		if((BMS_SOC_CalibrationFlag == SOC_RESET_ALLOWED) || (BMS_SOC_CalibrationFlag == SOC_RESET_NOT_ALLOWED))
+		{
+			EEPROM_RuntimeExtraParameter.SOC_UpdateStatus = 1;
+			EEPROM_RuntimeExtraParameter.availableCapacityBackup = controllerAccumulatedCharge;
+		}
+		EEPROM_RuntimeExtraParameter.uptimeBackup = RTC_TimeAccumulator;
+
+		EEPROM_RuntimeExtraParameter.skip_SD_CardAccessStatus = skip_SD_CardAccess;
+	}
+	/*Extra section ends*/
+
 	erase_EEPROM_Page(EEEPROM_SEC_2);
 
 	updateRuntimeParameterTo_EEPROM(EEPROM_RuntimeParameter);
@@ -619,6 +707,14 @@ int16_t runtimeParamterUpdate(Struct_EEPROM_Runtime_Parameter_Data *EEPROM_Runti
 
 	updateRuntimeParameterFrom_EEPROM(EEPROM_RuntimeParameter);
 	updateRuntimeParameterMetaDataFrom_EEPROM(&EEPROM_RuntimeParameterMetadata);
+
+	/*Extra section starts*/
+	updateRuntimeExtraParameterTo_EEPROM((Struct_EEPROM_Runtime_Extra_Parameter_Data *)&EEPROM_RuntimeExtraParameter);
+
+	WEC_STD_Library_memset((uint8_t *)&EEPROM_RuntimeExtraParameter, 0, sizeof(Struct_EEPROM_Runtime_Extra_Parameter_Data));
+
+	updateRuntimeExtraParameterFrom_EEPROM((Struct_EEPROM_Runtime_Extra_Parameter_Data *)&EEPROM_RuntimeExtraParameter);
+	/*Extra section ends*/
 
 	/*Calculate CRC of @EEPROM_RuntimeParameter*/
 	temp_CRC8 = CRC8((uint8_t *)EEPROM_RuntimeParameter, sizeof(Struct_EEPROM_Runtime_Parameter_Data));
