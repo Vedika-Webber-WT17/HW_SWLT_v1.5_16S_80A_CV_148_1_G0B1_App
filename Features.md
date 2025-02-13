@@ -131,3 +131,8 @@ HW:35, SW:5.1.0.6.S, CV:0.4.36.0.3
 2. BMS shutdown through GPIO is disabled.
 3. CAN STB pin is added to make compatible with Non-ISO CAN BMS v2.
 4. Auto ADC calibration is implemented.
+
+HW:39, SW:5.4.0.6.S, CV:0.13.38.0.1
+-----------------------------------
+1. Firmware reference is taken from 0.13.38.0.1.
+2. During software update command immideate switch to bootloader mode is implemented.

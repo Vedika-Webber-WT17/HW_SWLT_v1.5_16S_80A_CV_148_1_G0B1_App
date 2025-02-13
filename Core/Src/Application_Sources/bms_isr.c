@@ -126,7 +126,7 @@ volatile uint8_t M95P32_EEPROM_EraseStatus;
 volatile uint8_t userConfig_EraseStatus;
 
 static uint8_t CAN_Based_ShutdownCommandFlag;
-static uint8_t CAN_Based_RestartCommandFlag;
+volatile uint8_t CAN_Based_RestartCommandFlag;
 
 void HAL_FDCAN_ErrorCallback(FDCAN_HandleTypeDef *hfdcan)
 {

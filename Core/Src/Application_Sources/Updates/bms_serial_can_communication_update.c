@@ -339,7 +339,7 @@ void update_BMS_ConfigurationThrough_CAN(void)
 		{
 	        /*Error handling*/
 	        if( (tempUserConfig.cellDeepDischargeThreshold > 3300) || (tempUserConfig.cellDeepDischargeThreshold < 2000) ||
-	        		(tempUserConfig.chargeTerminationMinCellThreshold > 4250) || (tempUserConfig.chargeTerminationMinCellThreshold < 3300) ||
+	        		(tempUserConfig.chargeTerminationMinCellThreshold > 4250) || (tempUserConfig.chargeTerminationMinCellThreshold < 3000) ||
 					(tempUserConfig.OCC_1_TriggerDelay > 250) || (tempUserConfig.OCC_1_TriggerDelay < 1))
 	        {
 	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 0;
@@ -373,7 +373,7 @@ void update_BMS_ConfigurationThrough_CAN(void)
 	        if( (tempUserConfig.OTM_Threshold > 92) || (tempUserConfig.OTM_Threshold < 50) || (tempUserConfig.OTM_RecoveryThreshold > 85) || (tempUserConfig.OTM_RecoveryThreshold < 30) ||
 	            (tempUserConfig.OTM_TriggerDelay > 12) || (tempUserConfig.OTM_TriggerDelay < 1) || (tempUserConfig.UTC_Threshold > 25) || (tempUserConfig.UTC_Threshold < -20) ||
 	            (tempUserConfig.UTC_RecoveryThreshold > 30) || (tempUserConfig.UTC_RecoveryThreshold < -20) || (tempUserConfig.UTC_TriggerDelay > 240) || (tempUserConfig.UTC_TriggerDelay < 1) ||
-					(tempUserConfig.highTempFaultRecoveryThr > 70) || (tempUserConfig.highTempFaultRecoveryThr < 20) || (tempUserConfig.temperatureSensorMaxIgnore > 6) || (tempUserConfig.temperatureSensorMaxIgnore < 0))
+					(tempUserConfig.highTempFaultRecoveryThr > 70) || (tempUserConfig.highTempFaultRecoveryThr < 20) || (tempUserConfig.temperatureSensorMaxIgnore > (TOTAL_TEMP_SENSOR - 1)) || (tempUserConfig.temperatureSensorMaxIgnore < 0))
 	        {
 	        	CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus[configUpdateFrameIndex] = 0;
 	        	CAN_Based_ConfigUpdate.commandProcessingError = 1;
@@ -882,11 +882,11 @@ static int16_t send_BMS_BroadcastMessageThrough_CAN(void)
 	CAN_Tx_Data[0] = temperatureInCelsius.BQ_CFETOFF_Temp;
 	CAN_Tx_Data[1] = temperatureInCelsius.BQ_HDQ_Temp;
 	CAN_Tx_Data[2] = temperatureInCelsius.BQ_TS1_Temp;
-	CAN_Tx_Data[3] = temperatureInCelsius.BQ_TS3_Temp;
+	CAN_Tx_Data[3] = temperatureInCelsius.controller_TS1_Temp;
 	CAN_Tx_Data[4] = temperatureInCelsius.controller_TS2_Temp;
 	CAN_Tx_Data[5] = temperatureInCelsius.controller_TS3_Temp;
 	CAN_Tx_Data[6] = temperatureInCelsius.BQ_InternalTemp;
-	CAN_Tx_Data[7] = temperatureInCelsius.controller_TS1_Temp;
+	CAN_Tx_Data[7] = temperatureInCelsius.BQ_TS3_Temp;
 
 	TxHeader.Identifier = (EXTD_TX_ID + 0x10);			/*Extended transmit ID : 0x1801A200 */
 	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
