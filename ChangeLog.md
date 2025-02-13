@@ -101,3 +101,9 @@ HW:35, SW:5.1.0.6.S, CV:0.4.36.0.3
 3. Extra 2 degree offset from STM32 temperature is removed.
 4. External ADC reference voltage is changed from 2500 mV to 2485 mV.
 5. pack pin & LD pin gain is calibrated.
+
+HW:39, SW:5.4.0.6.S, CV:0.13.38.0.1
+-----------------------------------
+1. BMS config parameters like charge termination and temperature sensor ignore bug is fixed.
+2. MOSFET temperature and TS4 temperature printing interchange is fixed.
+3. Cell balancing serial print bug is fixed.

@@ -359,6 +359,7 @@ extern volatile int32_t BMS_Initial_Ah_Capacity;
 
 extern volatile uint8_t BLE_PowerOFF_Status;
 volatile int32_t BLE_PowerRestartAccumulator;
+extern volatile uint8_t CAN_Based_RestartCommandFlag;
 /**********extern symbol section end**********/
 
 int16_t start_BMS(void)
@@ -711,7 +712,7 @@ static void cellBalancingUpdateTask()
 
 	if(activeCells.totalNumberOfCellsUsed < activeCells.maxCellCapacity)
 	{
-		serialPrintBalanceStatus |= BQ_WriteBalanceFlagFromSubCommand >> (activeCells.maxCellCapacity - activeCells.totalNumberOfCellsUsed);
+		serialPrintBalanceStatus |= (BQ_WriteBalanceFlagFromSubCommand & 0x8000) >> (activeCells.maxCellCapacity - activeCells.totalNumberOfCellsUsed);
 
 	    serialPrintBalanceStatus &= ~(1 << (activeCells.maxCellCapacity - 1));
 	}
@@ -1048,6 +1049,11 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
 
 		if((buffer[0] != (uint8_t)PRODUCTION_DATA_INTIGRITY) || (firmwareUpdateRequestStatus == 1))
 		{
+			if(firmwareUpdateRequestStatus == 1)
+			{
+				CAN_Based_RestartCommandFlag = 1;
+			}
+
 			while(1)
 			{
 				;	/*Restart the controller*/
