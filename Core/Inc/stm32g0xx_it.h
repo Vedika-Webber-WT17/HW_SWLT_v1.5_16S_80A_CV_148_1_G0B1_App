@@ -60,6 +60,7 @@ void TIM17_FDCAN_IT1_IRQHandler(void);
 void I2C1_IRQHandler(void);
 void SPI2_3_IRQHandler(void);
 void USART2_LPUART2_IRQHandler(void);
+void USART3_4_5_6_LPUART1_IRQHandler(void);
 /* USER CODE BEGIN EFP */
 
 /* USER CODE END EFP */

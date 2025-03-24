@@ -70,7 +70,7 @@ void analyzeThermalRunaway(int16_t maxCellTemp, int32_t loopSpeed)
 	}
 	else
 	{
-		if(maxCellTemp <= thermalRunawayRecoveryThreshold)
+		if((maxCellTemp <= thermalRunawayRecoveryThreshold) && ((maxCellTemperature - secondMaxCellTemperature) <= THERMAL_RUNAWAY_RECOVERY_DELTA_THR))
 		{
 			thermalRunawayFaultRecoveryAccumulator += (thermalRunawayFaultRecoveryAccumulator == -1) ? 1 : loopSpeed;
 

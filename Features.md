@@ -136,3 +136,10 @@ HW:39, SW:5.4.0.6.S, CV:0.13.38.0.1
 -----------------------------------
 1. Firmware reference is taken from 0.13.38.0.1.
 2. During software update command immideate switch to bootloader mode is implemented.
+
+HW:44, SW:6.0.0.6.S, CV:0.13.39.0.0
+-----------------------------------
+1. Firmware reference is taken from 0.13.38.0.1.
+2. Pinout is changed as per new HW design.
+3. Additional UART is enabled and not used.
+4. Load detect time is optimized to fix SCDL recovery time bug.

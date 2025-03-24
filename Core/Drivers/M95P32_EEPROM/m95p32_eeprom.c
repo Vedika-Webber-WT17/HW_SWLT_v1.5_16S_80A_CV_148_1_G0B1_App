@@ -277,8 +277,19 @@ uint16_t M95P32_EEPROM_ChipErase()
 
 uint16_t M95P32_EEPROM_PinInitialization()
 {
+	HAL_SPI_DeInit(&hspi2);
+	EEPROM_WP_Clear();
+	EEPROM_HOLD_Clear();
+	HAL_Delay(1);
+	LDO_POWER_OFF();
+	HAL_Delay(5);
+
+	LDO_POWER_ON();
+	HAL_Delay(2);
+	HAL_SPI_Init(&hspi2);
 	EEPROM_WP_Set();
 	EEPROM_HOLD_Set();
+	HAL_Delay(5);
 
 	return 0;
 }

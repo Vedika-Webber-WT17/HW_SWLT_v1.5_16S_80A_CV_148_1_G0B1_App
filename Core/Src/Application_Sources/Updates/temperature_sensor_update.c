@@ -155,7 +155,7 @@ volatile uint8_t maxCellTempIndex, minCellTempIndex;
 volatile int16_t secondMaxCellTemperature;
 static int16_t temperatureSecondMaxArray[TOTAL_TEMP_SENSOR];
 
-static uint32_t channel[] = {ADC_CHANNEL_5/*, ADC_CHANNEL_6, ADC_CHANNEL_7*/};
+static uint32_t channel[] = {/*ADC_CHANNEL_5,*/ ADC_CHANNEL_6/*, ADC_CHANNEL_7*/};
 extern volatile uint8_t ADC_ScanComplete;
 extern ADC_HandleTypeDef hadc1;
 
@@ -231,7 +231,6 @@ void analyzeCellTemperatureSensorPartialFailure(const int16_t temperatureArray[]
 
 void temperatureSensorFailureWarningAndValueCompensation(int16_t temperatureArray[], Struct_Tempearature_In_Celsius * temperatureInCelsius, int32_t loopSpeed)
 {
-
     analyzeCellTemperatureSensorPartialFailure((const int16_t *)temperatureArray);
 
     /*Loop below is used to check & detect warning if any sensor get failed and also recovered from the warning if any sensor shows correct value*/
@@ -323,11 +322,11 @@ void temperatureSensorFailureWarningAndValueCompensation(int16_t temperatureArra
 	}
 
 	/*Special case for MOSFET sensor*/
-	MOSFET_TemperatureActualValue = temperatureInCelsius->BQ_TS3_Temp;
+	MOSFET_TemperatureActualValue = temperatureInCelsius->controller_TS1_Temp;
 
 	if(((BMS_WarningFalg >> 6) & 0x01) == 0)
 	{
-		if((temperatureInCelsius->BQ_TS3_Temp <= FAILURE_SENSOR_ABSOLUTE_MIN_VALUE) || (temperatureInCelsius->BQ_TS3_Temp >= FAILURE_SENSOR_ABSOLUTE_MAX_VALUE))
+		if((temperatureInCelsius->controller_TS1_Temp <= FAILURE_SENSOR_ABSOLUTE_MIN_VALUE) || (temperatureInCelsius->controller_TS1_Temp >= FAILURE_SENSOR_ABSOLUTE_MAX_VALUE))
 		{
 			MOSFET_TemperatureSensorWarningTriggerAaccumulator += (MOSFET_TemperatureSensorWarningTriggerAaccumulator == -1) ? 1 : loopSpeed;
 
@@ -349,7 +348,7 @@ void temperatureSensorFailureWarningAndValueCompensation(int16_t temperatureArra
 	}
 	else
 	{
-		if(temperatureInCelsius->BQ_TS3_Temp >= (temperatureInCelsius->BQ_InternalTemp - (int16_t)10))
+		if(temperatureInCelsius->controller_TS1_Temp >= (temperatureInCelsius->BQ_InternalTemp - (int16_t)10))
 		{
 			MOSFET_TemperatureSensorWarningRecoverAaccumulator += (MOSFET_TemperatureSensorWarningRecoverAaccumulator == -1) ? 1 : loopSpeed;
 
@@ -365,14 +364,13 @@ void temperatureSensorFailureWarningAndValueCompensation(int16_t temperatureArra
 		}
 
 		/*Replace the MOSFET temperature value with AFE temperature*/
-		temperatureInCelsius->BQ_TS3_Temp = (((temperatureInCelsius->BQ_InternalTemp >= 49) && (temperatureInCelsius->BQ_InternalTemp <= 55)) ? 52: temperatureInCelsius->BQ_InternalTemp) + ((0.13 * ((filteredCurrentValue < 0) ? (filteredCurrentValue * -1) / 1000 : filteredCurrentValue / 1000)) + 5);
+		temperatureInCelsius->controller_TS1_Temp = (((temperatureInCelsius->BQ_InternalTemp >= 49) && (temperatureInCelsius->BQ_InternalTemp <= 55)) ? 52: temperatureInCelsius->BQ_InternalTemp) + ((0.13 * ((filteredCurrentValue < 0) ? (filteredCurrentValue * -1) / 1000 : filteredCurrentValue / 1000)) + 5);
 	}
 }
 /****************Failure sensor warning section end**********************/
 
 static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * temperatureInCelsius)
 {
-
 	temperatureInCelsius->BQ_CFETOFF_Temp = (temperatureInCelsius->BQ_CFETOFF_Temp / 10);
 	temperatureInCelsius->BQ_HDQ_Temp = (temperatureInCelsius->BQ_HDQ_Temp / 10);
 	temperatureInCelsius->BQ_InternalTemp = (temperatureInCelsius->BQ_InternalTemp);
@@ -380,122 +378,6 @@ static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * 
 	temperatureInCelsius->BQ_TS3_Temp = (temperatureInCelsius->BQ_TS3_Temp / 10);
 
 	temperatureInCelsius->controller_TS1_Temp = (temperatureInCelsius->controller_TS1_Temp / 10);
-
-#if 0
-	if(TL413_Voltage <= 1000)
-	{
-		ST_TemperatureGain[0] = 1082;
-		ST_TemperatureGain[1] = 1178;
-	}
-	else
-	{
-		ST_TemperatureGain[0] = 1014;
-		ST_TemperatureGain[1] = 1056;
-	}
-
-	/*BQ temperature sensor calibration*/
-	if(temperatureInCelsius->BQ_CFETOFF_Temp <= 500)
-	{
-		temperatureInCelsius->BQ_CFETOFF_Temp = (((double)temperatureInCelsius->BQ_CFETOFF_Temp * BQ_TemperatureGain[0]) / 10000);
-	}
-	else if((temperatureInCelsius->BQ_CFETOFF_Temp > 500) &&(temperatureInCelsius->BQ_CFETOFF_Temp < 520))
-	{
-		/*In transient period the temperature data skips some temperature range so,  ((54.912 is higher transient range, 50.7 is lower transient range and 18 is (519 - 501 = 18) */
-		temperatureInCelsius->BQ_CFETOFF_Temp = (((double)500 * BQ_TemperatureGain[0]) / 10000) + (0.234/*(54.912  - 50.7) / 18*/ * (temperatureInCelsius->BQ_CFETOFF_Temp - 500));
-	}
-	else if(temperatureInCelsius->BQ_CFETOFF_Temp >= 520)
-	{
-		temperatureInCelsius->BQ_CFETOFF_Temp = (((double)temperatureInCelsius->BQ_CFETOFF_Temp * BQ_TemperatureGain[1]) / 10000);
-	}
-
-	if(temperatureInCelsius->BQ_HDQ_Temp <= 500)
-	{
-		temperatureInCelsius->BQ_HDQ_Temp = (((double)temperatureInCelsius->BQ_HDQ_Temp * BQ_TemperatureGain[0]) / 10000);
-	}
-	else if((temperatureInCelsius->BQ_HDQ_Temp > 500) &&(temperatureInCelsius->BQ_HDQ_Temp < 520))
-	{
-		/*In transient period the temperature data skips some temperature range so,  ((54.912 is higher transient range, 50.7 is lower transient range and 18 is (519 - 501 = 18) */
-		temperatureInCelsius->BQ_HDQ_Temp = (((double)500 * BQ_TemperatureGain[0]) / 10000) + (0.234/*(54.912  - 50.7) / 18*/ * (temperatureInCelsius->BQ_HDQ_Temp - 500));
-	}
-	else if(temperatureInCelsius->BQ_HDQ_Temp >= 520)
-	{
-		temperatureInCelsius->BQ_HDQ_Temp = (((double)temperatureInCelsius->BQ_HDQ_Temp * BQ_TemperatureGain[1]) / 10000);
-	}
-
-	temperatureInCelsius->BQ_InternalTemp = (((double)temperatureInCelsius->BQ_InternalTemp * BQ_TemperatureGain[0]) / 1000);
-
-	if(temperatureInCelsius->BQ_TS1_Temp <= 500)
-	{
-		temperatureInCelsius->BQ_TS1_Temp = (((double)temperatureInCelsius->BQ_TS1_Temp * BQ_TemperatureGain[0]) / 10000);
-	}
-	else if((temperatureInCelsius->BQ_TS1_Temp > 500) &&(temperatureInCelsius->BQ_TS1_Temp < 520))
-	{
-		/*In transient period the temperature data skips some temperature range so,  ((54.912 is higher transient range, 50.7 is lower transient range and 18 is (519 - 501 = 18) */
-		temperatureInCelsius->BQ_TS1_Temp = (((double)500 * BQ_TemperatureGain[0]) / 10000) + (0.234/*(54.912  - 50.7) / 18*/ * (temperatureInCelsius->BQ_TS1_Temp - 500));
-	}
-	else if(temperatureInCelsius->BQ_TS1_Temp >= 520)
-	{
-		temperatureInCelsius->BQ_TS1_Temp = (((double)temperatureInCelsius->BQ_TS1_Temp * BQ_TemperatureGain[1]) / 10000);
-	}
-
-	if(temperatureInCelsius->BQ_TS3_Temp <= 500)
-	{
-		temperatureInCelsius->BQ_TS3_Temp = (((double)temperatureInCelsius->BQ_TS3_Temp * BQ_TemperatureGain[0]) / 10000);
-	}
-	else if((temperatureInCelsius->BQ_TS3_Temp > 500) &&(temperatureInCelsius->BQ_TS3_Temp < 520))
-	{
-		/*In transient period the temperature data skips some temperature range so,  ((54.912 is higher transient range, 50.7 is lower transient range and 18 is (519 - 501 = 18) */
-		temperatureInCelsius->BQ_TS3_Temp = (((double)500 * BQ_TemperatureGain[0]) / 10000) + (0.234/*(54.912  - 50.7) / 18*/ * (temperatureInCelsius->BQ_TS3_Temp - 500));
-	}
-	else if(temperatureInCelsius->BQ_TS3_Temp >= 520)
-	{
-		temperatureInCelsius->BQ_TS3_Temp = (((double)temperatureInCelsius->BQ_TS3_Temp * BQ_TemperatureGain[1]) / 10000);
-	}
-
-	/*ST temperature sensor calibration*/
-	if(temperatureInCelsius->controller_TS1_Temp <= 460)
-	{
-		temperatureInCelsius->controller_TS1_Temp = (((double)temperatureInCelsius->controller_TS1_Temp * ST_TemperatureGain[0]) / 10000);
-	}
-	else if((temperatureInCelsius->controller_TS1_Temp > 460) &&(temperatureInCelsius->controller_TS1_Temp < 480))
-	{
-		/*In transient period the temperature data skips some temperature range so,  ((54.544 is higher transient temp. range, 49.772 is lower transient temp. range and 18 is (479 - 461 = 18) */
-		temperatureInCelsius->controller_TS1_Temp = (((double)460 * ST_TemperatureGain[0]) / 10000) + (0.265/*(54.544 - 49.772) / 18*/ * (temperatureInCelsius->controller_TS1_Temp - 460));
-	}
-	else if(temperatureInCelsius->controller_TS1_Temp >= 480)
-	{
-		temperatureInCelsius->controller_TS1_Temp = ( (((double)temperatureInCelsius->controller_TS1_Temp * ST_TemperatureGain[1]) / 10000) - 0/*Subtracting constant offset*/ );
-	}
-#if 0
-	if(temperatureInCelsius->controller_TS2_Temp <= 460)
-	{
-		temperatureInCelsius->controller_TS2_Temp = (((double)temperatureInCelsius->controller_TS2_Temp * ST_TemperatureGain[0]) / 10000);
-	}
-	else if((temperatureInCelsius->controller_TS2_Temp > 460) &&(temperatureInCelsius->controller_TS2_Temp < 480))
-	{
-		/*In transient period the temperature data skips some temperature range so,  ((54.544 is higher transient temp. range, 49.772 is lower transient temp. range and 18 is (479 - 461 = 18) */
-		temperatureInCelsius->controller_TS2_Temp = (((double)460 * ST_TemperatureGain[0]) / 10000) + (0.265/*(54.544 - 49.772) / 18*/ * (temperatureInCelsius->controller_TS2_Temp - 460));
-	}
-	else if(temperatureInCelsius->controller_TS2_Temp >= 480)
-	{
-		temperatureInCelsius->controller_TS2_Temp = ( (((double)temperatureInCelsius->controller_TS2_Temp * ST_TemperatureGain[1]) / 10000) - 0/*Subtracting constant offset*/ );
-	}
-
-	if(temperatureInCelsius->controller_TS3_Temp <= 460)
-	{
-		temperatureInCelsius->controller_TS3_Temp = (((double)temperatureInCelsius->controller_TS3_Temp * ST_TemperatureGain[0]) / 10000);
-	}
-	else if((temperatureInCelsius->controller_TS3_Temp > 460) &&(temperatureInCelsius->controller_TS3_Temp < 480))
-	{
-		/*In transient period the temperature data skips some temperature range so,  ((54.544 is higher transient temp. range, 49.772 is lower transient temp. range and 18 is (479 - 461 = 18) */
-		temperatureInCelsius->controller_TS3_Temp = (((double)460 * ST_TemperatureGain[0]) / 10000) + (0.265/*(54.544 - 49.772) / 18*/ * (temperatureInCelsius->controller_TS3_Temp - 460));
-	}
-	else if(temperatureInCelsius->controller_TS3_Temp >= 480)
-	{
-		temperatureInCelsius->controller_TS3_Temp = ( (((double)temperatureInCelsius->controller_TS3_Temp * ST_TemperatureGain[1]) / 10000) - 0/*Subtracting constant offset*/ );
-	}
-#endif
-#endif
 }
 
  uint16_t read_BQ_TemperatureAndUpdateFaults(Struct_Tempearature_In_Celsius * temperatureInCelsius, Struct_BQ769xx_Faults *BQ_Faults, int32_t currentValue, int32_t loopSpeed)
@@ -517,48 +399,6 @@ static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * 
 	temperatureInCelsius->BQ_InternalTemp = *(int16_t *)&buffer[0];
 	temperatureInCelsius->BQ_InternalTemp = (((double)temperatureInCelsius->BQ_InternalTemp / 10) - 273.15);
 
-//#if(ADC_ERROR_CALIBRATION_FEATURE == FEATURE_ENABLE)
-//	/*TL413 reference voltage reading section start*/
-//	if(TL413_SamplingTimeAccumulator == -1)
-//	{
-//		select_ADC_Channel(ADC_CHANNEL_10, ADC_REGULAR_RANK_1);
-//		HAL_ADC_Start_IT(&hadc1);
-//
-//		ADC_DataReadTImeoutAccumulator = 0;
-//		while(ADC_ScanComplete != 1)
-//		{
-//			ADC_DataReadTImeoutAccumulator++;
-//			if(ADC_DataReadTImeoutAccumulator >= 1000)
-//			{
-//				ADC_DataReadTImeoutAccumulator = 0;
-//				break;
-//			}
-//		}
-//
-//		HAL_ADC_Stop_IT(&hadc1);
-//		ADC_ConversionStop(&hadc1);
-//		ADC_ScanComplete = 0;
-//
-//		TL413_Raw_ADC_Data = HAL_ADC_GetValue(&hadc1);
-//		TL413_Voltage = (TL413_Raw_ADC_Data * EXTERNAL_REF_VOLTAGE / 4095);
-//		ADC_Error = (TL431_VOLTAGE_REFERENCE / 2) - TL413_Voltage;
-//
-//		if((ADC_Error >= 250) || (ADC_Error <= -250))
-//		{
-//			ADC_Error = 0;
-//		}
-//	}
-//
-//	TL413_SamplingTimeAccumulator += (TL413_SamplingTimeAccumulator == -1) ? 1 : loopSpeed;
-//
-//	if(TL413_SamplingTimeAccumulator >= 3600000 /*Each 1 hour*/)
-//	{
-//		TL413_SamplingTimeAccumulator = -1;
-//	}
-//
-//	/*TL413 reference voltage reading section end*/
-//#endif	/*ADC_ERROR_CALIBRATION_FEATURE*/
-
 	temperature_ADC_Voltage[0] 				= convertDataIntoVolt(temperatureRawData.BQ_HDQ_RawData);
 	temperatureResistance[0]				= getResistanceFromVolt(temperature_ADC_Voltage[0]);
 	temperatureInCelsius->BQ_HDQ_Temp		= getTemperatureFromResistance(temperatureResistance[0]);
@@ -573,7 +413,7 @@ static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * 
 
 	temperature_ADC_Voltage[3] 				= convertDataIntoVolt(temperatureRawData.BQ_TS3_RawData);
 	temperatureResistance[3]				= getResistanceFromVolt(temperature_ADC_Voltage[3]);
-	temperatureInCelsius->controller_TS1_Temp	= getTemperatureFromResistance(temperatureResistance[3]);
+	temperatureInCelsius->BQ_TS3_Temp		= getTemperatureFromResistance(temperatureResistance[3]);
 
 	for(uint8_t counter = 0; counter < 1; counter ++)
 	{
@@ -600,27 +440,9 @@ static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * 
 			temperatureRawData.Controller_TS1_RawData 	= HAL_ADC_GetValue(&hadc1);
 			temperature_ADC_Voltage[4] 					= (temperatureRawData.Controller_TS1_RawData * EXTERNAL_REF_VOLTAGE / 4095);
 			temperatureResistance[4]					= getResistanceFromVolt(temperature_ADC_Voltage[4]);
-			temperatureInCelsius->BQ_TS3_Temp	= getTemperatureFromResistance_NCU18XH(temperatureResistance[4]);
+			temperatureInCelsius->controller_TS1_Temp	= getTemperatureFromResistance_NCU18XH(temperatureResistance[4]);
 		}
-#if 0
-		else if(counter == 1)
-		{
-			temperatureRawData.Controller_TS2_RawData = HAL_ADC_GetValue(&hadc1);
-			temperatureInCelsius->controller_TS2_Temp = getTemperatureFromResistance( getResistanceFromVolt((temperatureRawData.Controller_TS2_RawData * EXTERNAL_REF_VOLTAGE / 4095) + ADC_Error));
-		}
-		else if(counter == 2)
-		{
-			temperatureRawData.Controller_TS3_RawData = HAL_ADC_GetValue(&hadc1);
-			temperatureInCelsius->controller_TS3_Temp = getTemperatureFromResistance( getResistanceFromVolt((temperatureRawData.Controller_TS3_RawData * EXTERNAL_REF_VOLTAGE / 4095) + ADC_Error));
-		}
-#endif
 	}
-
-	/*convert raw data to temperature*/
-//	temperatureInCelsius->BQ_CFETOFF_Temp	= getTemperatureFromResistance( getResistanceFromVolt( convertDataIntoVolt(temperatureRawData.BQ_CFETOFF_RawData) ));
-//	temperatureInCelsius->BQ_TS1_Temp		= getTemperatureFromResistance( getResistanceFromVolt( convertDataIntoVolt(temperatureRawData.BQ_TS1_RawData) ));
-//	temperatureInCelsius->controller_TS1_Temp		= getTemperatureFromResistance_NCU18XH( getResistanceFromVolt( convertDataIntoVolt(temperatureRawData.BQ_TS3_RawData) ));
-//	temperatureInCelsius->BQ_HDQ_Temp		= getTemperatureFromResistance( getResistanceFromVolt( convertDataIntoVolt(temperatureRawData.BQ_HDQ_RawData) ));
 
 	tmperatureOffsetAndGainCalibration(temperatureInCelsius);
 
@@ -634,20 +456,12 @@ static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * 
 										((temperatureInCelsius->BQ_TS3_Temp < (int16_t)-25) ? -25 : temperatureInCelsius->BQ_TS3_Temp);
 	temperatureInCelsius->controller_TS1_Temp = (temperatureInCelsius->controller_TS1_Temp > (int16_t)127) ? 127 :
 										((temperatureInCelsius->controller_TS1_Temp < (int16_t)-25) ? -25 : temperatureInCelsius->controller_TS1_Temp);
-#if 0
-	temperatureInCelsius->controller_TS2_Temp = (temperatureInCelsius->controller_TS2_Temp > (int16_t)127) ? 127 :
-										((temperatureInCelsius->controller_TS2_Temp < (int16_t)-25) ? -25 : temperatureInCelsius->controller_TS2_Temp);
-	temperatureInCelsius->controller_TS3_Temp = (temperatureInCelsius->controller_TS3_Temp > (int16_t)127) ? 127 :
-										((temperatureInCelsius->controller_TS3_Temp < (int16_t)-25) ? -25 : temperatureInCelsius->controller_TS3_Temp);
-#endif
 
 	/*store all cell temperature in one array to find minimum and maximum temperature*/
 	temperatureArray[0] = temperatureInCelsius->BQ_CFETOFF_Temp;
 	temperatureArray[1] = temperatureInCelsius->BQ_HDQ_Temp;
 	temperatureArray[2] = temperatureInCelsius->BQ_TS1_Temp;
-	temperatureArray[3] = temperatureInCelsius->controller_TS1_Temp;
-//	temperatureArray[4] = temperatureInCelsius->controller_TS2_Temp;
-//	temperatureArray[5] = temperatureInCelsius->controller_TS3_Temp;
+	temperatureArray[3] = temperatureInCelsius->BQ_TS3_Temp;
 
 	temperatureSensorFailureWarningAndValueCompensation(temperatureArray, temperatureInCelsius, loopSpeed);
 
@@ -655,9 +469,7 @@ static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * 
 	temperatureSecondMaxArray[0] = temperatureInCelsius->BQ_CFETOFF_Temp;
 	temperatureSecondMaxArray[1] = temperatureInCelsius->BQ_HDQ_Temp;
 	temperatureSecondMaxArray[2] = temperatureInCelsius->BQ_TS1_Temp;
-	temperatureSecondMaxArray[3] = temperatureInCelsius->controller_TS1_Temp;
-//	temperatureSecondMaxArray[4] = temperatureInCelsius->controller_TS2_Temp;
-//	temperatureSecondMaxArray[5] = temperatureInCelsius->controller_TS3_Temp;
+	temperatureSecondMaxArray[3] = temperatureInCelsius->BQ_TS3_Temp;
 
 	WEC_STD_Library_BubbleSort(temperatureSecondMaxArray, 4);
 
@@ -696,7 +508,7 @@ static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * 
 
 	BQ_Faults->OTD_Fault = analyseOverFault(BQ_Faults->OTD_Fault, maxCellTemperature, OTD_Config, &OTD_faultDelayAccumulator, loopSpeed);
 
-	BQ_Faults->OTF_Fault = analyseOverFault(BQ_Faults->OTF_Fault, temperatureInCelsius->BQ_TS3_Temp, OTF_Config, &OTF_faultDelayAccumulator, loopSpeed);
+	BQ_Faults->OTF_Fault = analyseOverFault(BQ_Faults->OTF_Fault, temperatureInCelsius->controller_TS1_Temp, OTF_Config, &OTF_faultDelayAccumulator, loopSpeed);
 
 
 	/*now check and update the under temperature faults*/
@@ -705,7 +517,7 @@ static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * 
 
 	BQ_Faults->UTD_Fault = analyseUnderFault(BQ_Faults->UTD_Fault, minCellTemperature, UTD_Config, &UTD_faultDelayAccumulator, loopSpeed);
 
-	BQ_Faults->UTF_Fault = analyseUnderFault(BQ_Faults->UTF_Fault, temperatureInCelsius->BQ_TS3_Temp, UTF_Config, &UTF_faultDelayAccumulator, loopSpeed);
+	BQ_Faults->UTF_Fault = analyseUnderFault(BQ_Faults->UTF_Fault, temperatureInCelsius->controller_TS1_Temp, UTF_Config, &UTF_faultDelayAccumulator, loopSpeed);
 
 	return 0;
  }

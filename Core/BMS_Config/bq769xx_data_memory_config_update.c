@@ -30,11 +30,11 @@
 #define COV_THRESHOLD					85			/*LFP = 75, NMC  = 85*/
 #define COV_REC_HYSTERESIS				1
 
-#define OCC_THRESHOLD					15
+#define OCC_THRESHOLD					12
 
-#define OCD1_THRESHOLD					20
+#define OCD1_THRESHOLD					15
 
-#define SCD_THRESHOLD					2//3
+#define SCD_THRESHOLD					2
 
 #define OCD3_THRESHOLD					-6000
 #define OCD3_DELAY						30
@@ -282,8 +282,8 @@ Struct_Protection_HWD prot_HWD 							= {
 														};
 
 Struct_Protection_LoadDetect prot_LoadDetect 			= {
-														.activeTime 			= 10,
-														.retryDelay 			= 60,
+														.activeTime 			= 5,//10,
+														.retryDelay 			= 20,//60,
 														.timeout 				= 336
 														};
 

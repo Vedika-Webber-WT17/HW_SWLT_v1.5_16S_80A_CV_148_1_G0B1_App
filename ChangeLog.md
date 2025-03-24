@@ -107,3 +107,12 @@ HW:39, SW:5.4.0.6.S, CV:0.13.38.0.1
 1. BMS config parameters like charge termination and temperature sensor ignore bug is fixed.
 2. MOSFET temperature and TS4 temperature printing interchange is fixed.
 3. Cell balancing serial print bug is fixed.
+
+HW:44, SW:6.0.0.6.S, CV:0.13.39.0.0
+-----------------------------------
+1. BMS config type is changed from 60A to 45A.
+2. Sense resistor is changed from 3 to 4 number.
+3. Cell balancing filter count is changed from 3 to 16.
+4. EEPROM bug is fixed.
+5. TS4 & MOSFET temperature pin is swapped inside the firmware to avoid conflict.
+6. Cell 1 voltage corruption bug is fixed.

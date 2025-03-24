@@ -10,19 +10,19 @@
 #define BMS_CONFIG_H_
 
 /******************BMS Version Info******************/
-#define BMS_HW_VERSION							39				/*2 Byte*/
+#define BMS_HW_VERSION							44				/*2 Byte*/
 
-#define BMS_SW_VERSION_MAJOR					5				/*1 Byte*/
-#define BMS_SW_VERSION_MINOR					4				/*1 Byte*/
+#define BMS_SW_VERSION_MAJOR					6				/*1 Byte*/
+#define BMS_SW_VERSION_MINOR					0				/*1 Byte*/
 #define BMS_SW_VERSION_PATCH					0				/*2 Byte*/	/*Bug Fix Count*/
 #define BMS_SW_VERSION_FEATURE					6				/*1 Byte*/
 #define BMS_SW_VERSION_STATUS					'S'				/*1 Byte*/	/*s: Stable, D: Developing Stage*/
 
 #define CLIENT_UNQ_NUMBER						0 								/*2 Byte, Each client has a unique number assigned by Webber*/
 #define BMS_SERIES								13 								/*1 Byte*/
-#define BMS_SOFTWARE_UPDATE						38								/*2 Byte*/
+#define BMS_SOFTWARE_UPDATE						39								/*2 Byte*/
 #define BMS_CONFIG_MODIFY_COUNT					0 								/*1 Byte*/
-#define BMS_FIRMWARE_MINOR_UPDATE				1								/*1 Byte*/
+#define BMS_FIRMWARE_MINOR_UPDATE				0								/*1 Byte*/
 
 /******************Battery Pack Config******************/
 #define BMS_MAX_CELL_CAPACITY					16
@@ -42,7 +42,7 @@
 #define CURRENT_60A								2
 #define CURRENT_45A								3
 
-#define BMS_CURRENT_CAPACITY					CURRENT_60A
+#define BMS_CURRENT_CAPACITY					CURRENT_45A
 
 /******************Cell Over Voltage Macros******************/
 #define	COV_FAULT_THRESHOLD						4245							/*In mVolt*/	/*LFP = 3645, NMC = 4245*/
@@ -76,7 +76,7 @@
 #define PUV_FAULT_RECOVERY_THRSHLD_2			47200							/*In mVolt*/		/*LFP: 43200, NMC:47200*/
 #define PUV_FAULT_RECOVERY_DELAY_2				90000   						/*In mSec*/			//1.5 min
 
-#define	PUV_DOD_CONTROL_FAULT_THRESHOLD				(PUV_FAULT_THRESHOLD + (500 * TOTAL_NUMBER_OF_USED_CELL))				/*In mVolt*/
+#define	PUV_DOD_CONTROL_FAULT_THRESHOLD				(PUV_FAULT_THRESHOLD + (600 * TOTAL_NUMBER_OF_USED_CELL))				/*In mVolt*/
 #define	PUV_DOD_CONTROL_FAULT_TRIGGER_DELAY			3000							/*In mSec*/
 #define PUV_DOD_CONTROL_FAULT_RECOVERY_THRSHLD_1	(PUV_FAULT_RECOVERY_THRSHLD_1 + (500 * TOTAL_NUMBER_OF_USED_CELL))	/*In mVolt*/
 #define PUV_DOD_CONTROL_FAULT_RECOVERY_DELAY_1		90000   						/*In mSec*/
@@ -118,7 +118,7 @@
 #define OTD_FAULT_RECOVERY_THRESHOLD_1			55								/*In celsius*/
 #define OTD_FAULT_RECOVERY_THRESHOLD_2			55								/*In celsius*/
 
-#define OTF_FAULT_TRIGGER_THRESHOLD				85								/*In celsius*/
+#define OTF_FAULT_TRIGGER_THRESHOLD				90								/*In celsius*/
 #define OTF_FAULT_TRIGGER_DELAY					5000							/*In mSec*/
 #define OTF_FAULT_RECOVERY_THRESHOLD_1			70								/*In celsius*/
 #define OTF_FAULT_RECOVERY_THRESHOLD_2			70								/*In celsius*/
@@ -159,8 +159,8 @@
 #define ADC_SCAN_ALERT_FEATUERE					FEATURE_DISABLE
 #define BODY_DIODE_FEATURE_STATUS             	FEATURE_ENABLE
 #define	CAN_PROTOCOL_FEATURE_STATUS             FEATURE_ENABLE
-#define MICRO_SD_CARD_FEATURE_STATUS			FEATURE_ENABLE//FEATURE_DISABLE//
-#define M95P32_EEPROM_FEATURE_STATUS			FEATURE_DISABLE//FEATURE_ENABLE//
+#define MICRO_SD_CARD_FEATURE_STATUS			FEATURE_DISABLE//FEATURE_ENABLE//
+#define M95P32_EEPROM_FEATURE_STATUS			FEATURE_ENABLE//FEATURE_DISABLE//
 #define OLED_DISPLAY_FEATURE_STATUS             FEATURE_DISABLE
 #define SOP_TABLE_FEATURE_STATUS				FEATURE_DISABLE
 #define WEBBER_MATLAB_SERIAL_APP				FEATURE_ENABLE
@@ -198,6 +198,7 @@
 #define THERMAL_RUNAWAY_RECOVERY_THRESHOLD		55								/*In Degree Celsius*/
 #define THERMAL_RUNAWAY_TRIGGER_DELAY			60000							/*In mSeconds*/
 #define THERMAL_RUNAWAY_RECOVERY_DELAY			120000							/*In mSeconds*/
+#define THERMAL_RUNAWAY_RECOVERY_DELTA_THR		(THERMAL_RUNAWAY_DELTA_TEMP_THR - 2)	/*In Degree Celsius*/
 
 #define HIGH_TEMP_INDICATION_TRGR_THRSHLD		60							/*In Degree Celsius*/
 #define HIGH_TEMP_INDICATION_TRGR_DELAY			60000						/*In mSeconds*/
@@ -217,8 +218,8 @@
 /***************************BMS voltage and current Config***************************/
 #define BMS_USER_AMP                            10                             	/*In mAmp*/
 #define BMS_USER_VOLT                           10                             	/*in mVolt*/
-#define BMS_SENS_RESISTOR_VALUE                 3                              	/* 1/x mOhm format*/
-#define BMS_CURRENT_GAIN						23.98113605
+#define BMS_SENS_RESISTOR_VALUE                 4                              	/* 1/x mOhm format*/
+#define BMS_CURRENT_GAIN						32.28110212
 
 
 /*------------------ Macros below are not needed to be changed for every project ------------------*/
@@ -291,7 +292,7 @@
 #define BMS_ACCUMULATED_CHARGE_OFFSET_TIME      3600                            /*In Sec*/
 
 /************Cell voltage filter macros*************/
-#define MAX_NO_OF_FILTER_FOR_EACH_CELL			3								/*In counts*/
+#define MAX_NO_OF_FILTER_FOR_EACH_CELL			7								/*In counts*/
 #define MIN_FILTER_VOLTAGE_THRESHOLD			10								/*in mVolt*/
 #define MAX_FILTER_VOLTAGE_THRESHOLD			500								/*in mVolt*/
 

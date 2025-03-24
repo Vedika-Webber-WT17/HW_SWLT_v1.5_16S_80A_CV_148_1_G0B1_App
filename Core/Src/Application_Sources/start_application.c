@@ -541,8 +541,8 @@ static void analyzeCell_1_VoltCorruption(int32_t loopSpeed)
     }
     else
     {
-		if((((cell_1_Volt_CorruptionAnalysis.cell_1_VoltRef - CELL_VOLT_CORRUPTION_DELTA) <= cellVoltageAndCurrent.cellVoltage[0]) &&
-				((cell_1_Volt_CorruptionAnalysis.cell_1_VoltRef + CELL_VOLT_CORRUPTION_DELTA) >= cellVoltageAndCurrent.cellVoltage[0])) ||
+		if((((cell_1_Volt_CorruptionAnalysis.cell_1_VoltRef - CELL_VOLT_CORRUPTION_DELTA) < cellVoltageAndCurrent.cellVoltage[0]) &&
+				((cell_1_Volt_CorruptionAnalysis.cell_1_VoltRef + CELL_VOLT_CORRUPTION_DELTA) > cellVoltageAndCurrent.cellVoltage[0])) ||
 				(cellVoltageAndCurrent.CC2_Current >= 250) || (cellVoltageAndCurrent.CC2_Current <= -250)/* || (read_BQ_SleepStateStatus == 0)*/)
 		{
 			cell_1_Volt_CorruptionAnalysis.corruptionStatus = 0;
@@ -731,7 +731,8 @@ static void faultsUpdateTask()
 
 #if (DOD_CONTROL_PUV_FEATURE == FEATURE_ENABLE)
     /*DOD control logic start*/
-    if((PUV_DOD_ControlFaultStatus == 1) || (controllerAccumulatedCharge <= (int32_t)(BMS_Max_Ah_Capacity - BMS_Initial_Ah_Capacity)))
+    if((PUV_DOD_ControlFaultStatus == 1) ||
+    		((controllerAccumulatedCharge <= (int32_t)(BMS_Max_Ah_Capacity - BMS_Initial_Ah_Capacity)) && (cellVoltageAndCurrent.CC2_Current <= DISCHARGE_CURRENT_THRESHOLD)))
     {
     	DOD_Control_BAT_Voltage = cellVoltageAndCurrent.stackVoltage;
     }
@@ -742,7 +743,7 @@ static void faultsUpdateTask()
 	}
 
 	if(PUV_DOD_ControlFaultStatus == 0)
-	{                                                           ;
+	{
 		PUV_DOD_ControlFaultConfig.recoveryThreshold_1 	= cellVoltageAndCurrent.stackVoltage + 500;
 		PUV_DOD_ControlFaultConfig.recoveryThreshold_2 	= cellVoltageAndCurrent.stackVoltage + 500;
 	}
