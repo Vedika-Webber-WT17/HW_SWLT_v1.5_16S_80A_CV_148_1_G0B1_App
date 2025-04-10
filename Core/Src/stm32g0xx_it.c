@@ -56,6 +56,7 @@
 
 /* External variables --------------------------------------------------------*/
 extern ADC_HandleTypeDef hadc1;
+extern FDCAN_HandleTypeDef hfdcan1;
 extern FDCAN_HandleTypeDef hfdcan2;
 extern I2C_HandleTypeDef hi2c1;
 extern SPI_HandleTypeDef hspi2;
@@ -63,7 +64,6 @@ extern TIM_HandleTypeDef htim2;
 extern TIM_HandleTypeDef htim3;
 extern TIM_HandleTypeDef htim4;
 extern UART_HandleTypeDef huart2;
-extern UART_HandleTypeDef huart4;
 /* USER CODE BEGIN EV */
 
 /* USER CODE END EV */
@@ -157,8 +157,8 @@ void EXTI4_15_IRQHandler(void)
 
   /* USER CODE END EXTI4_15_IRQn 0 */
   HAL_GPIO_EXTI_IRQHandler(ALERT_Pin);
-  HAL_GPIO_EXTI_IRQHandler(IGNITION_1_Pin);
   HAL_GPIO_EXTI_IRQHandler(CHG_DETECT_Pin);
+  HAL_GPIO_EXTI_IRQHandler(IGNITION_1_Pin);
   /* USER CODE BEGIN EXTI4_15_IRQn 1 */
 
   /* USER CODE END EXTI4_15_IRQn 1 */
@@ -215,6 +215,7 @@ void TIM16_FDCAN_IT0_IRQHandler(void)
   /* USER CODE BEGIN TIM16_FDCAN_IT0_IRQn 0 */
 
   /* USER CODE END TIM16_FDCAN_IT0_IRQn 0 */
+  HAL_FDCAN_IRQHandler(&hfdcan1);
   HAL_FDCAN_IRQHandler(&hfdcan2);
   /* USER CODE BEGIN TIM16_FDCAN_IT0_IRQn 1 */
 
@@ -229,6 +230,7 @@ void TIM17_FDCAN_IT1_IRQHandler(void)
   /* USER CODE BEGIN TIM17_FDCAN_IT1_IRQn 0 */
 
   /* USER CODE END TIM17_FDCAN_IT1_IRQn 0 */
+  HAL_FDCAN_IRQHandler(&hfdcan1);
   HAL_FDCAN_IRQHandler(&hfdcan2);
   /* USER CODE BEGIN TIM17_FDCAN_IT1_IRQn 1 */
 
@@ -279,20 +281,6 @@ void USART2_LPUART2_IRQHandler(void)
   /* USER CODE BEGIN USART2_LPUART2_IRQn 1 */
 
   /* USER CODE END USART2_LPUART2_IRQn 1 */
-}
-
-/**
-  * @brief This function handles USART3, USART4, USART5, USART6, LPUART1 globlal Interrupts (combined with EXTI 28).
-  */
-void USART3_4_5_6_LPUART1_IRQHandler(void)
-{
-  /* USER CODE BEGIN USART3_4_5_6_LPUART1_IRQn 0 */
-
-  /* USER CODE END USART3_4_5_6_LPUART1_IRQn 0 */
-  HAL_UART_IRQHandler(&huart4);
-  /* USER CODE BEGIN USART3_4_5_6_LPUART1_IRQn 1 */
-
-  /* USER CODE END USART3_4_5_6_LPUART1_IRQn 1 */
 }
 
 /* USER CODE BEGIN 1 */

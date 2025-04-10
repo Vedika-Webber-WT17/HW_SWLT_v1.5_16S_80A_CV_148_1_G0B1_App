@@ -383,6 +383,9 @@ int16_t start_BMS(void)
 #if (CAN_PROTOCOL_FEATURE_STATUS == FEATURE_ENABLE)
     CAN_Initialization();
     CAN_STB_LOW();
+
+    CAN_Initialization_2();
+    CAN_STB_2_LOW();
 #endif /*CAN_PROTOCOL_FEATURE_STATUS*/
 
     /*Reset the AFE*/

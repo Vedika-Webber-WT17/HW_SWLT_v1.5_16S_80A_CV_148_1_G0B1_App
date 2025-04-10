@@ -10,7 +10,6 @@
 *												*
 ************************************************/
 
-/******* 16S NMC 60Ah Base Project(0.1.22.x.x) 4 Sense Resistors **************/
 #include "stm32g0xx_hal.h"
 
 #include "bms_config.h"
@@ -18,7 +17,7 @@
 #include "bq769xx_data_memory_config_update.h"
 
 /*Macros for configuration update parameter start*/
-#define V_CELL_OFFSET					10			/*LFP = 8, NMC  = 10*/
+#define V_CELL_OFFSET					8			/*LFP = 8, NMC  = 10*/
 #define V_CELL_MODE						PRESENT_ACTIVE_CELLS
 #define PROTECTION_CONFIG				258			/*OCDL recovery:: 258,for open wire and 770, for current based recovery*/
 

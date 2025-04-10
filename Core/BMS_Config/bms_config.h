@@ -10,17 +10,17 @@
 #define BMS_CONFIG_H_
 
 /******************BMS Version Info******************/
-#define BMS_HW_VERSION							44				/*2 Byte*/
+#define BMS_HW_VERSION							45				/*2 Byte*/
 
 #define BMS_SW_VERSION_MAJOR					6				/*1 Byte*/
-#define BMS_SW_VERSION_MINOR					0				/*1 Byte*/
+#define BMS_SW_VERSION_MINOR					1				/*1 Byte*/
 #define BMS_SW_VERSION_PATCH					0				/*2 Byte*/	/*Bug Fix Count*/
 #define BMS_SW_VERSION_FEATURE					6				/*1 Byte*/
 #define BMS_SW_VERSION_STATUS					'S'				/*1 Byte*/	/*s: Stable, D: Developing Stage*/
 
 #define CLIENT_UNQ_NUMBER						0 								/*2 Byte, Each client has a unique number assigned by Webber*/
 #define BMS_SERIES								13 								/*1 Byte*/
-#define BMS_SOFTWARE_UPDATE						39								/*2 Byte*/
+#define BMS_SOFTWARE_UPDATE						40								/*2 Byte*/
 #define BMS_CONFIG_MODIFY_COUNT					0 								/*1 Byte*/
 #define BMS_FIRMWARE_MINOR_UPDATE				0								/*1 Byte*/
 
@@ -159,8 +159,8 @@
 #define ADC_SCAN_ALERT_FEATUERE					FEATURE_DISABLE
 #define BODY_DIODE_FEATURE_STATUS             	FEATURE_ENABLE
 #define	CAN_PROTOCOL_FEATURE_STATUS             FEATURE_ENABLE
-#define MICRO_SD_CARD_FEATURE_STATUS			FEATURE_DISABLE//FEATURE_ENABLE//
-#define M95P32_EEPROM_FEATURE_STATUS			FEATURE_ENABLE//FEATURE_DISABLE//
+#define MICRO_SD_CARD_FEATURE_STATUS			FEATURE_DISABLE
+#define M95P32_EEPROM_FEATURE_STATUS			FEATURE_ENABLE
 #define OLED_DISPLAY_FEATURE_STATUS             FEATURE_DISABLE
 #define SOP_TABLE_FEATURE_STATUS				FEATURE_DISABLE
 #define WEBBER_MATLAB_SERIAL_APP				FEATURE_ENABLE
@@ -205,7 +205,7 @@
 #define HIGH_TEMP_INDICATION_RECOVERY_THRSHLD	58							/*In Degree Celsius*/
 
 /****************Failure sensor warning section start**********************/
-#define TEMPERATURE_SENSOR_WARNING_MAX_IGNORE 		1		/*In Number of sensor*/
+#define TEMPERATURE_SENSOR_WARNING_MAX_IGNORE 		2		/*In Number of sensor*/
 #define TEMPERATURE_SENSOR_WARNING_TRIGGER_DELAY	3000	/*In mSec*/
 #define TEMPERATURE_SENSOR_WARNING_RECOVERY_DELAY	90000	/*In mSec*/
 
@@ -241,7 +241,7 @@
 #define M95P32_EEPROM_DATA_UPDATE_INTERVAL		90000	/*In mSec*/
 
 /*****************Temperature sensor Macros******************/
-#define TOTAL_TEMP_SENSOR						5								/*number*/
+#define TOTAL_TEMP_SENSOR						7								/*number*/
 #define BQ_ADC_LSB_COUNT_ADCIN_MEASUREMENT      0.241   						/*uV*/
 #define EXTERNAL_REF_VOLTAGE                 	2485							/*mVolt*/
 #define PULL_UP_RESISTOR                        30000							/*ohm*/

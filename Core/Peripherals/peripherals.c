@@ -55,6 +55,7 @@ void Timer_Initialize(void)
 }
 
 #if (CAN_PROTOCOL_FEATURE_STATUS == FEATURE_ENABLE)
+/*Main CAN Initialization section start*/
 extern FDCAN_HandleTypeDef hfdcan2;
 FDCAN_HandleTypeDef * HAL_CAN = &hfdcan2;
 
@@ -78,7 +79,6 @@ void CAN_Initialization(void)
 
 	HAL_FDCAN_ConfigFilter(HAL_CAN, &canFilterConfig);
 
-
 	TxHeader.DataLength 			= FDCAN_DLC_BYTES_8;
 	TxHeader.BitRateSwitch 			= FDCAN_BRS_OFF;
 	TxHeader.ErrorStateIndicator 	= FDCAN_ESI_ACTIVE;
@@ -89,4 +89,41 @@ void CAN_Initialization(void)
 	TxHeader.TxEventFifoControl 	= FDCAN_NO_TX_EVENTS;
 	TxHeader.TxFrameType 			= FDCAN_DATA_FRAME;
 }
+/*Main CAN Initialization section end*/
+
+/*second CAN Initialization section start*/
+extern FDCAN_HandleTypeDef hfdcan1;
+FDCAN_HandleTypeDef * HAL_CAN_2 = &hfdcan1;
+
+static FDCAN_FilterTypeDef canFilterConfig_2;
+volatile FDCAN_TxHeaderTypeDef TxHeader_2;
+
+void CAN_Initialization_2(void)
+{
+	HAL_FDCAN_ConfigGlobalFilter(HAL_CAN_2, FDCAN_REJECT, FDCAN_REJECT, FDCAN_FILTER_REMOTE, FDCAN_FILTER_REMOTE);
+
+	HAL_FDCAN_Start(HAL_CAN_2);
+
+	canFilterConfig_2.FilterConfig 	= FDCAN_FILTER_TO_RXFIFO0;
+	canFilterConfig_2.FilterID1 	= EXTD_FILTER_ID;			/*Extended filter ID*/
+	canFilterConfig_2.FilterID2 	= 0x1FFFFFFF;
+	canFilterConfig_2.FilterIndex 	= 1;
+	canFilterConfig_2.FilterType 	= FDCAN_FILTER_RANGE;
+	canFilterConfig_2.IdType 		= FDCAN_EXTENDED_ID;
+
+	HAL_FDCAN_ActivateNotification(HAL_CAN_2, FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0);
+
+	HAL_FDCAN_ConfigFilter(HAL_CAN_2, &canFilterConfig_2);
+
+	TxHeader_2.DataLength 			= FDCAN_DLC_BYTES_8;
+	TxHeader_2.BitRateSwitch 		= FDCAN_BRS_OFF;
+	TxHeader_2.ErrorStateIndicator 	= FDCAN_ESI_ACTIVE;
+	TxHeader_2.FDFormat 			= FDCAN_CLASSIC_CAN;
+	TxHeader_2.IdType 				= FDCAN_EXTENDED_ID;
+	TxHeader_2.Identifier 			= EXTD_TX_ID;			/*Extended transmit ID*/
+	TxHeader_2.MessageMarker 		= 0;
+	TxHeader_2.TxEventFifoControl 	= FDCAN_NO_TX_EVENTS;
+	TxHeader_2.TxFrameType 			= FDCAN_DATA_FRAME;
+}
+/*second CAN Initialization section end*/
 #endif /*CAN_PROTOCOL_FEATURE_STATUS*/

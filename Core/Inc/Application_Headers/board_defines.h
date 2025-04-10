@@ -61,6 +61,9 @@
 #define CAN_STB_HIGH()          HAL_GPIO_WritePin(CAN_STB_GPIO_Port, CAN_STB_Pin, GPIO_PIN_SET) 	//Used for NON-ISO BMS only
 #define CAN_STB_LOW()           HAL_GPIO_WritePin(CAN_STB_GPIO_Port, CAN_STB_Pin, GPIO_PIN_RESET)	//Used for NON-ISO BMS only
 
+#define CAN_STB_2_HIGH()          HAL_GPIO_WritePin(CAN_STB_2_GPIO_Port, CAN_STB_2_Pin, GPIO_PIN_SET) 	//Used for NON-ISO BMS only
+#define CAN_STB_2_LOW()           HAL_GPIO_WritePin(CAN_STB_2_GPIO_Port, CAN_STB_2_Pin, GPIO_PIN_RESET)	//Used for NON-ISO BMS only
+
 #define USART_TRANSMIT(handler, txBuffer, len, delay) 	(HAL_UART_Transmit(handler, txBuffer, len, delay))
 #define USART_RECEIVE_IT(handler, rxBuffer, len)		(HAL_UART_Receive_IT(handler, rxBuffer, len))
 

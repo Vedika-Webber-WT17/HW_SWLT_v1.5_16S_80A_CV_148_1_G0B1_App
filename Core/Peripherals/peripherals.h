@@ -23,5 +23,6 @@ void VREF_BUFF_Initialization(void);
 void select_ADC_Channel(uint32_t channel, uint32_t rank);
 void Timer_Initialize(void);
 void CAN_Initialization(void);
+void CAN_Initialization_2(void);
 
 #endif /* PERIPHERALS_H_ */

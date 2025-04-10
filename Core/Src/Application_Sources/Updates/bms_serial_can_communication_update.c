@@ -86,6 +86,9 @@ volatile uint32_t cycleCountUpdateValue;
 extern FDCAN_HandleTypeDef * HAL_CAN;
 extern volatile FDCAN_TxHeaderTypeDef TxHeader;
 
+extern FDCAN_HandleTypeDef * HAL_CAN_2;
+extern volatile FDCAN_TxHeaderTypeDef TxHeader_2;
+
 extern volatile uint32_t user_BMS_SerialNumber;
 extern volatile uint16_t BMS_ConfigUpdateAccumulator;
 extern volatile uint16_t BMS_RestartCounter;
@@ -673,6 +676,24 @@ static void runtimeParameterUpdateThrough_CAN()
 
 static int16_t send_BMS_BroadcastMessageThrough_CAN(void)
 {
+	/*second CAN IC test section start*/
+	/********Frame 1********/
+	CAN_Tx_Data[0] = (user_BMS_SerialNumber & 0xFF);
+	CAN_Tx_Data[1] = (user_BMS_SerialNumber >> 8) & 0xff;
+	CAN_Tx_Data[2] = (user_BMS_SerialNumber >> 16) & 0xff;
+	CAN_Tx_Data[3] = (user_BMS_SerialNumber >> 24) & 0xff;
+	CAN_Tx_Data[4] = (BQ_AccumulatedChargeIntegralPart & 0xFF);
+	CAN_Tx_Data[5] = ((BQ_AccumulatedChargeIntegralPart >> 8) & 0xFF);
+	CAN_Tx_Data[6] = ((BQ_AccumulatedChargeIntegralPart >> 16) & 0xFF);
+	CAN_Tx_Data[7] = ((BQ_AccumulatedChargeIntegralPart >> 24) & 0xFF);
+
+	TxHeader_2.Identifier = (EXTD_TX_ID + 0);			/*Extended transmit ID : 0x1801A1F0 */
+	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN_2, (FDCAN_TxHeaderTypeDef *)&TxHeader_2, CAN_Tx_Data);
+
+	/*check for dirty delay to complete the CAN data transfer*/
+	returnStatus = check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
+	/*second CAN IC test section end*/
+
 	/*Frame 0 is obsoleted*/
 	/********Frame 1********/
 	CAN_Tx_Data[0] = (user_BMS_SerialNumber & 0xFF);
@@ -883,10 +904,10 @@ static int16_t send_BMS_BroadcastMessageThrough_CAN(void)
 	CAN_Tx_Data[1] = temperatureInCelsius.BQ_HDQ_Temp;
 	CAN_Tx_Data[2] = temperatureInCelsius.BQ_TS1_Temp;
 	CAN_Tx_Data[3] = temperatureInCelsius.BQ_TS3_Temp;
-	CAN_Tx_Data[4] = 0;
-	CAN_Tx_Data[5] = 0;
+	CAN_Tx_Data[4] = temperatureInCelsius.controller_TS1_Temp;
+	CAN_Tx_Data[5] = temperatureInCelsius.controller_TS2_Temp;
 	CAN_Tx_Data[6] = temperatureInCelsius.BQ_InternalTemp;
-	CAN_Tx_Data[7] = temperatureInCelsius.controller_TS1_Temp;
+	CAN_Tx_Data[7] = temperatureInCelsius.controller_TS3_Temp;
 
 	TxHeader.Identifier = (EXTD_TX_ID + 0x10);			/*Extended transmit ID : 0x1801A200 */
 	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);

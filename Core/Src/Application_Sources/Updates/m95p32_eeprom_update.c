@@ -98,8 +98,8 @@ static void initializeDataFrame()
 	M95P32_EEPROM_DataBackup.AFE_Temp_Max 				= temperatureInCelsius.BQ_InternalTemp;
 	M95P32_EEPROM_DataBackup.AFE_Temp_Min 				= temperatureInCelsius.BQ_InternalTemp;
 
-	M95P32_EEPROM_DataBackup.MOSFET_Temp_Max 			= temperatureInCelsius.controller_TS1_Temp;
-	M95P32_EEPROM_DataBackup.MOSFET_Temp_Min 			= temperatureInCelsius.controller_TS1_Temp;
+	M95P32_EEPROM_DataBackup.MOSFET_Temp_Max 			= temperatureInCelsius.controller_TS3_Temp;
+	M95P32_EEPROM_DataBackup.MOSFET_Temp_Min 			= temperatureInCelsius.controller_TS3_Temp;
 
 	M95P32_EEPROM_DataBackup.max_SOC 					= SOC_ChargePercentage;
 	M95P32_EEPROM_DataBackup.min_SOC 					= SOC_ChargePercentage;
@@ -136,14 +136,14 @@ static void initializeDataFrame()
 	M95P32_EEPROM_DataBackup.cellVoltageSnapShot[14] = serialPrintCellVoltages[14];
 	M95P32_EEPROM_DataBackup.cellVoltageSnapShot[15] = serialPrintCellVoltages[15];
 
-	M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[0] = temperatureInCelsius.BQ_HDQ_Temp;
-	M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[1] = temperatureInCelsius.BQ_CFETOFF_Temp;
-	M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[2] = temperatureInCelsius.BQ_TS3_Temp;
-	M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[3] = temperatureInCelsius.controller_TS1_Temp;
-	M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[4] = 0;
-	M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[5] = 0;
+	M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[0] = temperatureInCelsius.BQ_CFETOFF_Temp;
+	M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[1] = temperatureInCelsius.BQ_HDQ_Temp;
+	M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[2] = temperatureInCelsius.BQ_TS1_Temp;
+	M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[3] = temperatureInCelsius.BQ_TS3_Temp;
+	M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[4] = temperatureInCelsius.controller_TS1_Temp;
+	M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[5] = temperatureInCelsius.controller_TS2_Temp;
 	M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[6] = temperatureInCelsius.BQ_InternalTemp;
-	M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[7] = temperatureInCelsius.BQ_TS3_Temp;
+	M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[7] = temperatureInCelsius.controller_TS3_Temp;
 
 	M95P32_EEPROM_DataBackup.screenshotTimeStamp = RTC_TimeAccumulator;
 
@@ -194,10 +194,10 @@ static void analyzeDataFrom_BMS()
 	M95P32_EEPROM_DataBackup.AFE_Temp_Min 		= (temperatureInCelsius.BQ_InternalTemp <= M95P32_EEPROM_DataBackup.AFE_Temp_Min) ?
 			temperatureInCelsius.BQ_InternalTemp : M95P32_EEPROM_DataBackup.AFE_Temp_Min;
 
-	M95P32_EEPROM_DataBackup.MOSFET_Temp_Max 		= (temperatureInCelsius.controller_TS1_Temp >= M95P32_EEPROM_DataBackup.MOSFET_Temp_Max) ?
-			temperatureInCelsius.controller_TS1_Temp : M95P32_EEPROM_DataBackup.MOSFET_Temp_Max;
-	M95P32_EEPROM_DataBackup.MOSFET_Temp_Min 		= (temperatureInCelsius.controller_TS1_Temp <= M95P32_EEPROM_DataBackup.MOSFET_Temp_Min) ?
-			temperatureInCelsius.controller_TS1_Temp : M95P32_EEPROM_DataBackup.MOSFET_Temp_Min;
+	M95P32_EEPROM_DataBackup.MOSFET_Temp_Max 		= (temperatureInCelsius.controller_TS3_Temp >= M95P32_EEPROM_DataBackup.MOSFET_Temp_Max) ?
+			temperatureInCelsius.controller_TS3_Temp : M95P32_EEPROM_DataBackup.MOSFET_Temp_Max;
+	M95P32_EEPROM_DataBackup.MOSFET_Temp_Min 		= (temperatureInCelsius.controller_TS3_Temp <= M95P32_EEPROM_DataBackup.MOSFET_Temp_Min) ?
+			temperatureInCelsius.controller_TS3_Temp : M95P32_EEPROM_DataBackup.MOSFET_Temp_Min;
 
 	M95P32_EEPROM_DataBackup.max_SOC 		= (SOC_ChargePercentage >= M95P32_EEPROM_DataBackup.max_SOC) ?
 			SOC_ChargePercentage : M95P32_EEPROM_DataBackup.max_SOC;
@@ -264,14 +264,14 @@ static void analyzeDataFrom_BMS()
 		M95P32_EEPROM_DataBackup.cellVoltageSnapShot[14] = serialPrintCellVoltages[14];
 		M95P32_EEPROM_DataBackup.cellVoltageSnapShot[15] = serialPrintCellVoltages[15];
 
-		M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[0] = temperatureInCelsius.BQ_HDQ_Temp;
-		M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[1] = temperatureInCelsius.BQ_CFETOFF_Temp;
-		M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[2] = temperatureInCelsius.BQ_TS3_Temp;
-		M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[3] = temperatureInCelsius.controller_TS1_Temp;
-		M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[4] = 0;
-		M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[5] = 0;
+		M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[0] = temperatureInCelsius.BQ_CFETOFF_Temp;
+		M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[1] = temperatureInCelsius.BQ_HDQ_Temp;
+		M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[2] = temperatureInCelsius.BQ_TS1_Temp;
+		M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[3] = temperatureInCelsius.BQ_TS3_Temp;
+		M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[4] = temperatureInCelsius.controller_TS1_Temp;
+		M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[5] = temperatureInCelsius.controller_TS2_Temp;
 		M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[6] = temperatureInCelsius.BQ_InternalTemp;
-		M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[7] = temperatureInCelsius.BQ_TS3_Temp;
+		M95P32_EEPROM_DataBackup.temperatureSensorSnapShot[7] = temperatureInCelsius.controller_TS3_Temp;
 
 		M95P32_EEPROM_DataBackup.screenshotTimeStamp = RTC_TimeAccumulator;
 	}

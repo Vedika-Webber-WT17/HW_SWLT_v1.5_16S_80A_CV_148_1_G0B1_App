@@ -116,3 +116,10 @@ HW:44, SW:6.0.0.6.S, CV:0.13.39.0.0
 4. EEPROM bug is fixed.
 5. TS4 & MOSFET temperature pin is swapped inside the firmware to avoid conflict.
 6. Cell 1 voltage corruption bug is fixed.
+
+HW:45, SW:6.1.0.6.S, CV:0.13.40.0.0
+-----------------------------------
+2. Temperature sensor max ignore is  changed from 1 to 2.
+3. Total cell temperature sensor is changed from 4 to 6.
+4. Additional CAN communication line is added.
+5. Additioal UART is removed.

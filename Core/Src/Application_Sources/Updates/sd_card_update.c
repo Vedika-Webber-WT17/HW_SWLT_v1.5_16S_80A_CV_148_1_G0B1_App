@@ -200,9 +200,9 @@ FRESULT SD_Card_DataUpdate(void)
 				"%d, %d, %d, %d:%d:%d:%d, %d\r\n",
 				RTC_TimeAccumulator, BMS_RestartCounter, BMS_PresentStateStatus.presentStateStatus, cellVoltageAndCurrent.stackVoltage, cellVoltageAndCurrent.CC2_Current,
 				maxCellVoltage, minCellVoltage, averageCellVoltage, controllerAccumulatedCharge, BMS_CycleCount,
-				BQ_WriteBalanceFlagFromSubCommand, IgnitionKeyStatus, chargeTerminationStatus, temperatureInCelsius.BQ_HDQ_Temp, temperatureInCelsius.BQ_CFETOFF_Temp,
-				temperatureInCelsius.BQ_TS1_Temp, temperatureInCelsius.BQ_TS3_Temp, temperatureInCelsius.controller_TS2_Temp, temperatureInCelsius.controller_TS3_Temp, temperatureInCelsius.BQ_InternalTemp,
-				temperatureInCelsius.controller_TS1_Temp, faultBits, BQ_ReedBack_CHGFET_Status, BQ_ReedBack_DSGFET_Status, RTC_Date.Date, config_File.presentFileNumber,
+				BQ_WriteBalanceFlagFromSubCommand, IgnitionKeyStatus, chargeTerminationStatus, temperatureInCelsius.BQ_CFETOFF_Temp, temperatureInCelsius.BQ_HDQ_Temp,
+				temperatureInCelsius.BQ_TS1_Temp, temperatureInCelsius.BQ_TS3_Temp, temperatureInCelsius.controller_TS1_Temp, temperatureInCelsius.controller_TS2_Temp, temperatureInCelsius.BQ_InternalTemp,
+				temperatureInCelsius.controller_TS3_Temp, faultBits, BQ_ReedBack_CHGFET_Status, BQ_ReedBack_DSGFET_Status, RTC_Date.Date, config_File.presentFileNumber,
 
 				cellVoltageAndCurrent.cellVoltage[0], cellVoltageAndCurrent.cellVoltage[1], cellVoltageAndCurrent.cellVoltage[2], cellVoltageAndCurrent.cellVoltage[3], cellVoltageAndCurrent.cellVoltage[4], cellVoltageAndCurrent.cellVoltage[5],
 				cellVoltageAndCurrent.cellVoltage[6], cellVoltageAndCurrent.cellVoltage[7], cellVoltageAndCurrent.cellVoltage[8], cellVoltageAndCurrent.cellVoltage[9], cellVoltageAndCurrent.cellVoltage[10], cellVoltageAndCurrent.cellVoltage[11],
@@ -362,7 +362,7 @@ static FRESULT SD_Card_OpenFiles(void)
 
 			WEC_STD_Library_sprintf((char *)buffer, "Accumulated Seconds, RestartCounter, presentStateStatus, BAT Volt, BAT Current, maxCellVoltage, minCellVoltage, averageCellVoltage, capacity, CycleCount,"
 					" BalanceFlagFromSubCommand, IgnitionKeyStatus, full Charge Status, TS1, TS2, TS3, TS4, TS5, TS6, InternalTemp, FET Temp, faultBits, CHGFET_Status, DSGFET_Status, Date, presentFileNumber,"
-					" C1, C2, C3, C4, C5, C6, C7, C8, C9, C10, C11, C12, C13, C14, C15, C16, Pack Volt, BMS Status 2, SOH, SW Version, CV\r\n");
+					" C1, C2, C3, C4, C5, C6, C7, C8, C9, C10, C11, C12, C13, C14, C15, C16, Pack Volt, BMS Status 2, SOH, SW Version, MR\r\n");
 
 			byteWriteRequest = WEC_STD_Library_strlen((const char *)buffer);
 			fresult = f_write((FIL *)&data_File.fil, (uint8_t *)buffer, byteWriteRequest, &byteWritten);

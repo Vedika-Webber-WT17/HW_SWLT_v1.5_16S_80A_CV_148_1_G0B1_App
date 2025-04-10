@@ -57,6 +57,10 @@ void Error_Handler(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
+#define M_TS6_Pin GPIO_PIN_0
+#define M_TS6_GPIO_Port GPIOA
+#define M_TS5_Pin GPIO_PIN_1
+#define M_TS5_GPIO_Port GPIOA
 #define BQ_RST_SHTDWN_Pin GPIO_PIN_4
 #define BQ_RST_SHTDWN_GPIO_Port GPIOA
 #define TL_Ref_Volt_Pin GPIO_PIN_5
@@ -67,12 +71,12 @@ void Error_Handler(void);
 #define CAN_STB_GPIO_Port GPIOA
 #define DFETOFF_Pin GPIO_PIN_2
 #define DFETOFF_GPIO_Port GPIOB
-#define IGNITION_1_Pin GPIO_PIN_11
-#define IGNITION_1_GPIO_Port GPIOB
-#define IGNITION_1_EXTI_IRQn EXTI4_15_IRQn
-#define CHG_DETECT_Pin GPIO_PIN_12
+#define CHG_DETECT_Pin GPIO_PIN_11
 #define CHG_DETECT_GPIO_Port GPIOB
 #define CHG_DETECT_EXTI_IRQn EXTI4_15_IRQn
+#define IGNITION_1_Pin GPIO_PIN_12
+#define IGNITION_1_GPIO_Port GPIOB
+#define IGNITION_1_EXTI_IRQn EXTI4_15_IRQn
 #define EEPROM_HOLD_Pin GPIO_PIN_14
 #define EEPROM_HOLD_GPIO_Port GPIOB
 #define SPI2_CS_Pin GPIO_PIN_8
@@ -83,8 +87,10 @@ void Error_Handler(void);
 #define EEPROM_WP_GPIO_Port GPIOA
 #define LDO_Control_Pin GPIO_PIN_12
 #define LDO_Control_GPIO_Port GPIOA
-#define BUZZER_Pin GPIO_PIN_0
-#define BUZZER_GPIO_Port GPIOD
+#define BUZZER_Pin GPIO_PIN_15
+#define BUZZER_GPIO_Port GPIOA
+#define CAN_STB_2_Pin GPIO_PIN_2
+#define CAN_STB_2_GPIO_Port GPIOD
 #define PF_LED_Pin GPIO_PIN_3
 #define PF_LED_GPIO_Port GPIOB
 #define SF_LED_Pin GPIO_PIN_4

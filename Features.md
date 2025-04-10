@@ -143,3 +143,7 @@ HW:44, SW:6.0.0.6.S, CV:0.13.39.0.0
 2. Pinout is changed as per new HW design.
 3. Additional UART is enabled and not used.
 4. Load detect time is optimized to fix SCDL recovery time bug.
+
+HW:45, SW:6.1.0.6.S, CV:0.13.40.0.0
+-----------------------------------
+1. Firmware reference is taken from 0.13.39.0.0.
