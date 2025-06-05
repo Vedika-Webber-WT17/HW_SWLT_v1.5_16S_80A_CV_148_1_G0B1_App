@@ -124,8 +124,12 @@ volatile uint8_t userConfig_EraseStatus;
 
 volatile uint8_t M95P32_EEPROM_EraseStatus;
 
-static uint8_t CAN_Based_ShutdownCommandFlag;
-static uint8_t CAN_Based_RestartCommandFlag;
+volatile uint8_t CAN_Based_ShutdownCommandFlag;
+volatile uint8_t CAN_Based_RestartCommandFlag;
+
+extern volatile Struct_RTC_Data_From_SerialPort RTC_DataFromSerialPort;
+
+extern volatile uint8_t CAN_CommandRequestTransitStatus;
 
 void HAL_FDCAN_ErrorCallback(FDCAN_HandleTypeDef *hfdcan)
 {
@@ -135,6 +139,28 @@ void HAL_FDCAN_ErrorCallback(FDCAN_HandleTypeDef *hfdcan)
 void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 {
 	HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO0, &RxHeader, RxData);
+
+	/*RTC time update section start*/
+	if(RxHeader.Identifier == 0x18000003)
+	{
+		RTC_DataFromSerialPort.year 		= ((uint16_t)RxData[1] << 8) | RxData[0];
+		RTC_DataFromSerialPort.month 		= RxData[2];
+		RTC_DataFromSerialPort.date 		= RxData[3];
+		RTC_DataFromSerialPort.weekDay 		= RxData[4];
+
+		RTC_DataFromSerialPort.dateUpdateStatus = 1;
+	}
+	else if(RxHeader.Identifier == 0x18000004)
+	{
+		RTC_DataFromSerialPort.hour 		= RxData[0];
+		RTC_DataFromSerialPort.minutes 		= RxData[1];
+		RTC_DataFromSerialPort.seconds 		= RxData[2];
+		RTC_DataFromSerialPort.mSeconds 	= ((uint16_t)RxData[4] << 8) | RxData[3];
+		RTC_DataFromSerialPort.Hour_Format	= RxData[5];
+
+		RTC_DataFromSerialPort.timeUpdateStatus = 1;
+	}
+	/*RTC time update section end*/
 
 	/*******************CAN Based Charger Section Start********************/
 	if(RxHeader.Identifier == 0x1806B0C0U)
@@ -407,6 +433,12 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 		}
 		else if(RxHeader.Identifier == 0x1810000DU)
 		{
+			tempUserConfig.CC_Gain_ReadOnly            		= (((uint32_t)RxData[0] << 24) | ((uint32_t)RxData[1] << 16) | ((uint32_t)RxData[2] << 8) | ((uint32_t)RxData[3] << 0));
+	        tempUserConfig.SCD_Threshold   					= RxData[4];
+	        tempUserConfig.BMS_Series  						= RxData[5];
+	        tempUserConfig.configModifyCount   				= RxData[6];
+	        tempUserConfig.CRC_8_Data_1   					= RxData[7];
+
 	        configUpdateFrameIndex = 8;
 
 	        CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameReceiveStart = 1;
@@ -424,6 +456,13 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 		}
 		else if(RxHeader.Identifier == 0x1810000FU)
 		{
+	        tempUserConfig.featureControl_1   				= RxData[0];
+	        tempUserConfig.PDSG_Time   						= RxData[1];
+	        tempUserConfig.clientUniqNumber   				= (((uint16_t)RxData[2] << 8) | (uint16_t)RxData[3]);
+	        tempUserConfig.configUpdateCountReadOnly   		= (((uint16_t)RxData[4] << 8) | (uint16_t)RxData[5]);
+	        tempUserConfig.featureControl_2					= RxData[6];
+	        tempUserConfig.CRC_8_Data_2   					= RxData[7];
+
 			configUpdateFrameIndex = 10;
 
 			CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameReceiveStart = 1;
@@ -444,16 +483,18 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 
 	if(RxHeader.Identifier == 0x18100020U)
 	{
+		CAN_CommandRequestTransitStatus = 1;
 		CAN_Based_ConfigUpdate.configurationRequest = RxData[0];
 		CAN_Based_ConfigUpdate.requested_BMS_Address = RxData[1];
 
 		configUpdateFrameIndex = 0x20;
+		CAN_CommandRequestTransitStatus = 2;
 	}
 	/*****************Configuration update section end*****************/
 }
 
 volatile uint8_t USART_Data_RX_Temp_Buffer;	/*written by @HAL_UART_RxCpltCallback, @start_BMS and read by @HAL_UART_RxCpltCallback*/
-
+#if 0
 volatile uint8_t USART_Command_RX_Buffer[UART_RX_BUFFER_SIZE];	/*written by @HAL_UART_RxCpltCallback, @userCommandProcess and read by @HAL_UART_RxCpltCallback, @userCommandProcess*/
 
 volatile uint16_t USART_RX_Counter = 0;			/*written by @HAL_UART_RxCpltCallback, @userCommandProcess and read by @HAL_UART_RxCpltCallback, @userCommandProcess*/
@@ -462,6 +503,23 @@ extern volatile Struct_ComandProcessing_Status commandProcessingStatus;
 extern volatile Struct_ComandProcessing_Accumulator commandProcessingAccumulator;
 
 volatile int8_t frameStartingIndex = -1;
+#endif
+
+/******************UART Generic section start*******************/
+#define UART_RX_BUFFER_SIZE_2 100
+
+volatile uint8_t USART_Generic_RX_Buffer[UART_RX_BUFFER_SIZE_2];	/*written by @HAL_UART_RxCpltCallback, @userCommandProcess and read by @HAL_UART_RxCpltCallback, @userCommandProcess*/
+
+volatile uint16_t USART_Generic_RX_Counter = 0;			/*written by @HAL_UART_RxCpltCallback, @userCommandProcess and read by @HAL_UART_RxCpltCallback, @userCommandProcess*/
+
+volatile int8_t USART_GenericFrameStartingIndex = -1;
+
+static uint32_t receiveAddress;
+
+//volatile uint8_t bootloaderModeRequest;
+/******************UART Generic section end*******************/
+//extern volatile Struct_RTC_Data_From_SerialPort RTC_DataFromSerialPort;
+extern volatile Struct_APP_UART_Generic_Frame Struct_APP_UART_Generic_Rx_Frame;
 
 extern UART_HandleTypeDef huart2;
 
@@ -481,6 +539,55 @@ void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
 
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 {
+	/******************UART Generic section start*******************/
+	USART_Generic_RX_Buffer[USART_Generic_RX_Counter] = USART_Data_RX_Temp_Buffer;
+
+	if( (USART_Generic_RX_Counter >= 1) && (USART_Generic_RX_Buffer[USART_Generic_RX_Counter - 1] == UART_GENERIC_FRAME_SOF_BYTE_0) &&
+			(USART_Generic_RX_Buffer[USART_Generic_RX_Counter] == UART_GENERIC_FRAME_SOF_BYTE_1))
+	{
+		USART_GenericFrameStartingIndex = USART_Generic_RX_Counter - 1;
+	}
+
+	if((USART_GenericFrameStartingIndex != -1) && (((USART_Generic_RX_Counter + 1) - USART_GenericFrameStartingIndex) == UART_GENERIC_FRAME_TOTAL_BYTE) &&
+			(USART_Generic_RX_Buffer[USART_Generic_RX_Counter - 1] == UART_GENERIC_FRAME_EOF_BYTE_14) && (USART_Generic_RX_Buffer[USART_Generic_RX_Counter] == UART_GENERIC_FRAME_EOF_BYTE_15))
+	{
+		/*Collect data*/
+		receiveAddress = ((uint32_t)USART_Generic_RX_Buffer[USART_GenericFrameStartingIndex + 5] << 24) | ((uint32_t)USART_Generic_RX_Buffer[USART_GenericFrameStartingIndex + 4] << 16) |
+				((uint32_t)USART_Generic_RX_Buffer[USART_GenericFrameStartingIndex + 3] << 8) | ((uint32_t)USART_Generic_RX_Buffer[USART_GenericFrameStartingIndex + 2] << 0);
+
+		/*Generic UART Frame filter, if previous data is under process, then do not accept the new command*/
+		if(Struct_APP_UART_Generic_Rx_Frame.dataStatus == 0)
+		{
+			Struct_APP_UART_Generic_Rx_Frame.address 			= receiveAddress;
+			Struct_APP_UART_Generic_Rx_Frame.data[0] 			= ((uint32_t)USART_Generic_RX_Buffer[USART_GenericFrameStartingIndex + 6 + 0] << 0);
+			Struct_APP_UART_Generic_Rx_Frame.data[1] 			= ((uint32_t)USART_Generic_RX_Buffer[USART_GenericFrameStartingIndex + 6 + 1] << 0);
+			Struct_APP_UART_Generic_Rx_Frame.data[2] 			= ((uint32_t)USART_Generic_RX_Buffer[USART_GenericFrameStartingIndex + 6 + 2] << 0);
+			Struct_APP_UART_Generic_Rx_Frame.data[3] 			= ((uint32_t)USART_Generic_RX_Buffer[USART_GenericFrameStartingIndex + 6 + 3] << 0);
+			Struct_APP_UART_Generic_Rx_Frame.data[4] 			= ((uint32_t)USART_Generic_RX_Buffer[USART_GenericFrameStartingIndex + 6 + 4] << 0);
+			Struct_APP_UART_Generic_Rx_Frame.data[5] 			= ((uint32_t)USART_Generic_RX_Buffer[USART_GenericFrameStartingIndex + 6 + 5] << 0);
+			Struct_APP_UART_Generic_Rx_Frame.data[6] 			= ((uint32_t)USART_Generic_RX_Buffer[USART_GenericFrameStartingIndex + 6 + 6] << 0);
+			Struct_APP_UART_Generic_Rx_Frame.data[7] 			= ((uint32_t)USART_Generic_RX_Buffer[USART_GenericFrameStartingIndex + 6 + 7] << 0);
+			Struct_APP_UART_Generic_Rx_Frame.dataStatus 		= 1;
+			Struct_APP_UART_Generic_Rx_Frame.timeoutAccumulator = -1;
+		}
+
+		USART_GenericFrameStartingIndex = -1;
+		USART_Generic_RX_Counter = 0;
+		USART_Generic_RX_Buffer[USART_Generic_RX_Counter - 1] = 0;	/*Clear \r & \n*/
+		USART_Generic_RX_Buffer[USART_Generic_RX_Counter] 	= 0;
+	}
+	else if(USART_Generic_RX_Counter >= (UART_RX_BUFFER_SIZE_2 - 1))
+	{
+		USART_GenericFrameStartingIndex = -1;
+		USART_Generic_RX_Counter = 0;
+	}
+	else if(USART_Generic_RX_Counter < (UART_RX_BUFFER_SIZE_2 - 1))
+	{
+		USART_Generic_RX_Counter++;
+	}
+	/******************UART Generic section end*******************/
+
+#if 0
 	/*@dataReceiveBlockStaus is used to stop receiving data till, the received data is processed, then the status is cleared.*/
 	if(commandProcessingStatus.dataReceiveBlockStaus == 0)
 	{
@@ -507,6 +614,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 			USART_RX_Counter++;
 		}
 	}
+#endif
 
 	/*Error Clear section start*/
 	huart->Instance->ICR |= USART_ICR_TCBGTCF | USART_ICR_TXFECF | USART_ICR_IDLECF | USART_ICR_FECF | USART_ICR_NECF | USART_ICR_ORECF;
@@ -912,11 +1020,12 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 	    /****************RTC time update section end***************/
 
 	    /*******section for user command processing start*******/
+#if 0
 	    if( (commandProcessingStatus.BMS_ConfigModeStateStatus == 1) && (commandProcessingAccumulator.configUpdateModeTimeoutAccumulator < USER_COMMAND_CONFIG_UPDATE_MODE_TIMEOUT) )
 	    {
 	    	commandProcessingAccumulator.configUpdateModeTimeoutAccumulator += (commandProcessingAccumulator.configUpdateModeTimeoutAccumulator == -1) ? 1 : 100;
 	    }
-
+#endif
 		/*Timeout handling after partially or corrupted or wrong configuration is received.*/
 		if(CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 1)
 		{
@@ -926,7 +1035,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 			SF_LED_Toggle();
 		}
 
-	    if(((CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 1) || (commandProcessingStatus.BMS_ConfigModeStateStatus == 1)) && (reset_BMS_Status == 0))
+	    if(((CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 1) /*|| (commandProcessingStatus.BMS_ConfigModeStateStatus == 1)*/) && (reset_BMS_Status == 0))
 	    {
 	    	IWDG_RelodeStaus = 1; /*Set the @IWDG_RelodeStaus if BMS is in config update mode, @PendSV_Handler will not be triggerd, so @IWDG_RelodeStaus can not be updated from @PendSV_Handler*/
 	    }
@@ -952,7 +1061,7 @@ void HAL_GPIO_EXTI_Rising_Callback(uint16_t GPIO_Pin)
 
 		IgnitionKeyStatus = ((ignition_1_Status == 1) && (ignition_2_Status == 1)) ? 1 : 0;
 
-	    if((commandProcessingStatus.BMS_ConfigModeStateStatus == 0) && (CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 0))
+	    if(/*(commandProcessingStatus.BMS_ConfigModeStateStatus == 0) &&*/ (CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 0))
 	    {
 	    	if( (dischargeRelatedFaultStatus != 1) && (IgnitionKeyStatus == 1) && (BQ_FaultAlertTriggerStatus == 0))
 			{
@@ -1019,7 +1128,7 @@ void HAL_GPIO_EXTI_Falling_Callback(uint16_t GPIO_Pin)
 
 		IgnitionKeyStatus = ((ignition_1_Status == 1) && (ignition_2_Status == 1)) ? 1 : 0;
 
-	    if((commandProcessingStatus.BMS_ConfigModeStateStatus == 0) && (CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 0))
+	    if(/*(commandProcessingStatus.BMS_ConfigModeStateStatus == 0) &&*/ (CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 0))
 	    {
 	    	if( (dischargeRelatedFaultStatus != 1) && (IgnitionKeyStatus == 1) && (BQ_FaultAlertTriggerStatus == 0))
 			{
