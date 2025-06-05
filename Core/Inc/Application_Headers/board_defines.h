@@ -124,6 +124,23 @@ typedef struct
 	uint8_t corruptionStatus;
 }Struct_Cell_1_Volt_CorruptionAnalysis;
 
+typedef enum
+{
+	 USER_CONFIG_NOT_CONFIGURE,
+	 USER_CONFIG_FEATURE_ENABLE,
+	 USER_CONFIG_FEATURE_DISABLE
+
+}Enum_User_Config_Feature_State;
+
+typedef struct
+{
+	Enum_User_Config_Feature_State NON_CAN_ChargingFaultFeature;
+	Enum_User_Config_Feature_State DOD_ControlFeature;
+	Enum_User_Config_Feature_State GPIO_AssertionFeature;
+	Enum_User_Config_Feature_State cellBalancingLimitFeature;
+	Enum_User_Config_Feature_State parallelContactorFeature;
+}Struct_User_Config_Features;
+
 
 void delay(volatile uint32_t);
 

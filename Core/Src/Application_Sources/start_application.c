@@ -301,6 +301,12 @@ volatile Struct_Cell_1_Volt_CorruptionAnalysis cell_1_Volt_CorruptionAnalysis;
 
 volatile uint8_t SD_CardProcessStatus;
 volatile uint8_t skip_SD_CardAccess;
+
+volatile Struct_User_Config_Features userConfigFeatures = {
+		.DOD_ControlFeature = DOD_CONTROL_DEFAULT_STATE,
+		.NON_CAN_ChargingFaultFeature = NON_CAN_CHARGER_FAULT_DEFAULT_STATE,
+		.cellBalancingLimitFeature = LOW_CELL_BALANCING_DEFAULT_STATE
+};
 /**********extern symbol section start**********/
 extern I2C_HandleTypeDef hi2c1;
 extern UART_HandleTypeDef huart2;
@@ -357,6 +363,10 @@ extern volatile int32_t BMS_Max_Ah_Capacity;
 extern volatile int32_t BMS_Initial_Ah_Capacity;
 
 extern volatile uint8_t BLE_PowerOFF_Status;
+
+extern volatile Struct_User_Config_Features userConfigFeatures;
+extern volatile uint16_t BMS_ConfigUpdateAccumulator;
+extern volatile uint8_t userConfig_EraseStatus;
 /**********extern symbol section end**********/
 
 int16_t start_BMS(void)
@@ -445,8 +455,13 @@ int16_t start_BMS(void)
 	/* Run the ADC calibration */
 	if (HAL_ADCEx_Calibration_Start(&hadc1) != HAL_OK)
 	{
-		/* Calibration Error */
-		Error_Handler();
+    	SF_LED_Set();			/*Error Indication*/
+    	PF_LED_Set();
+
+        while(1)
+        {
+             ;
+        }
 	}
 
 	while(1)
@@ -463,8 +478,6 @@ int16_t start_BMS(void)
 #if (M95P32_EEPROM_FEATURE_STATUS == FEATURE_ENABLE)
 		EEPROM_DataRequestHandle();
 #endif
-
-		//userCommandProcess();
 		update_BMS_ConfigurationThrough_CAN();
 
 #if (ADC_SCAN_ALERT_FEATUERE == FEATURE_ENABLE)
@@ -536,8 +549,8 @@ static void analyzeCell_1_VoltCorruption(int32_t loopSpeed)
     }
     else
     {
-		if((((cell_1_Volt_CorruptionAnalysis.cell_1_VoltRef - CELL_VOLT_CORRUPTION_DELTA) <= cellVoltageAndCurrent.cellVoltage[0]) &&
-				((cell_1_Volt_CorruptionAnalysis.cell_1_VoltRef + CELL_VOLT_CORRUPTION_DELTA) >= cellVoltageAndCurrent.cellVoltage[0])) ||
+		if((((cell_1_Volt_CorruptionAnalysis.cell_1_VoltRef - CELL_VOLT_CORRUPTION_DELTA) < cellVoltageAndCurrent.cellVoltage[0]) &&
+				((cell_1_Volt_CorruptionAnalysis.cell_1_VoltRef + CELL_VOLT_CORRUPTION_DELTA) > cellVoltageAndCurrent.cellVoltage[0])) ||
 				(cellVoltageAndCurrent.CC2_Current >= 250) || (cellVoltageAndCurrent.CC2_Current <= -250)/* || (read_BQ_SleepStateStatus == 0)*/)
 		{
 			cell_1_Volt_CorruptionAnalysis.corruptionStatus = 0;
@@ -573,6 +586,11 @@ static void cellVoltAndCurrentUpdateTask(void)
     if((cellVoltageAndCurrent.CC2_Current >= -200) && (cellVoltageAndCurrent.CC2_Current <= 100))
     {
     	cellVoltageAndCurrent.CC2_Current = 0;
+    }
+
+    if(cellVoltageAndCurrent.PACK_PinVoltage <= 300)
+    {
+    	cellVoltageAndCurrent.PACK_PinVoltage = 0;
     }
 
     analyzeCell_1_VoltCorruption(BMS_LoopSpeed);
@@ -731,8 +749,8 @@ static void faultsUpdateTask()
 
 #if (DOD_CONTROL_PUV_FEATURE == FEATURE_ENABLE)
     /*DOD control logic start*/
-    if((PUV_DOD_ControlFaultStatus == 1) ||
-    		((controllerAccumulatedCharge <= (int32_t)(BMS_Max_Ah_Capacity - BMS_Initial_Ah_Capacity)) && (cellVoltageAndCurrent.CC2_Current <= DISCHARGE_CURRENT_THRESHOLD)))
+    if((userConfigFeatures.DOD_ControlFeature != USER_CONFIG_FEATURE_DISABLE) && ((PUV_DOD_ControlFaultStatus == 1) ||
+    		((controllerAccumulatedCharge <= (int32_t)(BMS_Max_Ah_Capacity - BMS_Initial_Ah_Capacity)) && (cellVoltageAndCurrent.CC2_Current <= DISCHARGE_CURRENT_THRESHOLD))))
     {
     	DOD_Control_BAT_Voltage = cellVoltageAndCurrent.stackVoltage;
     }
@@ -765,7 +783,9 @@ static void faultsUpdateTask()
 #endif /*SOP_TABLE_FEATURE_STATUS*/
 
 #if (NON_CAN_BASED_CHARGER_FAULT == FEATURE_ENABLE)
-    non_CAN_ChargerFaultStatus = analyseOverFault(non_CAN_ChargerFaultStatus, (chargerConnectionStatus == 0) ? cellVoltageAndCurrent.CC2_Current : 0, non_CAN_ChargerFaultConfig, &non_CAN_ChargerFaultAccumulator, BMS_LoopSpeed);
+    non_CAN_ChargerFaultStatus = analyseOverFault(non_CAN_ChargerFaultStatus,
+    		((userConfigFeatures.NON_CAN_ChargingFaultFeature != USER_CONFIG_FEATURE_DISABLE) && (chargerConnectionStatus == 0)) ? cellVoltageAndCurrent.CC2_Current : 0,
+    		non_CAN_ChargerFaultConfig, &non_CAN_ChargerFaultAccumulator, BMS_LoopSpeed);
 #endif /*NON_CAN_BASED_CHARGER_FAULT*/
 
 #if (REVERSE_CURRENT_FAULT_FEATURE == FEATURE_ENABLE)
@@ -998,6 +1018,8 @@ static void serialCommunicationUpdateTask()
 	}
 	terminalPrintDelayAccumulator -= BMS_LoopSpeed;
 
+	UART_GenericFrameProcess(BMS_LoopSpeed);
+
 #if (M95P32_EEPROM_FEATURE_STATUS == FEATURE_ENABLE)
 		analyzeAndUpdateDataTo_M95P32_EEPROM(BMS_LoopSpeed);
 #endif /*M95P32_EEPROM_FEATURE_STATUS*/
@@ -1153,7 +1175,6 @@ void terminalPrintFunction()
     extern volatile uint16_t timeToCharge;
 
     extern volatile uint32_t user_BMS_SerialNumber;
-    extern volatile uint16_t BMS_ConfigUpdateAccumulator;
 
     /*
     * Total UART Frame size: 783 bytes

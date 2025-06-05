@@ -5,7 +5,7 @@
    - It can communicate through Direct command, sub command and data memory setting.
 2. Ignition key is used to decide whether to enable or disable *DSGFET*.
    - When Ignition key gives rising edge, DSGFET turn ON and when Ignition key gives falling edge, DSGFET turn OFF. 
-3. Host receives `alert` from BQ769xx in every 500mSec, 500mSec, 1000mSec in normal mode, balance mode, sleep mode respectivelly.
+3. Host receives `alert` from BQ769xx in every 500mSec, 500mSec, 1000mSec in normal mode, balance mode, sleep mode respectively.
 4. Alert signal triggers when fault is triggered.
 5. CHGFET is controlled by subcommand while DSGFET is controlled by DSGFET pin.
 6. Body diode protection is added for CHGFET and DSGFET in Controller side.
@@ -15,7 +15,7 @@
    - Heart beat LED is added to indicate BMS status.
    - Cell voltage filter is added to avoid spikes during cell balance ON.
 
-8. BMS Temperature faults(OTD, OTF, OTC, UTD, UTC) related to charge, discharge and MOSFET are analyzed inside the controller, 
+8. BMS Temperature faults(OTD, OTF, OTC, UTD, UTC) related to charge, discharge and MOSFET are analysed inside the controller, 
    BQ769x2 gives only raw ADC data for temperature reading.
 9. SOC status is implemented and indicated through LEDs.
 10. Safety status and permanent fail status is indicated through same LEDs which are used for heart beat indication.
@@ -26,21 +26,21 @@
 15. Board accumulated charge offset feature is added from controller side.
 16. SSD1306 128x32 OLED display is implemented to print voltage, current, SOC and faults.
 17. CAN communication is implemented.
-18. 2 ignition are implemented. ignition_1 is on board ignition and ignition_2 is implemeneted in OLED display.
+18. 2 ignition are implemented. ignition_1 is on board ignition and ignition_2 is implemented in OLED display.
 19. Temperature sensor is calibrated in @tmperatureOffsetAndGainCalibration function.
 20. Pack over voltage and pack under voltage are implemented.
 21. Software based BMS configuration updated is added and the updated configuration is stored in Emulated EEPROM inside the controller.
-22. Restart count and cycle count is implaemented.
+22. Restart count and cycle count is implemented.
 23. OCD1 threshold received from user command is verified using sense register value.
 24. After user apply config command is received BMS stop communicating with BQ, so that REG1 is toggled and controller is restarted.
 25. BLE data transmit frame is added for ESP32.
-26. User command procesing is added.
+26. User command processing is added.
 27. Alert on fault is triggered.
 28. In charge related faults (e.g.- COV, OCC, CHG_UC, POV) except OTC and UTC, both FET turn OFF for configured  time period. 
 
 SW version **2.8.14.S** feature list
 ------------------------------------
-30. uSD card is implemented with last 60 days data backup. SD Card writting frequency is set to 1 second interval.
+30. uSD card is implemented with last 60 days data backup. SD Card writing frequency is set to 1 second interval.
 31. CAN based charger is implemented.
 32. SOP table is implemented.
 33. Two level OCC is implemented.
@@ -56,7 +56,7 @@ SW version **2.11.20.5.S** feature list
 ---------------------------------------
 38. CAN based charger current limit feature is modified and now it is based on maximum cell voltage and cell voltage difference.
 39. Non CAN bases charger fault is implemented.
-40. SOC upgaradation though CAN Communication.
+40. SOC upgradation though CAN Communication.
 41. Through CAN BMS can be restarted.
 
 SW version **3.0.0.6.S** feature list
@@ -67,7 +67,7 @@ SW version **3.0.0.6.S** feature list
 4. Failure temperature sensor detection and compensation feature is implemented.
 5. CAN based configuration update & parameter update feature is implemented.
 6. Ignition control from CAN feature is implemented.
-7. Filter current feature is implmented and disabled by default.
+7. Filter current feature is implemented and disabled by default.
 8. Cycle count based SOH feature is implemented.
 9. NON CAN based charger fault is implemented.
 
@@ -84,7 +84,7 @@ HW:31, SW:3.2.0.6.S, CV:0.4.32.0.0
 9. User config erase command is implemented.
 10. Thermal runaway dT is implemented with "maxCellTemp - secondMaxCellTemp".
 11. NCU18XH103F60RB temperature sensor logic is implemented from MOSFET temperature sensor.
-12. Non-CAN charger fault logic is improvised.
+12. NON-CAN charger fault logic is improvised.
 
 HW:31, SW:3.3.0.6.S, CV:0.4.33.0.0
 ----------------------------------
@@ -100,7 +100,7 @@ HW:31, SW:3.3.0.6.S, CV:0.4.33.0.0
 HW:31, SW:3.4.0.6.S, CV:0.4.34.0.0
 ----------------------------------
 1. Firmware reference is taken from 0.4.34.0.0.
-2. If any cell or MOSFET temeprature value is <= -15 degree or >= 127 degree, then that sensor is considered as failure sensor.
+2. If any cell or MOSFET temperature value is <= -15 degree or >= 127 degree, then that sensor is considered as failure sensor.
 3. SD card communication retry feature is enabled.
 
 HW:31, SW:4.0.0.6.S, CV:0.4.35.0.0
@@ -123,7 +123,7 @@ HW:35, SW:5.0.1.6.S, CV:0.4.36.0.1
 HW:35, SW:5.0.1.6.S, CV:0.4.36.0.2
 ----------------------------------
 1. Firmware reference is taken from 0.4.36.0.1.
-2. Buzzer turn ON period is increased to test the 12V switching pattern (tester can detect through multimeter).
+2. Buzzer turn ON period is increased to test the 12V switching pattern (tester can detect through multi-meter).
 
 HW:35, SW:5.1.0.6.S, CV:0.4.36.0.3
 ----------------------------------
@@ -149,3 +149,18 @@ HW:35, SW:5.3.0.6.S, CV:0.4.36.0.5
 4. SD card data extraction time is optimised.
 5. Charge MOSFET control through CAN is implemented.
 6. During BMS is in config update mode, SF LED only will blink.
+
+HW:35, SW:5.5.0.6.S, CV:0.4.36.0.6
+----------------------------------
+1. Firmware reference is taken from 0.4.36.0.5.
+2. External EEPROM bug is fixed.
+3. UART generic command is implemented.
+4. RTC time update through generic command & CAN command is implemented.
+5. RTC time is transmitted through CAN.
+6. 100 ampere current rating BMS type is implemented.
+7. PDSG time, SCD value, features control (Low balancing, NON-CAN, DOD control) are added in user configuration parameters.
+8. User config parameters range are modified as per (0.1.4.3).
+9. Cell voltage filter logic is added.
+10. Cell temperature sensor filter logic is added.
+11. Temperature sensor accuracy is improved & failure sensor recovery bug is fixed.
+12. ADC oversampling is set.

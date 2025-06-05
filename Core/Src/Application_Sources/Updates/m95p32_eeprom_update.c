@@ -284,6 +284,8 @@ static void verify_M9532_EEPROM_Communication(int32_t loopSpeed)
 {
 	extern volatile Struct_M95P32_EEPROM_Data_Backup M95P32_EEPROM_DataBackupRead;
 
+	WEC_STD_Library_memset((void *)buffer, 0, M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE + 4);
+
 	buffer[0] = M95P32_EEPROM_CMD_READ;
 	buffer[1] = (M95P32_EEPROM_MetaData.writeAddress >> 16) & 0xFF;
 	buffer[2] = (M95P32_EEPROM_MetaData.writeAddress >> 8) & 0xFF;
@@ -317,13 +319,15 @@ static void verify_M9532_EEPROM_Communication(int32_t loopSpeed)
 	{
 		M95P32_EEPROM_MetaData.EEPROM_ConnectionStatus = 0;
 
-		HAL_SPI_DeInit(&hspi2);
-		EEPROM_HOLD_Clear();
-		LDO_POWER_OFF();
-		HAL_Delay(10);
-		HAL_SPI_Init(&hspi2);
-		LDO_POWER_ON();
-		EEPROM_HOLD_Set();
+		M95P32_EEPROM_PinInitialization();
+
+		/*Dummy read to avoid 0xFF read on every byte*/
+		buffer[0] = M95P32_EEPROM_CMD_READ;
+		buffer[1] = 0;
+		buffer[2] = 0;
+		buffer[3] = 0;
+		M95P32_EEPROM_ReadCommandWithData(buffer, 4, (uint8_t *)&buffer[4], 1);
+		HAL_Delay(5);
 	}
 
 	WEC_STD_Library_memset((void *)&M95P32_EEPROM_DataBackupRead, 0, M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE);
@@ -331,7 +335,6 @@ static void verify_M9532_EEPROM_Communication(int32_t loopSpeed)
 
 void analyzeAndUpdateDataTo_M95P32_EEPROM(int32_t loopSpeed)
 {
-
 	if(M95P32_EEPROM_EraseStatus == 1)
 	{
 		M95P32_EEPROM_Erase_All_Pages();
@@ -354,116 +357,141 @@ void analyzeAndUpdateDataTo_M95P32_EEPROM(int32_t loopSpeed)
 	{
 		M95P32_EEPROM_DataUpdateAccumulator = 0;
 
-		/*Write sub page section start*/
-		M95P32_EEPROM_MetaData.writeAddress = ((uint32_t)M95P32_EEPROM_MetaData.presentDataPageNumber * M95P32_EEPROM_PAGE_SIZE) +
-				((uint32_t)M95P32_EEPROM_MetaData.presentDataSubPageNumber * M95P32_EEPROM_SUB_PAGE_SIZE);
-		buffer[0] = (M95P32_EEPROM_MetaData.writeAddress >> 16) & 0xFF;
-		buffer[1] = (M95P32_EEPROM_MetaData.writeAddress >> 8) & 0xFF;
-		buffer[2] = (M95P32_EEPROM_MetaData.writeAddress >> 0) & 0xFF;
-#if 0
-		WEC_STD_Library_memcpy((void *)&buffer[3], (void *)&M95P32_EEPROM_DataBackup, sizeof(Struct_M95P32_EEPROM_Data_Backup));
+//		verify_M9532_EEPROM_Communication(loopSpeed);
 
-		if(M95P32_EEPROM_MetaData.presentDataSubPageNumber == 0)
+//		if(M95P32_EEPROM_MetaData.EEPROM_ConnectionStatus == 1)
 		{
-			M95P32_EEPROM_WriteCommandWithData(M95P32_EEPROM_CMD_PGWR, buffer, (sizeof(Struct_M95P32_EEPROM_Data_Backup) + 3));
-		}
-		else
-		{
-			M95P32_EEPROM_WriteCommandWithData(M95P32_EEPROM_CMD_PGPR, buffer, (sizeof(Struct_M95P32_EEPROM_Data_Backup) + 3));
-		}
-#endif
-
-		if(M95P32_EEPROM_MetaData.presentDataSubPageNumber == 0)
-		{
-			M95P32_EEPROM_PageErase(M95P32_EEPROM_MetaData.writeAddress);
-			HAL_Delay(10);
-		}
-
-		WEC_STD_Library_memcpy((void *)&buffer[3], (void *)&M95P32_EEPROM_DataBackup, M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE);
-		M95P32_EEPROM_WriteCommandWithData(M95P32_EEPROM_CMD_PGWR, buffer, (M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE + 3));
-		HAL_Delay(5);
-
-		buffer[0] = ((M95P32_EEPROM_MetaData.writeAddress + M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE) >> 16) & 0xFF;
-		buffer[1] = ((M95P32_EEPROM_MetaData.writeAddress + M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE) >> 8) & 0xFF;
-		buffer[2] = ((M95P32_EEPROM_MetaData.writeAddress + M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE) >> 0) & 0xFF;
-		WEC_STD_Library_memcpy((void *)&buffer[3], (void *)&((uint8_t *)&M95P32_EEPROM_DataBackup)[M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE], M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE);
-		M95P32_EEPROM_WriteCommandWithData(M95P32_EEPROM_CMD_PGWR, buffer, (M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE + 3));
-		HAL_Delay(5);
-
-		buffer[0] = ((M95P32_EEPROM_MetaData.writeAddress + (M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE * 2)) >> 16) & 0xFF;
-		buffer[1] = ((M95P32_EEPROM_MetaData.writeAddress + (M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE * 2)) >> 8) & 0xFF;
-		buffer[2] = ((M95P32_EEPROM_MetaData.writeAddress + (M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE * 2)) >> 0) & 0xFF;
-		WEC_STD_Library_memcpy((void *)&buffer[3], (void *)&((uint8_t *)&M95P32_EEPROM_DataBackup)[(2 * M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE)],
-				sizeof(Struct_M95P32_EEPROM_Data_Backup) - (M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE * 2));
-		M95P32_EEPROM_WriteCommandWithData(M95P32_EEPROM_CMD_PGWR, buffer, (sizeof(Struct_M95P32_EEPROM_Data_Backup) - (2 * M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE) + 3));
-		HAL_Delay(5);
-		/*Write sub page section end*/
-
-		verify_M9532_EEPROM_Communication(loopSpeed);
-
-		M95P32_EEPROM_MetaData.presentDataSubPageNumber++;
-
-		if(((uint32_t)M95P32_EEPROM_MetaData.presentDataSubPageNumber * M95P32_EEPROM_SUB_PAGE_SIZE) >= (uint32_t)M95P32_EEPROM_PAGE_SIZE)
-		{
-			/*page & sub-page update section start*/
-			M95P32_EEPROM_MetaData.presentDataPageNumber++;
-			M95P32_EEPROM_MetaData.presentDataSubPageNumber = 0;
-
-			if(((uint32_t)(M95P32_EEPROM_MetaData.presentDataPageNumber/* + 1*/) * M95P32_EEPROM_PAGE_SIZE) >= (uint32_t)M95P32_EEPROM_DATA_END_SECTION)//TODO: remove +1
-			{
-				M95P32_EEPROM_MetaData.presentDataPageNumber = 0;
-			}
-			/*page & sub-page update section end*/
-
-			/*total page & initial page update section start*/
-			if((M95P32_EEPROM_MetaData.presentDataPageNumber > M95P32_EEPROM_MetaData.pageStartNumber)
-					&& (M95P32_EEPROM_MetaData.totalDataPageWritten < ((M95P32_EEPROM_DATA_END_SECTION / M95P32_EEPROM_PAGE_SIZE) - 1/*As one page is currently written*/)))
-			{
-				M95P32_EEPROM_MetaData.totalDataPageWritten++;
-			}
-			else if(M95P32_EEPROM_MetaData.totalDataPageWritten <= ((M95P32_EEPROM_DATA_END_SECTION / M95P32_EEPROM_PAGE_SIZE) - 1/*As one page is currently written*/))
-			{
-				if(M95P32_EEPROM_MetaData.pageStartNumber >= ((M95P32_EEPROM_DATA_END_SECTION / M95P32_EEPROM_PAGE_SIZE) - 1/*As one page is currently written*/))
-				{
-					M95P32_EEPROM_MetaData.pageStartNumber = 0;
-				}
-				else
-				{
-					M95P32_EEPROM_MetaData.pageStartNumber++;
-				}
-			}
-			/*total page & initial page update section start*/
-		}
-
-		/*Config update section start*/
-		M95P32_EEPROM_MetaData.unUpdatedSubPagesCount++;
-
-		if(M95P32_EEPROM_MetaData.unUpdatedSubPagesCount >= M95P32_EEPROM_CONFIG_UPDATE_INTERVAL)
-		{
-			M95P32_EEPROM_MetaData.writeAddress = M95P32_EEPROM_CONFIG_START;
+			/*Write sub page section start*/
+			M95P32_EEPROM_MetaData.writeAddress = ((uint32_t)M95P32_EEPROM_MetaData.presentDataPageNumber * M95P32_EEPROM_PAGE_SIZE) +
+					((uint32_t)M95P32_EEPROM_MetaData.presentDataSubPageNumber * M95P32_EEPROM_SUB_PAGE_SIZE);
 			buffer[0] = (M95P32_EEPROM_MetaData.writeAddress >> 16) & 0xFF;
 			buffer[1] = (M95P32_EEPROM_MetaData.writeAddress >> 8) & 0xFF;
 			buffer[2] = (M95P32_EEPROM_MetaData.writeAddress >> 0) & 0xFF;
+	#if 0
+			WEC_STD_Library_memcpy((void *)&buffer[3], (void *)&M95P32_EEPROM_DataBackup, sizeof(Struct_M95P32_EEPROM_Data_Backup));
 
-			M95P32_EEPROM_Config.lastBackupPageNumber 		= M95P32_EEPROM_MetaData.presentDataPageNumber;
-			M95P32_EEPROM_Config.lastBackupPageNumber_CRC	= CRC8((uint8_t *)&M95P32_EEPROM_Config.lastBackupPageNumber, 2);
-			M95P32_EEPROM_Config.lastBackupPageStatus		= 1;
+			if(M95P32_EEPROM_MetaData.presentDataSubPageNumber == 0)
+			{
+				M95P32_EEPROM_WriteCommandWithData(M95P32_EEPROM_CMD_PGWR, buffer, (sizeof(Struct_M95P32_EEPROM_Data_Backup) + 3));
+			}
+			else
+			{
+				M95P32_EEPROM_WriteCommandWithData(M95P32_EEPROM_CMD_PGPR, buffer, (sizeof(Struct_M95P32_EEPROM_Data_Backup) + 3));
+			}
+	#endif
 
-			WEC_STD_Library_memcpy((void *)&buffer[3], (void *)&M95P32_EEPROM_Config, sizeof(Struct_M95P32_EEPROM_Config));
+			if(M95P32_EEPROM_MetaData.presentDataSubPageNumber == 0)
+			{
+ 				M95P32_EEPROM_PageErase(M95P32_EEPROM_MetaData.writeAddress);
+				HAL_Delay(10);
+			}
 
-			M95P32_EEPROM_WriteCommandWithData(M95P32_EEPROM_CMD_PGWR, buffer, (sizeof(Struct_M95P32_EEPROM_Config) + 3));
+			WEC_STD_Library_memcpy((void *)&buffer[3], (void *)&M95P32_EEPROM_DataBackup, M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE);
+			M95P32_EEPROM_WriteCommandWithData(M95P32_EEPROM_CMD_PGWR, buffer, (M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE + 3));
 			HAL_Delay(5);
 
-			M95P32_EEPROM_MetaData.unUpdatedSubPagesCount = 0;
+			buffer[0] = ((M95P32_EEPROM_MetaData.writeAddress + M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE) >> 16) & 0xFF;
+			buffer[1] = ((M95P32_EEPROM_MetaData.writeAddress + M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE) >> 8) & 0xFF;
+			buffer[2] = ((M95P32_EEPROM_MetaData.writeAddress + M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE) >> 0) & 0xFF;
+			WEC_STD_Library_memcpy((void *)&buffer[3], (void *)&((uint8_t *)&M95P32_EEPROM_DataBackup)[M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE], M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE);
+			M95P32_EEPROM_WriteCommandWithData(M95P32_EEPROM_CMD_PGWR, buffer, (M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE + 3));
+			HAL_Delay(5);
+
+			buffer[0] = ((M95P32_EEPROM_MetaData.writeAddress + (M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE * 2)) >> 16) & 0xFF;
+			buffer[1] = ((M95P32_EEPROM_MetaData.writeAddress + (M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE * 2)) >> 8) & 0xFF;
+			buffer[2] = ((M95P32_EEPROM_MetaData.writeAddress + (M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE * 2)) >> 0) & 0xFF;
+			WEC_STD_Library_memcpy((void *)&buffer[3], (void *)&((uint8_t *)&M95P32_EEPROM_DataBackup)[(2 * M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE)],
+					sizeof(Struct_M95P32_EEPROM_Data_Backup) - (M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE * 2));
+			M95P32_EEPROM_WriteCommandWithData(M95P32_EEPROM_CMD_PGWR, buffer, (sizeof(Struct_M95P32_EEPROM_Data_Backup) - (2 * M95P32_EEPROM_MAX_DATA_TRANSFER_BYTE) + 3));
+			HAL_Delay(5);
+			/*Write sub page section end*/
+
+			verify_M9532_EEPROM_Communication(loopSpeed);
+
+			/*If in the middle of the page the data is not updated properly, then page should not get stuck, as in the middle of page, we do not erase it.
+			 * So, the corrupted data should not stop the operation.*/
+			if((M95P32_EEPROM_MetaData.EEPROM_ConnectionStatus == 1) || (M95P32_EEPROM_MetaData.presentDataSubPageNumber != 0))
+			{
+				M95P32_EEPROM_MetaData.presentDataSubPageNumber++;
+			}
+
+			if(((uint32_t)M95P32_EEPROM_MetaData.presentDataSubPageNumber * M95P32_EEPROM_SUB_PAGE_SIZE) >= (uint32_t)M95P32_EEPROM_PAGE_SIZE)
+			{
+				/*page & sub-page update section start*/
+				M95P32_EEPROM_MetaData.presentDataPageNumber++;
+				M95P32_EEPROM_MetaData.presentDataSubPageNumber = 0;
+
+				if(((uint32_t)(M95P32_EEPROM_MetaData.presentDataPageNumber/* + 1*/) * M95P32_EEPROM_PAGE_SIZE) >= (uint32_t)M95P32_EEPROM_DATA_END_SECTION)//TODO: remove +1
+				{
+					M95P32_EEPROM_MetaData.presentDataPageNumber = 0;
+				}
+				/*page & sub-page update section end*/
+
+				/*total page & initial page update section start*/
+				if((M95P32_EEPROM_MetaData.presentDataPageNumber > M95P32_EEPROM_MetaData.pageStartNumber)
+						&& (M95P32_EEPROM_MetaData.totalDataPageWritten < ((M95P32_EEPROM_DATA_END_SECTION / M95P32_EEPROM_PAGE_SIZE) - 1/*As one page is currently written*/)))
+				{
+					M95P32_EEPROM_MetaData.totalDataPageWritten++;
+				}
+				else if(M95P32_EEPROM_MetaData.totalDataPageWritten <= ((M95P32_EEPROM_DATA_END_SECTION / M95P32_EEPROM_PAGE_SIZE) - 1/*As one page is currently written*/))
+				{
+					if(M95P32_EEPROM_MetaData.pageStartNumber >= ((M95P32_EEPROM_DATA_END_SECTION / M95P32_EEPROM_PAGE_SIZE) - 1/*As one page is currently written*/))
+					{
+						M95P32_EEPROM_MetaData.pageStartNumber = 0;
+					}
+					else
+					{
+						M95P32_EEPROM_MetaData.pageStartNumber++;
+					}
+				}
+				/*total page & initial page update section start*/
+			}
+
+			/*Config update section start*/
+			if((M95P32_EEPROM_MetaData.EEPROM_ConnectionStatus == 1) || (M95P32_EEPROM_MetaData.presentDataSubPageNumber != 0))
+			{
+				M95P32_EEPROM_MetaData.unUpdatedSubPagesCount++;
+			}
+
+			if(M95P32_EEPROM_MetaData.unUpdatedSubPagesCount >= M95P32_EEPROM_CONFIG_UPDATE_INTERVAL)
+			{
+				M95P32_EEPROM_MetaData.writeAddress = M95P32_EEPROM_CONFIG_START;
+				M95P32_EEPROM_PageErase(M95P32_EEPROM_MetaData.writeAddress);
+				HAL_Delay(10);
+
+				buffer[0] = (M95P32_EEPROM_MetaData.writeAddress >> 16) & 0xFF;
+				buffer[1] = (M95P32_EEPROM_MetaData.writeAddress >> 8) & 0xFF;
+				buffer[2] = (M95P32_EEPROM_MetaData.writeAddress >> 0) & 0xFF;
+
+				M95P32_EEPROM_Config.lastBackupPageNumber 		= M95P32_EEPROM_MetaData.presentDataPageNumber;
+				M95P32_EEPROM_Config.lastBackupPageNumber_CRC	= CRC8((uint8_t *)&M95P32_EEPROM_Config.lastBackupPageNumber, 2);
+				M95P32_EEPROM_Config.lastBackupPageStatus		= 1;
+
+				WEC_STD_Library_memcpy((void *)&buffer[3], (void *)&M95P32_EEPROM_Config, sizeof(Struct_M95P32_EEPROM_Config));
+
+				M95P32_EEPROM_WriteCommandWithData(M95P32_EEPROM_CMD_PGWR, buffer, (sizeof(Struct_M95P32_EEPROM_Config) + 3));
+				HAL_Delay(5);
+
+				M95P32_EEPROM_MetaData.unUpdatedSubPagesCount = 0;
+			}
+			/*Config update section end*/
 		}
-		/*Config update section end*/
 	}
 	/*data update section end*/
+
 }
 
 void M95P32_EEPROM_Initial_Setup()
 {
 	M95P32_EEPROM_PinInitialization();
+
+	/*Dummy read to avoid 0xFF read on every byte*/
+	buffer[0] = M95P32_EEPROM_CMD_READ;
+	buffer[1] = 0;
+	buffer[2] = 0;
+	buffer[3] = 0;
+	M95P32_EEPROM_ReadCommandWithData(buffer, 4, (uint8_t *)&buffer[4], 1);
+	HAL_Delay(5);
 
 	/*Config section data read back start*/
 	buffer[0] = M95P32_EEPROM_CMD_READ;
@@ -472,12 +500,14 @@ void M95P32_EEPROM_Initial_Setup()
 	buffer[3] = ((uint32_t)M95P32_EEPROM_CONFIG_START >> 0) & 0xFF;
 
 	M95P32_EEPROM_ReadCommandWithData(buffer, 4, (uint8_t *)&M95P32_EEPROM_Config, sizeof(Struct_M95P32_EEPROM_Config));
-	HAL_Delay(5);
+	HAL_Delay(10);
 	/*Config section data read back end*/
 
 	/*Config verification section*/
 	if((M95P32_EEPROM_Config.lastBackupPageStatus == 1) && (M95P32_EEPROM_Config.lastBackupPageNumber_CRC == CRC8((uint8_t *)&M95P32_EEPROM_Config.lastBackupPageNumber, 2)))
 	{
+		//M95P32_EEPROM_Config.lastBackupPageNumber = 4096;
+
 		if((uint32_t)M95P32_EEPROM_Config.lastBackupPageNumber >= (uint32_t)(M95P32_EEPROM_TOTAL_PAGES - 1 /*As index start from zero*/ - (M95P32_EEPROM_CONFIG_SIZE / M95P32_EEPROM_PAGE_SIZE)))
 		{
 			M95P32_EEPROM_MetaData.traversePageInitialIndex = 0;
@@ -518,6 +548,8 @@ void M95P32_EEPROM_Initial_Setup()
 
 			M95P32_EEPROM_MetaData.presentDataPageNumber += M95P32_EEPROM_MetaData.traversePageInitialIndex +
 					(M95P32_EEPROM_MetaData.traversesubPageCount / (M95P32_EEPROM_PAGE_SIZE / M95P32_EEPROM_SUB_PAGE_SIZE));
+			/*If the page exceeds the total data byte section*/
+			M95P32_EEPROM_MetaData.presentDataPageNumber = M95P32_EEPROM_MetaData.presentDataPageNumber % (M95P32_EEPROM_TOTAL_PAGES - (M95P32_EEPROM_CONFIG_SIZE / M95P32_EEPROM_PAGE_SIZE));
 
 			M95P32_EEPROM_MetaData.presentDataSubPageNumber += (M95P32_EEPROM_MetaData.traversesubPageCount % (M95P32_EEPROM_PAGE_SIZE / M95P32_EEPROM_SUB_PAGE_SIZE));
 
@@ -548,7 +580,7 @@ void M95P32_EEPROM_Initial_Setup()
 		if(buffer[10] == 1)
 		{
 			/*lines are added as plug-in to control the bug of EEPROM is reading complete EEPROM even after 1 day log*/
-			M95P32_EEPROM_MetaData.readAddress = (uint32_t)((M95P32_EEPROM_DATA_END_SECTION / M95P32_EEPROM_PAGE_SIZE) - 1)  * M95P32_EEPROM_PAGE_SIZE; /*check last sub-page is written or not*/
+			M95P32_EEPROM_MetaData.readAddress = (uint32_t)((M95P32_EEPROM_DATA_END_SECTION / M95P32_EEPROM_PAGE_SIZE) - 1) * M95P32_EEPROM_PAGE_SIZE; /*check last sub-page is written or not*/
 
 			buffer[0] = M95P32_EEPROM_CMD_READ;
 			buffer[1] = (M95P32_EEPROM_MetaData.readAddress >> 16) & 0xFF;
