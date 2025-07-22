@@ -58,5 +58,7 @@ int32_t getTemperatureFromResistance(int32_t);
 int32_t getTemperatureFromResistance_NCU18XH(int32_t);
 uint16_t read_BQ_TemperatureAndUpdateFaults(Struct_Tempearature_In_Celsius * temperatureInCelsius, Struct_BQ769xx_Faults *BQ_Faults, int32_t currentValue, int32_t loopSpeed);
 
-
+#if (TEMPERATURE_SENSOR_FILTER_FEATURE == FEATURE_ENABLE)
+int16_t temperatureFluctuationFilter(int16_t presentInputSignalValue, uint8_t signalNumber);
+#endif /*TEMPERATURE_SENSOR_FILTER_FEATURE*/
 #endif /* APPLICATION_HEADERS_UPDATES_BQ769XX_TEMPERATURE_SENSOR_UPDATE_H_ */

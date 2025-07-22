@@ -45,6 +45,10 @@ FLASH_EraseInitTypeDef flashEraseStruct =
 };
 uint32_t PageError;
 
+volatile uint16_t userConfigClientUniqNumber;
+volatile uint8_t userConfigBMS_Series;
+volatile uint8_t userConfigModifyCount;
+
 extern volatile Struct_Present_Active_Cells activeCells;
 extern volatile Struct_Settings_Configuration configuration;
 
@@ -61,6 +65,8 @@ extern volatile Struct_Fault_Parameters OCC_L1_FaultConfig;
 extern volatile uint16_t CAN_chargerSetVolatge;
 extern volatile Struct_Protection_OCD1 prot_OCD1;
 extern volatile Struct_Protection_OCD3 prot_OCD3;
+extern volatile Struct_Protection_SCD prot_SCD;
+extern volatile Struct_Settings_FET FET;
 
 extern volatile Struct_Charge_Termination_Config chargeTerminationConfig;
 extern volatile Struct_Fault_Parameters OTC_Config;
@@ -87,6 +93,7 @@ extern volatile int32_t thermalRunawayRecoveryDelay;
 extern volatile int32_t thermalRunawayTriggerDelay;
 
 extern volatile Struct_Calibration_Current cali_Current;
+extern Struct_Calibration_Current cali_CurrentRead;
 extern volatile Struct_Calibration_VCellOffset cali_VCellOffset;
 extern volatile Struct_BMS_Present_State_Config BMS_PresentStateConfig;
 extern volatile uint32_t BMS_CycleCount;
@@ -114,14 +121,15 @@ extern volatile uint32_t cycleCountUpdateValue;
 extern volatile uint32_t user_BMS_SerialNumber;
 extern volatile uint16_t BMS_ConfigUpdateAccumulator;
 
-extern volatile uint8_t userConfig_EraseStatus;
-
 extern volatile uint32_t RTC_TimeAccumulator;
 extern volatile int32_t controllerAccumulatedCharge;
 extern volatile int8_t BMS_SOC_CalibrationFlag;
 extern volatile int32_t EEPROM_AvailableCapacityBackup;
 extern volatile uint8_t EEPROM_SOC_UpdateStatus;
 extern volatile uint8_t skip_SD_CardAccess;
+
+extern volatile Struct_User_Config_Features userConfigFeatures;
+extern volatile uint16_t AFE_SCD_LookUpTable[];
 
 static void updateUserConfigFrom_EEPROM(Struct_EEPROM_User_Config_Data *userConfig)
 {
@@ -471,8 +479,8 @@ int16_t readUserConfigAndUpdateTo_BMS_Configuration(Struct_EEPROM_User_Config_Da
             COV_FaultConfig.recoveryThreshold_1 = userConfig->COV_RecoveryThreshold;
             COV_FaultConfig.recoveryThreshold_2 = userConfig->COV_RecoveryThreshold;
 
-            COV_FaultConfig.recoveryDelay_1     = userConfig->COV_RecoveryDelay * 1000;
-            COV_FaultConfig.recoveryDelay_2     = userConfig->COV_RecoveryDelay * 1000;
+            /*COV_FaultConfig.recoveryDelay_1     = userConfig->COV_RecoveryDelay * 1000;
+            COV_FaultConfig.recoveryDelay_2     = userConfig->COV_RecoveryDelay * 1000;*/
             CUV_FaultConfig.faultThreshold      = userConfig->CUV_Threshold;
             CUV_FaultConfig.faultTriggerDelay   = (userConfig->CUV_TriggerDelay * CORE_RUN_MODE_LOOP_SPEED); /*every single loop speed is at least 500mSec, convert loop count to loop speed */
             CUV_FaultConfig.recoveryThreshold_1 = userConfig->CUV_RecoveryThreshold;
@@ -482,8 +490,8 @@ int16_t readUserConfigAndUpdateTo_BMS_Configuration(Struct_EEPROM_User_Config_Da
             chargeTerminationConfig.minCellThreshold = userConfig->chargeTerminationMinCellThreshold;
             OCC_L1_FaultConfig.faultTriggerDelay = (userConfig->OCC_1_TriggerDelay * CORE_RUN_MODE_LOOP_SPEED);
 
-            chargeTerminationConfig.ChargeCurrentTaperingThershold
-                                                = userConfig->chargeTerminationCurrent;
+/*            chargeTerminationConfig.ChargeCurrentTaperingThershold
+                                                = userConfig->chargeTerminationCurrent;*/
             OTC_Config.faultThreshold           = userConfig->OTC_Threshold;
             OTC_Config.recoveryThreshold_1      = userConfig->OTC_RecoveryThreshold;
             OTC_Config.recoveryThreshold_2      = userConfig->OTC_RecoveryThreshold;
@@ -534,6 +542,8 @@ int16_t readUserConfigAndUpdateTo_BMS_Configuration(Struct_EEPROM_User_Config_Da
             OCC_L1_FaultConfig.recoveryDelay_2	= prot_Recovery.time * 1000;       /*dependency on: @prot_Recovery.time*/
             highTemperatureAlarm_Config.recoveryDelay_1 = prot_Recovery.time * 1000;       /*dependency on: @prot_Recovery.time*/
             highTemperatureAlarm_Config.recoveryDelay_1 = prot_Recovery.time * 1000;       /*dependency on: @prot_Recovery.time*/
+            COV_FaultConfig.recoveryDelay_1     = prot_Recovery.time * 1000;
+            COV_FaultConfig.recoveryDelay_2     = prot_Recovery.time * 1000;
 
 #if (DOD_CONTROL_PUV_FEATURE == FEATURE_ENABLE)
 			PUV_DOD_ControlFaultConfig.recoveryDelay_1 = prot_Recovery.time * 1000;
@@ -548,23 +558,14 @@ int16_t readUserConfigAndUpdateTo_BMS_Configuration(Struct_EEPROM_User_Config_Da
             /*Clear all present cell balance accumulator and status as configuration is updated , BMS should start cell balance with new parameter*/
             WEC_STD_Library_memset((void *)&cellBalanceStatus, 0, sizeof(cellBalanceStatus));
 
-            /*change balancing config*/
-            if( BMS_PresentStateStatus.presentStateStatus == IDLE_AFTER_CHG_STATE)
-            {
-                cellBalanceConfig.maxVoltThreshold 	= userConfig->CB_maxVoltThreshold + 50 /*mVolt*/;
-            }
-            else
-            {
-                cellBalanceConfig.maxVoltThreshold 	= userConfig->CB_maxVoltThreshold;
-            }
+//            EEPROM_ChargeCellBalanceConfig.maxVoltThreshold = userConfig->CB_maxVoltThreshold;
+//            EEPROM_ChargeCellBalanceConfig.minVoltThreshold = userConfig->CB_minVoltThreshold;
+//            EEPROM_ChargeCellBalanceConfig.balancingON_Time = (userConfig->CB_balancingON_Time * 1000);
+//            EEPROM_ChargeCellBalanceConfig.balancingOFF_Time = (userConfig->CB_balancingOFF_Time * 1000);
+//            EEPROM_ChargeCellBalanceConfig.startDelta = userConfig->CB_startDelta;
+//            EEPROM_ChargeCellBalanceConfig.stopDelta = userConfig->CB_stopDelta;
 
-            EEPROM_ChargeCellBalanceConfig.maxVoltThreshold = userConfig->CB_maxVoltThreshold;
-            EEPROM_ChargeCellBalanceConfig.minVoltThreshold = userConfig->CB_minVoltThreshold;
-            EEPROM_ChargeCellBalanceConfig.balancingON_Time = (userConfig->CB_balancingON_Time * 1000);
-            EEPROM_ChargeCellBalanceConfig.balancingOFF_Time = (userConfig->CB_balancingOFF_Time * 1000);
-            EEPROM_ChargeCellBalanceConfig.startDelta = userConfig->CB_startDelta;
-            EEPROM_ChargeCellBalanceConfig.stopDelta = userConfig->CB_stopDelta;
-
+            cellBalanceConfig.maxVoltThreshold 	= userConfig->CB_maxVoltThreshold;
             cellBalanceConfig.minVoltThreshold 	= userConfig->CB_minVoltThreshold;
             cellBalanceConfig.balancingON_Time 	= (userConfig->CB_balancingON_Time * 1000);
             cellBalanceConfig.balancingOFF_Time	= (userConfig->CB_balancingOFF_Time * 1000);
@@ -579,7 +580,19 @@ int16_t readUserConfigAndUpdateTo_BMS_Configuration(Struct_EEPROM_User_Config_Da
             thermalRunawayRecoveryThreshold					= userConfig->thermalRunawayRecoveryThreshold;
 
             cali_VCellOffset.VCellOffset        = (COV_FaultConfig.faultTriggerDelay >= 3700) ? 10 : 8;
-            BMS_PresentStateConfig.idleAfterChargeToIdleBasedOnVoltThreshold = (COV_FaultConfig.faultTriggerDelay >= 3700) ? 3600 : 3200;
+            BMS_PresentStateConfig.idleAfterChargeToIdleBasedOnVoltThreshold = (COV_FaultConfig.faultTriggerDelay >= 3700) ? 3800 : 3250;
+
+            if((userConfig->SCD_Threshold != 0) && ((userConfig->SCD_Threshold * 10) <= (AFE_SCD_LookUpTable[USER_SCD_THRESHOLD] * BMS_SENS_RESISTOR_VALUE)))
+            {
+            	for(volatile int8_t count = USER_SCD_THRESHOLD; count >= 0; count--)
+            	{
+            		if((userConfig->SCD_Threshold * 10) >= (AFE_SCD_LookUpTable[count] * BMS_SENS_RESISTOR_VALUE))
+            		{
+            			prot_SCD.threshold = count;
+            			break;
+            		}
+            	}
+            }
 
             POV_FaultConfig.faultThreshold 		= userConfig->POV_Threshold * 10;
             POV_FaultConfig.recoveryThreshold_1	= userConfig->POV_RecoveryThreshold * 10;
@@ -591,13 +604,34 @@ int16_t readUserConfigAndUpdateTo_BMS_Configuration(Struct_EEPROM_User_Config_Da
             PUV_FaultConfig.faultTriggerDelay	= CUV_FaultConfig.faultTriggerDelay;
 
 #if (DOD_CONTROL_PUV_FEATURE == FEATURE_ENABLE)
-			PUV_DOD_ControlFaultConfig.faultThreshold 		= PUV_FaultConfig.faultThreshold + (300 * activeCells.totalNumberOfCellsUsed);
-			PUV_DOD_ControlFaultConfig.recoveryThreshold_1 	= PUV_FaultConfig.recoveryThreshold_1 + (300 * activeCells.totalNumberOfCellsUsed);
-			PUV_DOD_ControlFaultConfig.recoveryThreshold_2 	= PUV_FaultConfig.recoveryThreshold_2 + (300 * activeCells.totalNumberOfCellsUsed);
+			PUV_DOD_ControlFaultConfig.faultThreshold 		= PUV_FaultConfig.faultThreshold + (650 * activeCells.totalNumberOfCellsUsed);
+			PUV_DOD_ControlFaultConfig.recoveryThreshold_1 	= PUV_FaultConfig.recoveryThreshold_1 + (500 * activeCells.totalNumberOfCellsUsed);
+			PUV_DOD_ControlFaultConfig.recoveryThreshold_2 	= PUV_FaultConfig.recoveryThreshold_2 + (500 * activeCells.totalNumberOfCellsUsed);
 			PUV_DOD_ControlFaultConfig.faultTriggerDelay 	= PUV_FaultConfig.faultTriggerDelay;
 #endif /*DOD_CONTROL_PUV_FEATURE*/
 
             BMS_ConfigUpdateAccumulator 		= userConfigMetadata.userConfigUpdateAccumulator;
+
+            if(userConfig->featureControl_1 != 0)
+            {
+                userConfigFeatures.NON_CAN_ChargingFaultFeature = (userConfig->featureControl_1 >> 0) & 0x3;
+                userConfigFeatures.DOD_ControlFeature			= (userConfig->featureControl_1 >> 2) & 0x3;
+                userConfigFeatures.GPIO_AssertionFeature		= (userConfig->featureControl_1 >> 4) & 0x3;
+                userConfigFeatures.cellBalancingLimitFeature	= (userConfig->featureControl_1 >> 6) & 0x3;
+            }
+            if(userConfig->featureControl_2 != 0)
+            {
+            	userConfigFeatures.parallelContactorFeature		= (userConfig->featureControl_2 >> 0) & 0x3;
+            }
+
+            if(userConfig->PDSG_Time != 0)
+            {
+            	FET.predischargeTimeout						= userConfig->PDSG_Time;
+            }
+
+            userConfigClientUniqNumber				= userConfig->clientUniqNumber;
+            userConfigBMS_Series					= userConfig->BMS_Series;
+            userConfigModifyCount					= userConfig->configModifyCount;
 
             prot_OCD3.threshold                 = (-(userConfig->OCD_1_Threshold * 1000) / BMS_USER_AMP);
             prot_OCD3.delay                     = userConfig->OCD_1_TriggerDelay;
@@ -722,6 +756,17 @@ int16_t runtimeParamterUpdate(Struct_EEPROM_Runtime_Parameter_Data *EEPROM_Runti
 	/*If Data integrity matched with EEPROM data update all related global symbols*/
 	if(temp_CRC8 == EEPROM_RuntimeParameterMetadata.runtimeParameter_CRC8)
 	{
+		if(CAN_Updated_CC_GainStatus == 1)
+		{
+			cali_Current.CC_gain 		= EEPROM_RuntimeParameter->CAN_Updated_CC_GainValue;
+			cali_Current.capacityGain	= cali_Current.CC_gain * 298261.6178;   /*dependency on: @currentGain*/
+
+			enter_CONFIG_UPDATE_Mode();
+			update_DMS_Calibration_Current((const Struct_Calibration_Current *)&cali_Current);
+			read_DMS_Calibration_Current(&cali_CurrentRead);
+			exit_CONFIG_UPDATE_Mode();
+		}
+
 		return 0;
 	}
 	else
@@ -733,14 +778,9 @@ int16_t runtimeParamterUpdate(Struct_EEPROM_Runtime_Parameter_Data *EEPROM_Runti
 
 void eraseUserConfigparametersFrom_EEPROM(void)
 {
-	if(userConfig_EraseStatus == 1)
-	{
-		erase_EEPROM_Page(EEEPROM_SEC_1);
+	erase_EEPROM_Page(EEEPROM_SEC_1);
 
-	    WEC_STD_Library_memset((uint8_t *)&userConfig, 0, sizeof(Struct_EEPROM_User_Config_Data));
-	    WEC_STD_Library_memset((uint8_t *)&userConfigMetadata, 0, sizeof(Struct_EEPROM_User_Config_MetaData));
-
-	    userConfig_EraseStatus = 0;
-	}
+	WEC_STD_Library_memset((uint8_t *)&userConfig, 0, sizeof(Struct_EEPROM_User_Config_Data));
+	WEC_STD_Library_memset((uint8_t *)&userConfigMetadata, 0, sizeof(Struct_EEPROM_User_Config_MetaData));
 }
 

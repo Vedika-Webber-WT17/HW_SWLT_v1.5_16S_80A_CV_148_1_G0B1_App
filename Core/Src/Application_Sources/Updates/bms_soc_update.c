@@ -100,7 +100,10 @@ void BMS_SOC_Update(volatile int32_t BQ_AccumulatedDischarge, volatile uint8_t c
     }
     else if((BMS_SOC_CalibrationFlag == SOC_RESET_NOT_ALLOWED) || (BMS_SOC_CalibrationFlag == SOC_RESET_ALLOWED))
     {
-		controllerAccumulatedDischarge += (BQ_AccumulatedDischarge - BQ_AccumulatedDischargePreviousValue);
+    	if((cellVoltageAndCurrent.CC2_Current >= CHARGE_CURRENT_THRESHOLD) || (cellVoltageAndCurrent.CC2_Current <= DISCHARGE_CURRENT_THRESHOLD))
+    	{
+    		controllerAccumulatedDischarge += (BQ_AccumulatedDischarge - BQ_AccumulatedDischargePreviousValue);
+    	}
 
 		if(controllerAccumulatedDischarge >= (int32_t)0)						/*Upper Ah Limit*/
 		{

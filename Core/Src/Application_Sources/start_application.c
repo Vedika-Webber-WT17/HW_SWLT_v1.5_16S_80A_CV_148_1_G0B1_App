@@ -9,9 +9,7 @@
 *												*
 ************************************************/
 
-
 #include <stdio.h>
-
 
 #include "main.h"
 #include "wec_std_library.h"
@@ -47,7 +45,7 @@ volatile uint16_t BMS_RestartCounter = 0;
 volatile uint8_t IgnitionKeyStatus = 0;
 
 /*written by @checkAndUpdate_MOSFET_InitialStatus, @PendSV_Handler, @chargerDetection_PIN_Callback, @ignition_PIN_Callback and read by @PendSV_Handler, @chargerDetection_PIN_Callback, @ignition_PIN_Callback, @send_BMS_DataToClientThrough_CAN*/
-volatile uint8_t chargerDetectionFlag = 0;
+volatile uint8_t chargerDetectionFlag = 1;
 
 volatile uint8_t CAN_IgnitionKeySignal;
 volatile uint8_t ignitionControlSignalSource = SIGNAL_FROM_GPIO_PIN;
@@ -302,6 +300,11 @@ volatile Struct_Cell_1_Volt_CorruptionAnalysis cell_1_Volt_CorruptionAnalysis;
 volatile uint8_t SD_CardProcessStatus;
 volatile uint8_t skip_SD_CardAccess;
 
+volatile Struct_User_Config_Features userConfigFeatures = {
+		.DOD_ControlFeature = DOD_CONTROL_DEFAULT_STATE,
+		.NON_CAN_ChargingFaultFeature = NON_CAN_CHARGER_FAULT_DEFAULT_STATE,
+		.cellBalancingLimitFeature = LOW_CELL_BALANCING_DEFAULT_STATE
+};
 /**********extern symbol section start**********/
 extern I2C_HandleTypeDef hi2c1;
 extern UART_HandleTypeDef huart2;
@@ -360,6 +363,9 @@ extern volatile int32_t BMS_Initial_Ah_Capacity;
 extern volatile uint8_t BLE_PowerOFF_Status;
 volatile int32_t BLE_PowerRestartAccumulator;
 extern volatile uint8_t CAN_Based_RestartCommandFlag;
+
+extern volatile Struct_User_Config_Features userConfigFeatures;
+extern volatile uint16_t BMS_ConfigUpdateAccumulator;
 /**********extern symbol section end**********/
 
 int16_t start_BMS(void)
@@ -452,8 +458,13 @@ int16_t start_BMS(void)
 	/* Run the ADC calibration */
 	if (HAL_ADCEx_Calibration_Start(&hadc1) != HAL_OK)
 	{
-		/* Calibration Error */
-		Error_Handler();
+    	SF_LED_Set();			/*Error Indication*/
+    	PF_LED_Set();
+
+        while(1)
+        {
+             ;
+        }
 	}
 
 	while(1)
@@ -471,9 +482,7 @@ int16_t start_BMS(void)
 		EEPROM_DataRequestHandle();
 #endif
 
-		//userCommandProcess();
 		update_BMS_ConfigurationThrough_CAN();
-		eraseUserConfigparametersFrom_EEPROM();
 
 #if (ADC_SCAN_ALERT_FEATUERE == FEATURE_ENABLE)
 		/*Below section is used for forcefully call the @PendSV_Handler after @BQ_AlertTimeoutAccumulator expires.*/
@@ -577,6 +586,16 @@ static void cellVoltAndCurrentUpdateTask(void)
     cellVoltageAndCurrent.stackVoltage      *= BMS_USER_VOLT;
     cellVoltageAndCurrent.stackVoltage		+= 100;			/*100 mvolt offset is added*/
     cellVoltageAndCurrent.PACK_PinVoltage   *= BMS_USER_VOLT;
+
+    if((cellVoltageAndCurrent.CC2_Current >= -200) && (cellVoltageAndCurrent.CC2_Current <= 100))
+    {
+    	cellVoltageAndCurrent.CC2_Current = 0;
+    }
+
+    if(cellVoltageAndCurrent.PACK_PinVoltage <= 300)
+    {
+    	cellVoltageAndCurrent.PACK_PinVoltage = 0;
+    }
 
     analyzeCell_1_VoltCorruption(BMS_LoopSpeed);
 
@@ -731,11 +750,10 @@ static void faultsUpdateTask()
 
     PUV_FaultStatus = analyseUnderFault(PUV_FaultStatus, cellVoltageAndCurrent.stackVoltage, PUV_FaultConfig, &PUV_FaultAccumulator, BMS_LoopSpeed);
 
-
 #if (DOD_CONTROL_PUV_FEATURE == FEATURE_ENABLE)
     /*DOD control logic start*/
-    if((PUV_DOD_ControlFaultStatus == 1) ||
-    		((controllerAccumulatedCharge <= (int32_t)(BMS_Max_Ah_Capacity - BMS_Initial_Ah_Capacity)) && (cellVoltageAndCurrent.CC2_Current <= DISCHARGE_CURRENT_THRESHOLD)))
+    if((userConfigFeatures.DOD_ControlFeature != USER_CONFIG_FEATURE_DISABLE) && ((PUV_DOD_ControlFaultStatus == 1) ||
+    		((controllerAccumulatedCharge <= (int32_t)(BMS_Max_Ah_Capacity - BMS_Initial_Ah_Capacity)) && (cellVoltageAndCurrent.CC2_Current <= DISCHARGE_CURRENT_THRESHOLD))))
     {
     	DOD_Control_BAT_Voltage = cellVoltageAndCurrent.stackVoltage;
     }
@@ -768,7 +786,9 @@ static void faultsUpdateTask()
 #endif /*SOP_TABLE_FEATURE_STATUS*/
 
 #if (NON_CAN_BASED_CHARGER_FAULT == FEATURE_ENABLE)
-    non_CAN_ChargerFaultStatus = analyseOverFault(non_CAN_ChargerFaultStatus, (chargerConnectionStatus == 0) ? cellVoltageAndCurrent.CC2_Current : 0, non_CAN_ChargerFaultConfig, &non_CAN_ChargerFaultAccumulator, BMS_LoopSpeed);
+    non_CAN_ChargerFaultStatus = analyseOverFault(non_CAN_ChargerFaultStatus,
+    		((userConfigFeatures.NON_CAN_ChargingFaultFeature != USER_CONFIG_FEATURE_DISABLE) && (chargerConnectionStatus == 0)) ? cellVoltageAndCurrent.CC2_Current : 0,
+    		non_CAN_ChargerFaultConfig, &non_CAN_ChargerFaultAccumulator, BMS_LoopSpeed);
 #endif /*NON_CAN_BASED_CHARGER_FAULT*/
 
 #if (REVERSE_CURRENT_FAULT_FEATURE == FEATURE_ENABLE)
@@ -909,7 +929,7 @@ static void outputControlUpdateTask()
         }
 
 		/*check any charge based fault is not triggered and hardware switch is turn ON, then switch ON the charge MOSFET*/
-		if( (chargeRelatedFaultStatus != 1)	&& (BMS_PresentStateStatus.presentStateStatus != IDLE_AFTER_CHG_STATE) )
+		if((chargerDetectionFlag == 1) && (chargeRelatedFaultStatus != 1) && (BMS_PresentStateStatus.presentStateStatus != IDLE_AFTER_CHG_STATE))
 		{
 			new_CHGFET_Status = ENABLE_FET;
 		}
@@ -1000,6 +1020,8 @@ static void serialCommunicationUpdateTask()
 		terminalPrintDelayAccumulator = terminalPrintDelayThreshold;
 	}
 	terminalPrintDelayAccumulator -= BMS_LoopSpeed;
+
+	UART_GenericFrameProcess(BMS_LoopSpeed);
 
 #if (M95P32_EEPROM_FEATURE_STATUS == FEATURE_ENABLE)
 		analyzeAndUpdateDataTo_M95P32_EEPROM(BMS_LoopSpeed);
