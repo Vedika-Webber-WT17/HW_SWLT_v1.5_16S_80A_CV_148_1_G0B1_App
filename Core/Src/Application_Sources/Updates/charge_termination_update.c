@@ -12,7 +12,7 @@
 
 /*It is read by @PendSV_Handler*/
 volatile Struct_Charge_Termination_Config chargeTerminationConfig = {
-		.ChargeCurrentTaperingThershold 					= CHG_TERMINATION_CURRENT_TAPERING_THRSHLD,
+		//.ChargeCurrentTaperingThershold 					= CHG_TERMINATION_CURRENT_TAPERING_THRSHLD,
 		.minCellThreshold									= CHG_TERMINATION_MIN_CELL_VOLT
 };
 

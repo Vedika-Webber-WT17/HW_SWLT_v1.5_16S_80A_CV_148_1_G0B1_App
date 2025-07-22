@@ -8,6 +8,10 @@
 #include "board_defines.h"
 #include "state_update.h"
 
+#if (CELL_VOLTAGE_FILTER_FEATURE == FEATURE_ENABLE)
+int16_t cellFluctuationFilter(int16_t presentInputSignalValue, uint8_t cellNumber);
+#endif /*CELL_VOLTAGE_FILTER_FEATURE*/
+
 static int16_t previousCellVoltage[BMS_MAX_CELL_CAPACITY];
 
 static uint8_t initializePreviousCellVoltageFlag = 0;
@@ -27,6 +31,13 @@ uint16_t filterCellVoltage(int16_t cellVoltage[], const uint8_t cellBalanceFlag[
 	uint8_t initializeMinimumCellDeltaVoltageFlag = 0;
 
 	uint8_t totalNumberOfCellBalanceAccumulator = 0;
+
+#if (CELL_VOLTAGE_FILTER_FEATURE == FEATURE_ENABLE)
+	for(uint8_t counter = 0; counter < activeCells.maxCellCapacity; counter ++)
+	{
+		cellVoltage[counter] = cellFluctuationFilter(cellVoltage[counter], counter);
+	}
+#endif /*CELL_VOLTAGE_FILTER_FEATURE*/
 
 	/*One time initialization for previous cell voltage buffer for reference*/
 	if(initializePreviousCellVoltageFlag == 0)
@@ -122,3 +133,77 @@ uint16_t filterCellVoltage(int16_t cellVoltage[], const uint8_t cellBalanceFlag[
 	return 0;
 }
 
+/*********************Cell fluctuation filter section start***********************/
+#if (CELL_VOLTAGE_FILTER_FEATURE == FEATURE_ENABLE)
+static float previousOutPutSignalValue[BMS_MAX_CELL_CAPACITY];
+static int8_t exponentialSmoothStartStatus[BMS_MAX_CELL_CAPACITY];
+static volatile float cellSmoothningFactor;
+static volatile int16_t cellVoltageDifference;
+extern volatile uint16_t BQ_WriteBalanceFlagFromSubCommand;
+
+static int32_t balancing_ON_To_OFF_TransitionAccumulator = -1;
+
+int16_t cellFluctuationFilter(int16_t presentInputSignalValue, uint8_t cellNumber)
+{
+	int16_t presentOutputSignalValue = 0;
+
+	/*Voltage difference magnitude is calculated*/
+	cellVoltageDifference = presentInputSignalValue - previousOutPutSignalValue[cellNumber];
+
+	/*After 10 seconds of balancing OFF, filter should work or else noise can be observed.*/
+	if(cellNumber == 0)
+	{
+		if(BQ_WriteBalanceFlagFromSubCommand != 0)
+		{
+			if(balancing_ON_To_OFF_TransitionAccumulator <= 10000)
+			{
+				balancing_ON_To_OFF_TransitionAccumulator += (balancing_ON_To_OFF_TransitionAccumulator == -1) ? 1 : 500/*default 500 mSec*/;
+			}
+		}
+		else if(balancing_ON_To_OFF_TransitionAccumulator > -1)
+		{
+			balancing_ON_To_OFF_TransitionAccumulator -= (balancing_ON_To_OFF_TransitionAccumulator <= 500) ? (balancing_ON_To_OFF_TransitionAccumulator + 1/*1 is to set the value to -1*/) : 500/*default 500 mSec*/;
+		}
+	}
+
+	if(balancing_ON_To_OFF_TransitionAccumulator > -1)
+	{
+		if((cellVoltageDifference == 1) || (cellVoltageDifference == -1) || (cellVoltageDifference == 0))
+		{
+			cellSmoothningFactor = 1.0;
+		}
+		else if(((cellVoltageDifference >= -5) && (cellVoltageDifference <= -1)) || (cellVoltageDifference > 0)/*positive spikes*/)
+		{
+			cellSmoothningFactor = 0.5;
+		}
+		else
+		{
+			cellSmoothningFactor = 0.3;
+		}
+	}
+	else
+	{
+		cellSmoothningFactor = 1.0;
+	}
+
+	/*In first time take the forecast data(output signal) directly from demand data(input signal)*/
+	if(exponentialSmoothStartStatus[cellNumber] == 0)
+	{
+		presentOutputSignalValue = presentInputSignalValue;
+		exponentialSmoothStartStatus[cellNumber] = 1;
+	}
+	else if(((previousOutPutSignalValue[cellNumber] - presentInputSignalValue) <= 50) && ((previousOutPutSignalValue[cellNumber] - presentInputSignalValue) >= -50))
+	{
+		presentOutputSignalValue = previousOutPutSignalValue[cellNumber] +
+			(cellSmoothningFactor * (presentInputSignalValue - previousOutPutSignalValue[cellNumber]));
+	}
+	else
+	{
+		presentOutputSignalValue = presentInputSignalValue;
+	}
+
+	previousOutPutSignalValue[cellNumber] = presentOutputSignalValue;
+	return presentOutputSignalValue;
+}
+#endif /*CELL_VOLTAGE_FILTER_FEATURE*/
+/*********************Cell fluctuation filter section end***********************/

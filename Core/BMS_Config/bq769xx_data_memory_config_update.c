@@ -17,7 +17,7 @@
 #include "bq769xx_data_memory_config_update.h"
 
 /*Macros for configuration update parameter start*/
-#define V_CELL_OFFSET					8			/*LFP = 8, NMC  = 10*/
+#define V_CELL_OFFSET					-2
 #define V_CELL_MODE						PRESENT_ACTIVE_CELLS
 #define PROTECTION_CONFIG				258			/*OCDL recovery:: 258,for open wire and 770, for current based recovery*/
 
@@ -33,7 +33,7 @@
 
 #define OCD1_THRESHOLD					15
 
-#define SCD_THRESHOLD					2
+#define SCD_THRESHOLD					USER_SCD_THRESHOLD
 
 #define OCD3_THRESHOLD					-6000
 #define OCD3_DELAY						30
@@ -166,7 +166,7 @@ Struct_Settings_PermanentFailure permanentFailure 		= {
 														.enabled_PF_D 			= 0
 														};
 
-Struct_Settings_FET FET 								= {
+volatile Struct_Settings_FET FET 								= {
 														.FET_Options 			= 63,
 														.chgPumpControl 		= 1,
 														.prechargeStartVoltage 	= 0,
@@ -237,7 +237,7 @@ volatile Struct_Protection_OCD1 prot_OCD1 						= {
 														.delay 					= 29
 														};
 
-Struct_Protection_SCD prot_SCD 							= {
+volatile Struct_Protection_SCD prot_SCD 							= {
 														.threshold 				= SCD_THRESHOLD , // 2 = 40mV, 3 = 60mV, 4 = 80mV
 														.delay 					= 1,
 														.recoveryTime 			= 5
@@ -470,7 +470,7 @@ status_t write_BQ769xx_DataMemorySettings(uint8_t BMS_ConfigUpdateModeStatus)
 
 	update_DMS_Settings_PermanentFailure(&permanentFailure);
 
-	update_DMS_Settings_FET(&FET);
+	update_DMS_Settings_FET((const Struct_Settings_FET *)&FET);
 
 	update_DMS_Settings_CurrentThreshold(&currentThreshold);
 	HAL_Delay(5);	/*5 mSec time gap is provided to free the I2C bus in between long data transmission.*/
@@ -498,7 +498,7 @@ status_t write_BQ769xx_DataMemorySettings(uint8_t BMS_ConfigUpdateModeStatus)
 	update_DMS_Protection_OCD1((const Struct_Protection_OCD1 *)&prot_OCD1);
 	HAL_Delay(5);	/*5 mSec time gap is provided to free the I2C bus in between long data transmission.*/
 
-	update_DMS_Protection_SCD(&prot_SCD);
+	update_DMS_Protection_SCD((const Struct_Protection_SCD *)&prot_SCD);
 
 	update_DMS_Protection_OCD3((const Struct_Protection_OCD3 *)&prot_OCD3);
 

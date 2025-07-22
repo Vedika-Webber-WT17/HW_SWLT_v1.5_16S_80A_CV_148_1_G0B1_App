@@ -5,12 +5,12 @@
  *      Author: Admin
  */
 
-#include <temperature_sensor_update.h>
 #include "bms_config.h"
 #include "board_defines.h"
 
 #include "bq769xx.h"
 #include "fault_and_recovery.h"
+#include "peripherals.h"
 
 #include "user_command_process_update.h"
 #include "eeprom_update.h"
@@ -20,6 +20,7 @@
 #include "charge_termination_update.h"
 #include "sd_card_update.h"
 #include "m95p32_eeprom_update.h"
+#include "temperature_sensor_update.h"
 
 extern UART_HandleTypeDef huart2;
 
@@ -68,17 +69,17 @@ extern volatile uint8_t BQ_ReedBack_CHGFET_Status, BQ_ReedBack_DSGFET_Status;
 extern volatile Struct_Config_File config_File;
 #endif /*MICRO_SD_CARD_FEATURE_STATUS*/
 
-static uint8_t configUpdateSubFunctionCodeStatus[USER_COMMAND_CONFIG_UPDATE_SUB_FUNCTION_NUMBER + 1] = {0};
-static uint8_t configUpdateSubFunctionCodeCounter = 0;
+//static uint8_t configUpdateSubFunctionCodeStatus[USER_COMMAND_CONFIG_UPDATE_SUB_FUNCTION_NUMBER + 1] = {0};
+//static uint8_t configUpdateSubFunctionCodeCounter = 0;
 
 /*Written by @userCommandProcess and read by @HAL_TIM_PeriodElapsedCallback.
  * If this flag is set after  user config apply command is received, then BMS will reset*/
 volatile uint8_t reset_BMS_Status = 0;
 
-static uint8_t tempBuffer[1];
+//static uint8_t tempBuffer[1];
 
 extern UART_HandleTypeDef huart2;
-
+#if 0
 int16_t userCommandProcess(void)
 {
     uint8_t temp_CHGFET_Status = 0;
@@ -601,6 +602,7 @@ int16_t userCommandProcess(void)
     }
     return 0;
 }
+#endif
 
 extern volatile Struct_Present_Active_Cells activeCells;
 extern volatile Struct_Settings_Configuration configuration;
@@ -711,8 +713,8 @@ int16_t sendConfigurationData(void)
 
     /*send Function:9, sub-function:4*/
     USART_Command_TX_Buffer[4]  = 4;
-    USART_Command_TX_Buffer[5]  = (chargeTerminationConfig.ChargeCurrentTaperingThershold >> 8);
-    USART_Command_TX_Buffer[6]  = (chargeTerminationConfig.ChargeCurrentTaperingThershold & 0xFF);
+    USART_Command_TX_Buffer[5]  = 0;//(chargeTerminationConfig.ChargeCurrentTaperingThershold >> 8);
+    USART_Command_TX_Buffer[6]  = 0;//(chargeTerminationConfig.ChargeCurrentTaperingThershold & 0xFF);
     USART_Command_TX_Buffer[7]  = OTC_Config.faultThreshold;
     USART_Command_TX_Buffer[8]  = OTC_Config.recoveryThreshold_1;
     USART_Command_TX_Buffer[9]  = (OTC_Config.faultTriggerDelay / 1000);
@@ -937,6 +939,9 @@ extern volatile uint16_t serialPrintBalanceStatus;
 
 extern volatile Struct_M95P32_EEPROM_MetaData M95P32_EEPROM_MetaData;
 
+extern volatile uint8_t BMS_WarningFalg;
+extern volatile uint8_t chargerDetectionFlag;
+
 int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 {
 	if(configSerialTransferStatus == 1)
@@ -993,8 +998,8 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 
 	    /*Frame : 1, Sub frame : 4*/
 	    USART_Command_TX_Buffer[0]  = '+';
-	    USART_Command_TX_Buffer[1]  = (chargeTerminationConfig.ChargeCurrentTaperingThershold >> 8);
-	    USART_Command_TX_Buffer[2]  = (chargeTerminationConfig.ChargeCurrentTaperingThershold & 0xFF);
+	    USART_Command_TX_Buffer[1]  = 0;//(chargeTerminationConfig.ChargeCurrentTaperingThershold >> 8);
+	    USART_Command_TX_Buffer[2]  = 0;//(chargeTerminationConfig.ChargeCurrentTaperingThershold & 0xFF);
 	    USART_Command_TX_Buffer[3]  = OTC_Config.faultThreshold;
 	    USART_Command_TX_Buffer[4]  = OTC_Config.recoveryThreshold_1;
 	    USART_Command_TX_Buffer[5]  = (OTC_Config.faultTriggerDelay / 1000);
@@ -1038,14 +1043,14 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 
 	    /*Frame : 1, Sub frame : 7*/
 	    USART_Command_TX_Buffer[0]  = '+';
-	    USART_Command_TX_Buffer[1]  = (EEPROM_ChargeCellBalanceConfig.maxVoltThreshold >> 8);
-	    USART_Command_TX_Buffer[2]  = (EEPROM_ChargeCellBalanceConfig.maxVoltThreshold & 0xFF);
-	    USART_Command_TX_Buffer[3]  = (EEPROM_ChargeCellBalanceConfig.minVoltThreshold >> 8);
-	    USART_Command_TX_Buffer[4]  = (EEPROM_ChargeCellBalanceConfig.minVoltThreshold & 0xFF);
-	    USART_Command_TX_Buffer[5]  = EEPROM_ChargeCellBalanceConfig.startDelta;
-	    USART_Command_TX_Buffer[6] 	= EEPROM_ChargeCellBalanceConfig.stopDelta;
-	    USART_Command_TX_Buffer[7] 	= (EEPROM_ChargeCellBalanceConfig.balancingON_Time / 1000);
-	    USART_Command_TX_Buffer[8] 	= (EEPROM_ChargeCellBalanceConfig.balancingOFF_Time / 1000);
+	    USART_Command_TX_Buffer[1]  = (cellBalanceConfig.maxVoltThreshold >> 8);
+	    USART_Command_TX_Buffer[2]  = (cellBalanceConfig.maxVoltThreshold & 0xFF);
+	    USART_Command_TX_Buffer[3]  = (cellBalanceConfig.minVoltThreshold >> 8);
+	    USART_Command_TX_Buffer[4]  = (cellBalanceConfig.minVoltThreshold & 0xFF);
+	    USART_Command_TX_Buffer[5]  = cellBalanceConfig.startDelta;
+	    USART_Command_TX_Buffer[6] 	= cellBalanceConfig.stopDelta;
+	    USART_Command_TX_Buffer[7] 	= (cellBalanceConfig.balancingON_Time / 1000);
+	    USART_Command_TX_Buffer[8] 	= (cellBalanceConfig.balancingOFF_Time / 1000);
 	    USART_Command_TX_Buffer[9] 	= '+';
 	    USART_Command_TX_Buffer[10] = checkSum((const uint8_t *)&USART_Command_TX_Buffer[1], 8);
 
@@ -1184,8 +1189,8 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 		USART_Command_TX_Buffer[2] = ((controllerAccumulatedCharge >> 16) & 0xFF);
 		USART_Command_TX_Buffer[3] = ((controllerAccumulatedCharge >> 8) & 0xFF);
 		USART_Command_TX_Buffer[4] = (controllerAccumulatedCharge & 0xFF);
-		USART_Command_TX_Buffer[5] = ((BMS_RestartCounter >> 8) & 0xFF);
-		USART_Command_TX_Buffer[6] = (BMS_RestartCounter & 0xFF);
+		USART_Command_TX_Buffer[5] = (((cellVoltageAndCurrent.PACK_PinVoltage / 10) >> 8) & 0xFF);
+		USART_Command_TX_Buffer[6] = ((cellVoltageAndCurrent.PACK_PinVoltage / 10) & 0xFF);
 		USART_Command_TX_Buffer[7] = BMS_SW_VERSION_STATUS;
 		USART_Command_TX_Buffer[8] = (read_BQ_SleepStateStatus << 3) |
 									(((maxCellTemperature >= thermalRunawayMaxCellThreshold) || thermalRunawayStatus || ((maxCellTemperature - secondMaxCellTemperature) >= thermalRunaway_dT_Threshold)) << 2) |
@@ -1346,9 +1351,9 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 		USART_Command_TX_Buffer[3] = BMS_PresentStateStatus.presentStateStatus;
 		USART_Command_TX_Buffer[4] = chargeTerminationStatus;
 		USART_Command_TX_Buffer[5] = BMS_PresentStateStatus.idleBalancingTimeoutStatus;
-		USART_Command_TX_Buffer[6] = 0;
+		USART_Command_TX_Buffer[6] = USER_COMMAND_BMS_ADDRESS;
 		USART_Command_TX_Buffer[7] = 0;
-		USART_Command_TX_Buffer[8] = 0;
+		USART_Command_TX_Buffer[8] = chargerDetectionFlag;
 		USART_Command_TX_Buffer[9] 	= '+';
 		USART_Command_TX_Buffer[10]  = checkSum((const uint8_t *)&USART_Command_TX_Buffer[1], 8);
 
@@ -1395,7 +1400,7 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 		USART_Command_TX_Buffer[3] = *( (char *)( &BQ_AccumulatedChargeIntegralPart) + 1 );
 		USART_Command_TX_Buffer[4] = *( (char *)( &BQ_AccumulatedChargeIntegralPart));
 		USART_Command_TX_Buffer[5] = 0;
-		USART_Command_TX_Buffer[6] = 0;
+		USART_Command_TX_Buffer[6] = BMS_WarningFalg;
 		USART_Command_TX_Buffer[7] = 0;
 		USART_Command_TX_Buffer[8] = 0;
 		USART_Command_TX_Buffer[9] 	= '+';
@@ -1420,15 +1425,212 @@ void BLE_Restart_Sequence(int32_t loopSpeed)
 	if((BLE_PowerRestartAccumulator >= BLE_RESTART_TIMEOUT) && (BLE_PowerRestartAccumulator < (BLE_RESTART_TIMEOUT + 10000)))
 	{
 		BLE_Power_LOW();
-		HAL_UART_DeInit(&huart2);
+		//HAL_UART_DeInit(&huart2);
 		BLE_PowerOFF_Status = 1;
 	}
 	else if(BLE_PowerRestartAccumulator >= (BLE_RESTART_TIMEOUT + 10000))
 	{
 		BLE_PowerRestartAccumulator = 0;
 		BLE_Power_HIGH();
-		HAL_UART_Init(&huart2);
+		//HAL_UART_Init(&huart2);
 		BLE_PowerOFF_Status = 0;
 	}
+}
 
+/**************************************************************************************/
+volatile Struct_APP_UART_Generic_Frame Struct_APP_UART_Generic_Tx_Frame = {
+		.timeoutAccumulator = -1
+};
+volatile Struct_APP_UART_Generic_Frame Struct_APP_UART_Generic_Rx_Frame = {
+		.timeoutAccumulator = -1
+};
+
+volatile Struct_APP_UART_Command_Response UART_Command_Response;
+
+/*Extern section start*/
+extern volatile Struct_RTC_Data_From_SerialPort RTC_DataFromSerialPort;
+extern volatile Struct_RTC_Data_From_SerialPort RTC_DataFromSerialPort;
+extern volatile uint8_t CAN_Based_ShutdownCommandFlag;
+extern volatile uint8_t CAN_Based_RestartCommandFlag;
+extern volatile uint8_t firmwareUpdateRequestStatus;
+
+extern volatile uint8_t SOC_UserUpdateRequestStatus;
+extern volatile int16_t SOC_UserUpdateRequestValue;
+extern volatile uint8_t userConfig_EraseStatus;
+extern volatile uint8_t M95P32_EEPROM_EraseStatus;
+
+extern volatile uint8_t cycleCountUpdateRequest;
+extern volatile uint32_t cycleCountUpdateValue;
+extern volatile uint8_t ignitionControlSignalSource;
+
+extern volatile uint8_t ignition_1_Status;
+extern volatile uint8_t ignition_2_Status;
+
+extern volatile uint8_t chargerDetectionFlag;
+extern volatile uint8_t CAN_IgnitionKeySignal;
+/*Extern section end*/
+
+uint8_t UART_GenericFrameProcess(int32_t loopSpeed)
+{
+	if(Struct_APP_UART_Generic_Rx_Frame.dataStatus == 1)
+	{
+		/*RTC time update section start*/
+		if(Struct_APP_UART_Generic_Rx_Frame.address == RTC_DATE_UPDATE_IDE)
+		{
+			RTC_DataFromSerialPort.year 	= ((uint16_t)Struct_APP_UART_Generic_Rx_Frame.data[1] << 8) | Struct_APP_UART_Generic_Rx_Frame.data[0];
+			RTC_DataFromSerialPort.month	= Struct_APP_UART_Generic_Rx_Frame.data[2];
+			RTC_DataFromSerialPort.date		= Struct_APP_UART_Generic_Rx_Frame.data[3];
+			RTC_DataFromSerialPort.weekDay	= Struct_APP_UART_Generic_Rx_Frame.data[4];
+
+			RTC_DataFromSerialPort.dateUpdateStatus = 1;
+
+			update_System_RTC();
+		}
+		else if(Struct_APP_UART_Generic_Rx_Frame.address == RTC_TIME_UPDATE_IDE)
+		{
+			RTC_DataFromSerialPort.hour			= Struct_APP_UART_Generic_Rx_Frame.data[0];
+			RTC_DataFromSerialPort.minutes		= Struct_APP_UART_Generic_Rx_Frame.data[1];
+			RTC_DataFromSerialPort.seconds		= Struct_APP_UART_Generic_Rx_Frame.data[2];
+			RTC_DataFromSerialPort.mSeconds 	= ((uint16_t)Struct_APP_UART_Generic_Rx_Frame.data[4] << 8) | Struct_APP_UART_Generic_Rx_Frame.data[3];
+			RTC_DataFromSerialPort.Hour_Format 	= Struct_APP_UART_Generic_Rx_Frame.data[5];
+
+			RTC_DataFromSerialPort.timeUpdateStatus = 1;
+
+			update_System_RTC();
+		}
+		/*RTC time update section end*/
+
+		/*Command process section start*/
+		else if(Struct_APP_UART_Generic_Rx_Frame.address == COMMAND_FROM_APP_TO_CAN_TOOL)
+		{
+			APP_UART_CommandProcess(loopSpeed);
+
+			UART_Command_Response.address 		= COMMAND_RESPONSE_CAN_TOOL_TO_APP;
+			UART_Command_Response.response 		= APP_CMD_ACK;
+			UART_Command_Response.failureCause	= APP_CMD_OK;
+			APP_UART_CommandResponse(UART_Command_Response);
+		}
+		/*Command process section end*/
+
+		Struct_APP_UART_Generic_Rx_Frame.dataStatus = 0;
+		Struct_APP_UART_Generic_Rx_Frame.address = 0;
+	}
+	return 0;
+}
+
+//uint8_t APP_UART_Tx_Data(Struct_APP_UART_Generic_Frame Struct_APP_UART_Generic_Tx_Frame)
+//{
+//	localBuffer[0] 	= '<';
+//	localBuffer[1] 	=  '+';
+//	localBuffer[2] 	= (Struct_APP_UART_Generic_Tx_Frame.address >> 0) & 0xFF;
+//	localBuffer[3] 	= (Struct_APP_UART_Generic_Tx_Frame.address >> 8) & 0xFF;
+//	localBuffer[4] 	= (Struct_APP_UART_Generic_Tx_Frame.address >> 16) & 0xFF;
+//	localBuffer[5] 	= (Struct_APP_UART_Generic_Tx_Frame.address >> 24) & 0xFF;
+//	localBuffer[6] 	= Struct_APP_UART_Generic_Tx_Frame.data[0];
+//	localBuffer[7] 	= Struct_APP_UART_Generic_Tx_Frame.data[1];
+//	localBuffer[8] 	= Struct_APP_UART_Generic_Tx_Frame.data[2];
+//	localBuffer[9] 	= Struct_APP_UART_Generic_Tx_Frame.data[3];
+//	localBuffer[10] = Struct_APP_UART_Generic_Tx_Frame.data[4];
+//	localBuffer[11] = Struct_APP_UART_Generic_Tx_Frame.data[5];
+//	localBuffer[12] = Struct_APP_UART_Generic_Tx_Frame.data[6];
+//	localBuffer[13] = Struct_APP_UART_Generic_Tx_Frame.data[7];
+//	localBuffer[14] = '\r';
+//	localBuffer[15] = '\n';
+//
+//	USART_TRANSMIT(&huart2, (uint8_t *)localBuffer, (uint16_t)16, HAL_MAX_DELAY);
+//
+//	return 0;
+//}
+
+uint8_t APP_UART_CommandResponse(Struct_APP_UART_Command_Response UART_Command_Response)
+{
+	uint8_t localBuffer[16];
+	localBuffer[0] 	= '<';
+	localBuffer[1] 	=  '+';
+	localBuffer[2] 	= (UART_Command_Response.address >> 0) & 0xFF;
+	localBuffer[3] 	= (UART_Command_Response.address >> 8) & 0xFF;
+	localBuffer[4] 	= (UART_Command_Response.address >> 16) & 0xFF;
+	localBuffer[5] 	= (UART_Command_Response.address >> 24) & 0xFF;
+	localBuffer[6] 	= UART_Command_Response.response;
+	localBuffer[7] 	= UART_Command_Response.failureCause;
+	localBuffer[8] 	= 0;	/*Reserved*/
+	localBuffer[9] 	= 0;	/*Reserved*/
+	localBuffer[10] = (UART_Command_Response.data >> 0) & 0xFF;
+	localBuffer[11] = (UART_Command_Response.data >> 8) & 0xFF;
+	localBuffer[12] = (UART_Command_Response.data >> 16) & 0xFF;
+	localBuffer[13] = (UART_Command_Response.data >> 24) & 0xFF;
+	localBuffer[14] = '\r';
+	localBuffer[15] = '\n';
+
+	USART_TRANSMIT(&huart2, (uint8_t *)localBuffer, (uint16_t)16, HAL_MAX_DELAY);
+
+	return 0;
+}
+
+uint8_t APP_UART_CommandProcess(int32_t loopSpeed)
+{
+	switch(Struct_APP_UART_Generic_Rx_Frame.data[0])
+	{
+		case APP_CMD_FIRMWARE_UPDATE:
+			firmwareUpdateRequestStatus = 1;
+			break;
+
+		case APP_CMD_BMS_RESTART:
+			CAN_Based_RestartCommandFlag = 1;
+			break;
+
+		case APP_CMD_BMS_SHUTDOWN:
+			CAN_Based_ShutdownCommandFlag = 1;
+			break;
+
+		case APP_CMD_SOC_UPDATE:
+			SOC_UserUpdateRequestValue = Struct_APP_UART_Generic_Rx_Frame.data[4];
+			SOC_UserUpdateRequestStatus = 1;
+			break;
+
+		case APP_CMD_CURRENT_CALIBRATION:
+			break;
+
+		case APP_CMD_CYCLE_COUNT_UPDATE:
+			cycleCountUpdateRequest = 1;
+			cycleCountUpdateValue = ((uint32_t)Struct_APP_UART_Generic_Rx_Frame.data[4] << 0) | ((uint32_t)Struct_APP_UART_Generic_Rx_Frame.data[5] << 8) |
+					   ((uint32_t)Struct_APP_UART_Generic_Rx_Frame.data[6] << 16) | ((uint32_t)Struct_APP_UART_Generic_Rx_Frame.data[7] << 24);
+			break;
+
+		case APP_CMD_LOCAL_STORAGE_OPERATION:
+			break;
+
+		case APP_CMD_BMS_SERIAL_NUMBER:
+			user_BMS_SerialNumberUpdateStatus = 1;
+			user_BMS_SerialNumber = ((uint32_t)Struct_APP_UART_Generic_Rx_Frame.data[4] << 0) | ((uint32_t)Struct_APP_UART_Generic_Rx_Frame.data[5] << 8) |
+					   ((uint32_t)Struct_APP_UART_Generic_Rx_Frame.data[6] << 16) | ((uint32_t)Struct_APP_UART_Generic_Rx_Frame.data[7] << 24);
+			break;
+
+		case APP_CMD_INPUT_SIGNAL_CONTROL:
+			if(Struct_APP_UART_Generic_Rx_Frame.data[1] == APP_SUB_CMD_IGNITION_CONTROL)
+			{
+				ignitionControlSignalSource 		= SIGNAL_FROM_CAN_COMMAND;
+				CAN_IgnitionKeySignal 				= Struct_APP_UART_Generic_Rx_Frame.data[4];
+
+#if (IGITION_ASSERT_ENABLE_FEATURE == FEATURE_ENABLE)
+				ignition_1_Status = (ignitionControlSignalSource == SIGNAL_FROM_GPIO_PIN) ? !IGNITION_1_Get() : CAN_IgnitionKeySignal;
+#else
+				ignition_1_Status = (ignitionControlSignalSource == SIGNAL_FROM_GPIO_PIN) ? IGNITION_1_Get() : CAN_IgnitionKeySignal;
+#endif	/*SIGNAL_CONTROL_THROUGH_SERIAL*/
+				IgnitionKeyStatus = ((ignition_1_Status == 1) && (ignition_2_Status == 1)) ? 1 : 0;
+			}
+			else if(Struct_APP_UART_Generic_Rx_Frame.data[1] == APP_SUB_CMD_CHARGE_DETECT_CONTROL)
+			{
+				chargerDetectionFlag = Struct_APP_UART_Generic_Rx_Frame.data[4];
+			}
+			break;
+
+		case APP_CMD_USER_CONFIG_ERASE:
+			userConfig_EraseStatus = 1;
+			break;
+
+		default:
+			break;
+	}
+	return 0;
 }

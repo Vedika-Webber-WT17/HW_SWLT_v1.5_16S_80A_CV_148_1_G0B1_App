@@ -17,6 +17,8 @@ volatile RTC_TimeTypeDef RTC_Time;		/*Written by @HAL_TIM_PeriodElapsedCallback 
 volatile RTC_DateTypeDef RTC_Date;		/*written by @HAL_TIM_PeriodElapsedCallback, @SD_Card_DataUpdate*/
 volatile int32_t RTC_PreviousSec = 0;
 volatile uint32_t RTC_TimeAccumulator;	/*Written by @HAL_TIM_PeriodElapsedCallback and read by @terminalPrintFunction, @HAL_TIM_PeriodElapsedCallback, @send_BMS_DataToClientThrough_CAN*/
+
+volatile Struct_RTC_Data_From_SerialPort RTC_DataFromSerialPort;
 /******RTC related global symbols end******/
 
 VREFBUF_TypeDef vRefBuffConfig =
@@ -126,4 +128,38 @@ void CAN_Initialization_2(void)
 	TxHeader_2.TxFrameType 			= FDCAN_DATA_FRAME;
 }
 /*second CAN Initialization section end*/
+
+void update_System_RTC(void)
+{
+	/*Time update request from Serial Port*/
+	if((RTC_DataFromSerialPort.dateUpdateStatus == 1) && (RTC_DataFromSerialPort.timeUpdateStatus == 1))
+	{
+		/*If time difference is detected, then the actual RTC is updated*/
+		if((RTC_Date.Date != RTC_DataFromSerialPort.date) || (RTC_Date.Month != RTC_DataFromSerialPort.month) || (RTC_Date.Year != (RTC_DataFromSerialPort.year % 100)) ||
+				(RTC_Time.Hours != RTC_DataFromSerialPort.hour) || (RTC_Time.Minutes != RTC_DataFromSerialPort.minutes))
+		{
+			RTC_DataFromSerialPort.system_RTC_UpdateStatus = RTC_UPDATE_ALLOWED;
+		}
+
+		if(RTC_DataFromSerialPort.system_RTC_UpdateStatus == RTC_UPDATE_ALLOWED)
+		{
+			RTC_Time.Hours 		= RTC_DataFromSerialPort.hour;
+			RTC_Time.Minutes 	= RTC_DataFromSerialPort.minutes;
+			RTC_Time.Seconds 	= RTC_DataFromSerialPort.seconds;
+
+			RTC_Date.Date 		= RTC_DataFromSerialPort.date;
+			RTC_Date.Month 		= RTC_DataFromSerialPort.month;
+			RTC_Date.Year 		= RTC_DataFromSerialPort.year % 100;
+			RTC_Date.WeekDay 	= RTC_DataFromSerialPort.weekDay;
+
+			HAL_RTC_SetTime(&hrtc, (RTC_TimeTypeDef *)&RTC_Time, RTC_FORMAT_BIN);
+			HAL_RTC_SetDate(&hrtc, (RTC_DateTypeDef *)&RTC_Date, RTC_FORMAT_BIN);
+
+			RTC_DataFromSerialPort.system_RTC_UpdateStatus = RTC_UPDATED;
+		}
+
+		RTC_DataFromSerialPort.dateUpdateStatus = 0;
+		RTC_DataFromSerialPort.timeUpdateStatus = 0;
+	}
+}
 #endif /*CAN_PROTOCOL_FEATURE_STATUS*/

@@ -40,7 +40,6 @@
 
 #define EEEPROM_USER_CONFIG_META_DATA_SECTION_START	(EEEPROM_SEC_1_START + (EEEPROM_SOFTWARE_SUB_PAGE_SIZE * 9)) /*64 byte*/
 #define EEEPROM_USER_CONFIG_META_DATA_SECTION_END	(EEEPROM_USER_CONFIG_META_DATA_SECTION_START + (EEEPROM_SOFTWARE_SUB_PAGE_SIZE * 1) - 1)
-
 /*EEPROM Section 1 end*/
 
 /*EEPROM Section 2 start*/
@@ -114,10 +113,23 @@
 	uint16_t highTempFaultTriggerDelay;
 	uint8_t thermalRunawayRecoveryThreshold;
 
+	uint32_t CC_Gain_ReadOnly;
+	uint8_t SCD_Threshold;
+	uint8_t BMS_Series;
+	uint8_t configModifyCount;
+	uint8_t CRC_8_Data_1;
+
 	int32_t POV_Threshold;
 	int32_t POV_RecoveryThreshold;
 	int32_t PUV_Threshold;
 	int32_t PUV_RecoveryThreshold;
+
+	uint8_t featureControl_1;
+	uint8_t PDSG_Time;
+	uint16_t clientUniqNumber;
+	uint16_t configUpdateCountReadOnly;
+	uint8_t featureControl_2;
+	uint8_t CRC_8_Data_2;
 
 	uint16_t OCD_1_Threshold;
 	uint8_t OCD_1_TriggerDelay;
@@ -159,6 +171,7 @@
 	uint8_t SOC_UpdateStatus;
 	uint8_t dataValidationStatus;
 	uint8_t skip_SD_CardAccessStatus;
+
  } Struct_EEPROM_Runtime_Extra_Parameter_Data;
 
 int16_t powerRestartParameterUpdate(Struct_EEPROM_Runtime_Parameter_Data *, Struct_EEPROM_User_Config_Data *);
