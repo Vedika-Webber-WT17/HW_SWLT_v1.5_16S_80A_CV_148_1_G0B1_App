@@ -1075,10 +1075,10 @@ void task_Handler(void)	/*This Function is implemented to compatible the code wi
 
 		if((buffer[0] != (uint8_t)PRODUCTION_DATA_INTIGRITY) || (firmwareUpdateRequestStatus == 1))
 		{
-			if(firmwareUpdateRequestStatus == 1)
-			{
-				CAN_Based_RestartCommandFlag = 1;
-			}
+//			if(firmwareUpdateRequestStatus == 1)
+//			{
+//				CAN_Based_RestartCommandFlag = 1;
+//			}
 
 			while(1)
 			{
