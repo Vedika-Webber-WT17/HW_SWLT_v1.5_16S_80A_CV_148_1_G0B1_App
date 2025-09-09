@@ -72,6 +72,8 @@ uint32_t dataBlock_CRC;
 extern volatile uint8_t buffer[];
 volatile uint8_t *readBuffer = buffer;
 
+volatile static uint32_t frameRetransmitAccumulator;
+
 int16_t sendStatusToMasterThrough_CAN()
 {
 	int16_t returnStatus = 0;
@@ -191,7 +193,8 @@ void transmitBinaryBlock(uint32_t transmitSize)
 		HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
 
 		/*check for dirty delay to complete the CAN data transfer*/
-		check_CAN_StatusUsingDirtydelay(50000, 1);
+		//check_CAN_StatusUsingDirtydelay(50000, 1);
+		check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
 
 		IWDG_RelodeStaus = 1;
 //		HAL_Delay(1);
@@ -212,7 +215,8 @@ void transmitBinaryBlock(uint32_t transmitSize)
 	HAL_FDCAN_AddMessageToTxFifoQ(HAL_CAN, (FDCAN_TxHeaderTypeDef *)&TxHeader, CAN_Tx_Data);
 
 	/*check for dirty delay to complete the CAN data transfer*/
-	check_CAN_StatusUsingDirtydelay(50000, 1);
+	//check_CAN_StatusUsingDirtydelay(50000, 1);
+	check_CAN_StatusUsingDirtydelay(CAN_DIRTY_DELAY_WAIT_COUNT, CAN_DIRTY_DELAY_COUNTS);
 
 }
 
@@ -237,20 +241,26 @@ void transferDataFile(void)
 
 				if(uSD_CardDataRetrieveTimeoutAccumulator < (int32_t)SD_CARD_TIMEOUT)
 				{
+					frameRetransmitAccumulator = 100;
 					while((uSD_Card_MasterStatus.connectionStatus != SD_CARD_RUNNING) && (uSD_Card_MasterStatus.frameAckStatus != SD_CARD_ACK)
 							&& (uSD_CardDataRetrieveTimeoutAccumulator < (int32_t)SD_CARD_TIMEOUT))
 					{
-						uSD_Card_SlaveStatus.connectionStatus 	= SD_CARD_RUNNING;
-						uSD_Card_SlaveStatus.frameAckStatus		= SD_CARD_ACK_IDLE;
-						uSD_Card_SlaveStatus.dataStatus			= (returnStatus == FR_OK) ? SD_CARD_START : SD_CARD_ERROR;
-						uSD_Card_SlaveStatus.days				= slaveActualFileNumber;
-						uSD_Card_SlaveStatus.totalFileSize		= dataFile.totalfileSize / 1024;
-						uSD_Card_SlaveStatus.transferedFileSize = dataFile.transmitfileSize / 1024;
+						if(frameRetransmitAccumulator >= 100)
+						{
+							uSD_Card_SlaveStatus.connectionStatus 	= SD_CARD_RUNNING;
+							uSD_Card_SlaveStatus.frameAckStatus		= SD_CARD_ACK_IDLE;
+							uSD_Card_SlaveStatus.dataStatus			= (returnStatus == FR_OK) ? SD_CARD_START : SD_CARD_ERROR;
+							uSD_Card_SlaveStatus.days				= slaveActualFileNumber;
+							uSD_Card_SlaveStatus.totalFileSize		= dataFile.totalfileSize / 1024;
+							uSD_Card_SlaveStatus.transferedFileSize = dataFile.transmitfileSize / 1024;
 
-						sendStatusToMasterThrough_CAN();
-
-						HAL_Delay(100);
+							sendStatusToMasterThrough_CAN();
+							frameRetransmitAccumulator = 0;
+						}
+						HAL_Delay(50);//100
+						frameRetransmitAccumulator += 50;
 					}
+					frameRetransmitAccumulator = 0;
 
 					WEC_STD_Library_memset((void *)&uSD_Card_MasterStatus, 0, sizeof(uSD_Card_MasterStatus));
 				}
@@ -276,7 +286,7 @@ void transferDataFile(void)
 						dataFile.transmitfileSize  += byteRead;
 						transmitBinaryBlock(byteRead);
 
-						if((dataFile.transmitfileSize % (1024 * 50)) == 0)
+						if((dataFile.transmitfileSize % (1024 * 100)) == 0)
 						{
 							exit_CONFIG_UPDATE_Mode();
 							enter_CONFIG_UPDATE_Mode();
@@ -296,18 +306,25 @@ void transferDataFile(void)
 
 					sendStatusToMasterThrough_CAN();
 
+					frameRetransmitAccumulator = 100;
 					while((uSD_Card_MasterStatus.connectionStatus != SD_CARD_RUNNING) && (uSD_Card_MasterStatus.frameAckStatus != SD_CARD_ACK)
 							&& (uSD_CardDataRetrieveTimeoutAccumulator < (int32_t)SD_CARD_TIMEOUT))
 					{
-						uSD_Card_SlaveStatus.connectionStatus 	= SD_CARD_RUNNING;
-						uSD_Card_SlaveStatus.frameAckStatus		= SD_CARD_ACK_IDLE;
-						uSD_Card_SlaveStatus.dataStatus			= SD_CARD_END;
-						uSD_Card_SlaveStatus.days				= slaveActualFileNumber;
+						if(frameRetransmitAccumulator >= 100)
+						{
+							uSD_Card_SlaveStatus.connectionStatus 	= SD_CARD_RUNNING;
+							uSD_Card_SlaveStatus.frameAckStatus		= SD_CARD_ACK_IDLE;
+							uSD_Card_SlaveStatus.dataStatus			= SD_CARD_END;
+							uSD_Card_SlaveStatus.days				= slaveActualFileNumber;
 
-						sendStatusToMasterThrough_CAN();
+							sendStatusToMasterThrough_CAN();
+							frameRetransmitAccumulator = 0;
+						}
 
-						HAL_Delay(100);
+						HAL_Delay(50);//100
+						frameRetransmitAccumulator += 50;
 					}
+					frameRetransmitAccumulator = 0;
 
 					WEC_STD_Library_memset((void *)&uSD_Card_MasterStatus, 0, sizeof(uSD_Card_MasterStatus));
 				}
@@ -329,17 +346,24 @@ void transferDataFile(void)
 
 			if(uSD_CardDataRetrieveTimeoutAccumulator < (int32_t)SD_CARD_TIMEOUT)
 			{
+				frameRetransmitAccumulator = 100;
 				while((uSD_Card_MasterStatus.connectionStatus != SD_CARD_END) && (uSD_CardDataRetrieveTimeoutAccumulator < (int32_t)SD_CARD_TIMEOUT))
 				{
-					uSD_Card_SlaveStatus.connectionStatus 	= SD_CARD_END;
-					uSD_Card_SlaveStatus.frameAckStatus		= SD_CARD_ACK_IDLE;
-					uSD_Card_SlaveStatus.dataStatus			= SD_CARD_IDLE;
-					uSD_Card_SlaveStatus.days				= slaveActualFileNumber;
+					if(frameRetransmitAccumulator >= 100)
+					{
+						uSD_Card_SlaveStatus.connectionStatus 	= SD_CARD_END;
+						uSD_Card_SlaveStatus.frameAckStatus		= SD_CARD_ACK_IDLE;
+						uSD_Card_SlaveStatus.dataStatus			= SD_CARD_IDLE;
+						uSD_Card_SlaveStatus.days				= slaveActualFileNumber;
 
-					sendStatusToMasterThrough_CAN();
+						sendStatusToMasterThrough_CAN();
+						frameRetransmitAccumulator = 0;
+					}
 
-					HAL_Delay(100);
+					HAL_Delay(50);//100
+					frameRetransmitAccumulator += 50;
 				}
+				frameRetransmitAccumulator = 0;
 
 				WEC_STD_Library_memset((void *)&uSD_Card_MasterStatus, 0, sizeof(uSD_Card_MasterStatus));
 			}

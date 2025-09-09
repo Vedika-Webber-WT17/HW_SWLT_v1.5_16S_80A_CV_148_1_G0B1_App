@@ -84,7 +84,7 @@ HW:31, SW:3.2.0.6.S, CV:0.4.32.0.0
 9. User config erase command is implemented.
 10. Thermal runaway dT is implemented with "maxCellTemp - secondMaxCellTemp".
 11. NCU18XH103F60RB temperature sensor logic is implemented from MOSFET temperature sensor.
-12. Non-CAN charger fault logic is improvised.
+12. NON-CAN charger fault logic is improvised.
 
 HW:31, SW:3.3.0.6.S, CV:0.4.33.0.0
 ----------------------------------
@@ -166,3 +166,7 @@ HW:45, SW:6.2.0.6.S, CV:0.13.41.0.0
 14. Temperature sensor accuracy is improved & failure sensor recovery bug is fixed.
 15. ADC oversampling is set.
 
+HW:45, SW:6.2.2.6.S, CV:0.13.41.0.2
+-----------------------------------
+1. Firmware reference is taken from 0.13.41.0.1.
+2. Firmware is migrated to 0.4.37.0.0.

@@ -166,12 +166,13 @@ Struct_Settings_PermanentFailure permanentFailure 		= {
 														.enabled_PF_D 			= 0
 														};
 
+
 volatile Struct_Settings_FET FET 								= {
 														.FET_Options 			= 63,
 														.chgPumpControl 		= 1,
 														.prechargeStartVoltage 	= 0,
 														.prechargeStopVoltage 	= 0,
-														.predischargeTimeout 	= 20,
+														.predischargeTimeout 	= 10,
 														.predischargeStopDelta 	= 0
 														};
 

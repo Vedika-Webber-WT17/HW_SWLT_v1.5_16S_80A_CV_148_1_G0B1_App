@@ -455,6 +455,7 @@ static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * 
 	temperatureInCelsius->BQ_InternalTemp = *(int16_t *)&buffer[0];
 	temperatureInCelsius->BQ_InternalTemp = (((double)temperatureInCelsius->BQ_InternalTemp / 10) - 273.15);
 
+	/*convert raw data to temperature*/
 	temperature_ADC_Voltage[0] 				= convertDataIntoVolt(temperatureRawData.BQ_HDQ_RawData);
 	temperatureResistance[0]				= getResistanceFromVolt(temperature_ADC_Voltage[0]);
 	temperatureInCelsius->BQ_HDQ_Temp		= getTemperatureFromResistance(temperatureResistance[0]);
@@ -628,7 +629,7 @@ static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * 
  	int32_t thermResister;
 
  	/*To protect from overflow*/
- 	if(dataInVolt >= EXTERNAL_REF_VOLTAGE)
+ 	if(dataInVolt >= TL413_ReferenceVoltage)
  	{
  		dataInVolt = dataInVolt - 5;
  	}
