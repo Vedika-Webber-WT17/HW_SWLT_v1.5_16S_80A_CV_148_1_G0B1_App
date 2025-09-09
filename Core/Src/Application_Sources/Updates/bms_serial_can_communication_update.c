@@ -163,7 +163,7 @@ extern volatile Struct_Protection_Recovery prot_Recovery;
 extern volatile Struct_Permanent_Fail_SOV permanentFail_SOV;
 extern volatile Struct_Permanent_Fail_SUV permanentFail_SUV;
 
-extern volatile Struct_Cell_Balance_Config EEPROM_ChargeCellBalanceConfig;
+//extern volatile Struct_Cell_Balance_Config EEPROM_ChargeCellBalanceConfig;
 
 extern volatile uint8_t thermalRunawayMaxCellThreshold;
 extern volatile uint8_t thermalRunaway_dT_Threshold;

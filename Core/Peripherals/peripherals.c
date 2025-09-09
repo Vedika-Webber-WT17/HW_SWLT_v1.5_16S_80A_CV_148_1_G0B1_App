@@ -91,6 +91,7 @@ void CAN_Initialization(void)
 	TxHeader.TxEventFifoControl 	= FDCAN_NO_TX_EVENTS;
 	TxHeader.TxFrameType 			= FDCAN_DATA_FRAME;
 }
+
 /*Main CAN Initialization section end*/
 
 /*second CAN Initialization section start*/

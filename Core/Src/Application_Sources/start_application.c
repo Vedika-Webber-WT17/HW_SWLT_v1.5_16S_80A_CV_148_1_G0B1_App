@@ -446,7 +446,6 @@ int16_t start_BMS(void)
     {
     	config_File.SD_CardStatus = 21;
     }
-
 #elif (M95P32_EEPROM_FEATURE_STATUS == FEATURE_ENABLE)
     M95P32_EEPROM_Initial_Setup();
 #endif /*MICRO_SD_CARD_FEATURE_STATUS*/
@@ -1185,7 +1184,6 @@ void terminalPrintFunction()
     extern volatile uint16_t timeToCharge;
 
     extern volatile uint32_t user_BMS_SerialNumber;
-    extern volatile uint16_t BMS_ConfigUpdateAccumulator;
 
     /*
     * Total UART Frame size: 783 bytes

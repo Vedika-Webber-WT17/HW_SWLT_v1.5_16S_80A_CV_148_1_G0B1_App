@@ -7,6 +7,7 @@
 
 #include "bms_config.h"
 #include "board_defines.h"
+#include "peripherals.h"
 
 #include "bq769xx.h"
 #include "fault_and_recovery.h"

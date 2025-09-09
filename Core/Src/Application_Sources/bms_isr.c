@@ -130,6 +130,13 @@ extern volatile Struct_RTC_Data_From_SerialPort RTC_DataFromSerialPort;
 
 extern volatile uint8_t CAN_CommandRequestTransitStatus;
 
+volatile uint8_t CAN_Based_ShutdownCommandFlag;
+volatile uint8_t CAN_Based_RestartCommandFlag;
+
+extern volatile Struct_RTC_Data_From_SerialPort RTC_DataFromSerialPort;
+
+extern volatile uint8_t CAN_CommandRequestTransitStatus;
+
 void HAL_FDCAN_ErrorCallback(FDCAN_HandleTypeDef *hfdcan)
 {
 
@@ -614,6 +621,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 		}
 	}
 #endif
+
 	/*Error Clear section start*/
 	huart->Instance->ICR |= USART_ICR_TCBGTCF | USART_ICR_TXFECF | USART_ICR_IDLECF | USART_ICR_FECF | USART_ICR_NECF | USART_ICR_ORECF;
 	/*Error Clear section end*/
@@ -886,8 +894,9 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 			PF_BuzzerToggleDelayTimeAccumulator = 0;
 		}
 		/****************Buzzer update section end***************/
-#if 0
+
 		/****************RST_SHUTDOWN update section start***************/
+#if 0
 	    /*Check if RST_IN pin is asserted for @BQ_RST_SHTDWN_TIMEOUT time then send the RST_SHTDWN signal to BQ*/
 	    if( (BQ_RST_IN_Get() == 0) && (shutDownAccumulator < (int32_t)BQ_SHTDWN_TIMEOUT))
 	    {
@@ -904,12 +913,13 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 	        shutDownFlag = 0;
 	        shutDownAccumulator = 0;
 	    }
-	    /****************RST_SHUTDOWN update section end***************/
 #endif
 	    if(CAN_Based_ShutdownCommandFlag == 1)
 	    {
             BQ_RST_SHTDWN_Set();  /*After 1sec of this step controller loses it's power as BQ goes to SHUTDWN mode*/
 	    }
+	    /****************RST_SHUTDOWN update section end***************/
+
 	    /****************Ignition update section start***************/
 #if (OLED_DISPLAY_FEATURE_STATUS == FEATURE_ENABLE)
 	    if(((!IGNITION_2_Get()) == 1) && (ignition_2_StatusLock == 0))
@@ -993,6 +1003,15 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 		}
 		/*****IWDG timer reload section end here*****/
 
+		if((SD_CardProcessStatus == 1) && (IWDG_RelodeTimeAccumulator >= 30000) && (SD_CardFailureUpdateTo_EEPROM_Status == 0))
+		{
+			skip_SD_CardAccess = 1;
+			SD_CardFailureUpdateTo_EEPROM_Status = 1;
+
+			runtimeParamterUpdate((Struct_EEPROM_Runtime_Parameter_Data *)&EEPROM_RuntimeParameter);
+		}
+		/*****IWDG timer reload section end here*****/
+
 	    /****************RTC time update section start***************/
 	    HAL_RTC_GetTime(&hrtc, (RTC_TimeTypeDef *)&RTC_Time, RTC_FORMAT_BIN);
 	    HAL_RTC_GetDate(&hrtc, (RTC_DateTypeDef *)&RTC_Date, RTC_FORMAT_BIN);
@@ -1011,10 +1030,12 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 	    /****************RTC time update section end***************/
 
 	    /*******section for user command processing start*******/
-//	    if( (commandProcessingStatus.BMS_ConfigModeStateStatus == 1) && (commandProcessingAccumulator.configUpdateModeTimeoutAccumulator < USER_COMMAND_CONFIG_UPDATE_MODE_TIMEOUT) )
-//	    {
-//	    	commandProcessingAccumulator.configUpdateModeTimeoutAccumulator += (commandProcessingAccumulator.configUpdateModeTimeoutAccumulator == -1) ? 1 : 100;
-//	    }
+#if 0
+	    if( (commandProcessingStatus.BMS_ConfigModeStateStatus == 1) && (commandProcessingAccumulator.configUpdateModeTimeoutAccumulator < USER_COMMAND_CONFIG_UPDATE_MODE_TIMEOUT) )
+	    {
+	    	commandProcessingAccumulator.configUpdateModeTimeoutAccumulator += (commandProcessingAccumulator.configUpdateModeTimeoutAccumulator == -1) ? 1 : 100;
+	    }
+#endif
 
 		/*Timeout handling after partially or corrupted or wrong configuration is received.*/
 		if(CAN_Based_ConfigUpdate.enterConfigurationUpdateModeStatus == 1)
