@@ -130,6 +130,7 @@ void CAN_Initialization_2(void)
 }
 /*second CAN Initialization section end*/
 
+extern volatile uint8_t perviousDate;
 void update_System_RTC(void)
 {
 	/*Time update request from Serial Port*/
@@ -155,6 +156,8 @@ void update_System_RTC(void)
 
 			HAL_RTC_SetTime(&hrtc, (RTC_TimeTypeDef *)&RTC_Time, RTC_FORMAT_BIN);
 			HAL_RTC_SetDate(&hrtc, (RTC_DateTypeDef *)&RTC_Date, RTC_FORMAT_BIN);
+
+			perviousDate = RTC_Date.Date;
 
 			RTC_DataFromSerialPort.system_RTC_UpdateStatus = RTC_UPDATED;
 		}

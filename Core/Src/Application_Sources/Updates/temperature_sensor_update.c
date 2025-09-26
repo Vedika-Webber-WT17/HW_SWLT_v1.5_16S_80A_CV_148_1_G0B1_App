@@ -498,7 +498,7 @@ static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * 
 			temperature_ADC_Voltage[4] 					= (temperatureRawData.Controller_TS1_RawData * STM32_ADC_GAIN_ERROR * EXTERNAL_REF_VOLTAGE / 4095);
 			temperature_ADC_Voltage[4]					*= (temperature_ADC_Voltage[4] <= 350) ? 0.99 : 1;
 			temperatureResistance[4]					= getResistanceFromVolt(temperature_ADC_Voltage[4]);
-			temperatureInCelsius->controller_TS1_Temp	= getTemperatureFromResistance_NCU18XH(temperatureResistance[4]);
+			temperatureInCelsius->controller_TS1_Temp	= getTemperatureFromResistance(temperatureResistance[4]);
 		}
 		else if(counter == 1)
 		{
@@ -506,7 +506,7 @@ static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * 
 			temperature_ADC_Voltage[5] 					= (temperatureRawData.Controller_TS2_RawData * STM32_ADC_GAIN_ERROR * EXTERNAL_REF_VOLTAGE / 4095);
 			temperature_ADC_Voltage[5]					*= (temperature_ADC_Voltage[5] <= 350) ? 0.99 : 1;
 			temperatureResistance[5]					= getResistanceFromVolt(temperature_ADC_Voltage[5]);
-			temperatureInCelsius->controller_TS2_Temp	= getTemperatureFromResistance_NCU18XH(temperatureResistance[5]);
+			temperatureInCelsius->controller_TS2_Temp	= getTemperatureFromResistance(temperatureResistance[5]);
 		}
 		else if(counter == 2)
 		{

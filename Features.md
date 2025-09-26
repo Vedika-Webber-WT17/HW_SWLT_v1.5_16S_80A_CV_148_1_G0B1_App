@@ -170,3 +170,8 @@ HW:45, SW:6.2.2.6.S, CV:0.13.41.0.2
 -----------------------------------
 1. Firmware reference is taken from 0.13.41.0.1.
 2. Firmware is migrated to 0.4.37.0.0.
+
+HW:45, SW:6.2.3.6.S, CV:0.13.41.0.3
+-----------------------------------
+1. Firmware reference is taken from 0.13.41.0.2.
+

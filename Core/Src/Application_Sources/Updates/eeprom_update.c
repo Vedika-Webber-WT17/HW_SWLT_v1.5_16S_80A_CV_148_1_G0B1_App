@@ -612,16 +612,29 @@ int16_t readUserConfigAndUpdateTo_BMS_Configuration(Struct_EEPROM_User_Config_Da
 
             BMS_ConfigUpdateAccumulator 		= userConfigMetadata.userConfigUpdateAccumulator;
 
-            if(userConfig->featureControl_1 != 0)
+            if(((userConfig->featureControl_1 >> 0) & 0x3) != 0)
             {
-                userConfigFeatures.NON_CAN_ChargingFaultFeature = (userConfig->featureControl_1 >> 0) & 0x3;
-                userConfigFeatures.DOD_ControlFeature			= (userConfig->featureControl_1 >> 2) & 0x3;
-                userConfigFeatures.GPIO_AssertionFeature		= (userConfig->featureControl_1 >> 4) & 0x3;
-                userConfigFeatures.cellBalancingLimitFeature	= (userConfig->featureControl_1 >> 6) & 0x3;
+                userConfigFeatures.NON_CAN_ChargingFaultFeature 	= (userConfig->featureControl_1 >> 0) & 0x3;
             }
-            if(userConfig->featureControl_2 != 0)
+
+            if(((userConfig->featureControl_1 >> 2) & 0x3) != 0)
             {
-            	userConfigFeatures.parallelContactorFeature		= (userConfig->featureControl_2 >> 0) & 0x3;
+                userConfigFeatures.DOD_ControlFeature				= (userConfig->featureControl_1 >> 2) & 0x3;
+            }
+
+            if(((userConfig->featureControl_1 >> 4) & 0x3) != 0)
+            {
+                userConfigFeatures.GPIO_AssertionFeature			= (userConfig->featureControl_1 >> 4) & 0x3;
+            }
+
+            if(((userConfig->featureControl_1 >> 6) & 0x3) != 0)
+            {
+                userConfigFeatures.cellBalancingLimitFeature		= (userConfig->featureControl_1 >> 6) & 0x3;
+            }
+
+            if(((userConfig->featureControl_2 >> 0) & 0x3) != 0)
+            {
+            	userConfigFeatures.parallelContactorFeature			= (userConfig->featureControl_2 >> 0) & 0x3;
             }
 
             if(userConfig->PDSG_Time != 0)

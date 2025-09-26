@@ -6,11 +6,11 @@
  */
 
 #include "bms_config.h"
-
-#if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
-
 #include "sd_card_update.h"
 #include "wec_std_library.h"
+
+volatile uint8_t perviousDate;
+#if (MICRO_SD_CARD_FEATURE_STATUS == FEATURE_ENABLE)
 
 static FRESULT SD_Card_OpenFiles(void);
 static FRESULT SD_Card_DataBackup(void);
@@ -48,7 +48,6 @@ static uint8_t oldPathName[20];
 static uint8_t newPathName[20];
 
 static uint32_t faultBits;
-static volatile uint8_t perviousDate = 0;
 
 /*******Extern data section start*******/
 extern volatile uint32_t RTC_TimeAccumulator;

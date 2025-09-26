@@ -6,7 +6,7 @@
 2. Charge under current threshold windows are modified.
 3. Alert based fault duration is modified to *7 seconds*.
 4. Modification in filter cell voltage compensation. Hardcore value 15 is removed and variable is assigned.
-5. In serial monitor transfer, bug in @BMS_NUMBER is modified.
+5. In serial monitor transfer, bug in @BMS\_NUMBER is modified.
 
 
 
@@ -21,7 +21,7 @@
 
 1. CUV charge allow is removed and charger allow is implemented based on charger connection status.
 2. EEPROM space allocation is modified.
-3. Charge current limit, OCC_1 threshold, OCC_1 trigger delay, CAN based charger set voltage are added in EEPROM section.
+3. Charge current limit, OCC\_1 threshold, OCC\_1 trigger delay, CAN based charger set voltage are added in EEPROM section.
 
 
 
@@ -44,22 +44,22 @@
 3. MOSFET temperature fault threshold is modified from 85 to 90 degree.
 4. Internal temperature fault threshold is modified from 75 to 85 degree.
 5. Configuration storage format is modified in EEPROM section.
-6. BMS unique ID & current calibration can be modified from CAN.
-7. UART frame & CAN frame is improvised.
-8. uSD card timer1 & timer2 data type is modified from uint8_t to uint16_t.
+6. BMS unique ID \& current calibration can be modified from CAN.
+7. UART frame \& CAN frame is improvised.
+8. uSD card timer1 \& timer2 data type is modified from uint8\_t to uint16\_t.
 9. Buzzer beeping frequency is modified.
-10. Cell voltage & balancing status is printed sequentially i.e. for 14S BMS, C15 & C16 will be 0V & 0V.
+10. Cell voltage \& balancing status is printed sequentially i.e. for 14S BMS, C15 \& C16 will be 0V \& 0V.
 
 ## HW:31, SW:3.2.0.6.S, CV:0.4.32.0.0
 
-1. variable PUV threshold is changed from "HPUV + (300 * numberOfCells)" to "HPUV + (500 * numberOfCells)".
+1. variable PUV threshold is changed from "HPUV + (300 \* numberOfCells)" to "HPUV + (500 \* numberOfCells)".
 2. UTF fault threshold is set to -10 degree and recovery threshold is set to -8 degree.
 3. CAN based charger default current is set to 20 Amp.
 4. Thermal runaway maxTemp is changed from 70 degree to 80 degree.
 5. Thermal runaway dT is changed from 15 degree to 20 degree.
 6. Temperature based shutdown threshold is set at 90 degree.
 7. OCC L2 trigger delay is set to 419 mSec.
-8. Buzzer control from HEART_BEAT_LED is removed.
+8. Buzzer control from HEART\_BEAT\_LED is removed.
 9. CC gain transmission in CAN config frame is changed from big-endian to little-endian.
 10. SOH drop percentage is changed from 50% to 30%.
 11. uSD card storage format is modified with v3.0 and MR is stored separately from CV version.
@@ -100,7 +100,7 @@
 2. STM32 software gain is replaced with BQ software gain.
 3. Extra 2 degree offset from STM32 temperature is removed.
 4. External ADC reference voltage is changed from 2500 mV to 2485 mV.
-5. pack pin & LD pin gain is calibrated.
+5. pack pin \& LD pin gain is calibrated.
 
 ## HW:39, SW:5.4.0.6.S, CV:0.13.38.0.1
 
@@ -114,7 +114,7 @@
 2. Sense resistor is changed from 3 to 4 number.
 3. Cell balancing filter count is changed from 3 to 16.
 4. EEPROM bug is fixed.
-5. TS4 & MOSFET temperature pin is swapped inside the firmware to avoid conflict.
+5. TS4 \& MOSFET temperature pin is swapped inside the firmware to avoid conflict.
 6. Cell 1 voltage corruption bug is fixed.
 
 ## HW:45, SW:6.1.0.6.S, CV:0.13.40.0.0
@@ -126,14 +126,14 @@
 
 
 
-HW:45, SW:6.2.0.6.S, CV:0.13.41.0.0
------------------------------------
+## HW:45, SW:6.2.0.6.S, CV:0.13.41.0.0
+
 1. PUV DOD control trigger delta per cell is changed from 500 mV to 650 mV.
 2. Failure temperature sensor absolute min value is changed from -15 degree to -22 degree.
 3. Load detect delay is changed to fix the SCDL recovery duration bug.
 4. External EEPROM bug is fixed.
 5. User config update through CAN frame failure response bug is fixed.
-6. For charger wire impedance POV + 1V & PUV - 0.5 V is sent in Webber charger CAN protocol.
+6. For charger wire impedance POV + 1V \& PUV - 0.5 V is sent in Webber charger CAN protocol.
 7. Pack voltage garbage data during idle is set to 0.
 8. SPI speed is changed from 1.5 Mbps to 375 Kbps.
 9. During BLE restart, UART is not reinitialized to avoid UART ISR disable.
@@ -141,8 +141,21 @@ HW:45, SW:6.2.0.6.S, CV:0.13.41.0.0
 11. Charge termination current parameter is removed.
 
 
-HW:45, SW:6.2.2.6.S, CV:0.13.41.0.2
------------------------------------
+
+## HW:45, SW:6.2.2.6.S, CV:0.13.41.0.2
+
 1. Predischarge timeout is changed from 200 mSec to 100 mSec.
 2. Cell low balancing feature bug is fixed.
+
+
+
+## HW:45, SW:6.2.3.6.S, CV:0.13.41.0.3
+
+1\. TS4 \& TS5 based resistance calculation bug is fixed.
+
+2\. BMS feature config bug is fixed.
+
+3\. Thermal runaway recovery is changed from macros to variable.
+
+4\. BMS previous data update during RTC time modification bug is fixed.
 
