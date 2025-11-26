@@ -75,7 +75,8 @@ volatile Struct_CAN_Based_ConfigUpdate CAN_Based_ConfigUpdate =
 	.CAN_BasedConfigUpdateFrameTimeoutAccumulator	= -1,
 	.commandProcessingError							= 0,
 	.configurationRequest							= 0,
-	.enterConfigurationUpdateModeStatus				= 0
+	.enterConfigurationUpdateModeStatus				= 0,
+	.AFE_RefreshAccumulator							= -1
 };
 
 /*written by @HAL_FDCAN_RxFifo0Callback, @runtimeParameterUpdateThrough_CAN and read by @runtimeParamterUpdate, @runtimeParameterUpdateThrough_CAN*/
@@ -616,7 +617,11 @@ void update_BMS_ConfigurationThrough_CAN(void)
         }
 
 		WEC_STD_Library_memset((void *)&tempUserConfig, 0, sizeof(tempUserConfig));
-		WEC_STD_Library_memset((void *)CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus, 0, sizeof(CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus));
+		WEC_STD_Library_memset((void *)&CAN_Based_ConfigUpdate, 0, sizeof(CAN_Based_ConfigUpdate));
+		CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameTimeoutAccumulator = -1;
+		CAN_Based_ConfigUpdate.AFE_RefreshAccumulator = -1;
+
+		//WEC_STD_Library_memset((void *)CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus, 0, sizeof(CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateEachFrameStatus));
     }
     /*exit configuration update*/
 	 else if((CAN_CommandRequestTransitStatus == 0) && (CAN_Based_ConfigUpdate.configurationRequest == 2) /*&& (CAN_Based_ConfigUpdate.requested_BMS_Address == USER_COMMAND_BMS_ADDRESS)*/)
@@ -634,6 +639,10 @@ void update_BMS_ConfigurationThrough_CAN(void)
     		writeWithDirectCommand(ALARM_STATUS, 0xFFFF);
 
     		WEC_STD_Library_memset((void *)&tempUserConfig, 0, sizeof(tempUserConfig));
+
+    		WEC_STD_Library_memset((void *)&CAN_Based_ConfigUpdate, 0, sizeof(CAN_Based_ConfigUpdate));
+    		CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameTimeoutAccumulator = -1;
+    		CAN_Based_ConfigUpdate.AFE_RefreshAccumulator = -1;
     	}
 
 		CAN_Based_ConfigUpdate.commandProcessingError = 0;
@@ -692,11 +701,21 @@ void update_BMS_ConfigurationThrough_CAN(void)
 		CAN_Based_ConfigUpdate.frameAnalyzeLockStatus = 0;
 	}
 
+	if(CAN_Based_ConfigUpdate.AFE_RefreshAccumulator >= 120000)
+	{
+		exit_CONFIG_UPDATE_Mode();
+		HAL_Delay(2);
+		enter_CONFIG_UPDATE_Mode();
+
+		CAN_Based_ConfigUpdate.AFE_RefreshAccumulator = 0;
+	}
+
 	/*Timeout handling after partially or corrupted or wrong configuration is received.*/
 	if(CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameTimeoutAccumulator >= (int32_t)CAN_BASED_CONFIG_UPDATE_FRAME_RECEIVE_TIMEOUT)
 	{
 		WEC_STD_Library_memset((void *)&CAN_Based_ConfigUpdate, 0, sizeof(CAN_Based_ConfigUpdate));
 		CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameTimeoutAccumulator = -1;
+		CAN_Based_ConfigUpdate.AFE_RefreshAccumulator = -1;
 
 		WEC_STD_Library_memset((void *)&tempUserConfig, 0, sizeof(tempUserConfig));
 

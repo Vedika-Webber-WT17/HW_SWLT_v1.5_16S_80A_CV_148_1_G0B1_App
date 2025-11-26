@@ -159,3 +159,13 @@
 
 4\. BMS previous data update during RTC time modification bug is fixed.
 
+
+
+## HW:45, SW:6.3.0.6.S, CV:0.13.41.0.4
+
+1\. BMS config exit after 5 minutes bug is fixed.
+
+2\. Config erase after timeout or exit command bug is fixed.
+
+3\. Temperature sensor reference voltage is changed from macro to variable.
+

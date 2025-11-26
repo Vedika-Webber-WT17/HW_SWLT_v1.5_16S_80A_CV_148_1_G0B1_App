@@ -495,7 +495,7 @@ static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * 
 		if(counter == 0)
 		{
 			temperatureRawData.Controller_TS1_RawData 	= HAL_ADC_GetValue(&hadc1);
-			temperature_ADC_Voltage[4] 					= (temperatureRawData.Controller_TS1_RawData * STM32_ADC_GAIN_ERROR * EXTERNAL_REF_VOLTAGE / 4095);
+			temperature_ADC_Voltage[4] 					= (temperatureRawData.Controller_TS1_RawData * STM32_ADC_GAIN_ERROR * TL413_ReferenceVoltage / 4095);
 			temperature_ADC_Voltage[4]					*= (temperature_ADC_Voltage[4] <= 350) ? 0.99 : 1;
 			temperatureResistance[4]					= getResistanceFromVolt(temperature_ADC_Voltage[4]);
 			temperatureInCelsius->controller_TS1_Temp	= getTemperatureFromResistance(temperatureResistance[4]);
@@ -503,7 +503,7 @@ static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * 
 		else if(counter == 1)
 		{
 			temperatureRawData.Controller_TS2_RawData 	= HAL_ADC_GetValue(&hadc1);
-			temperature_ADC_Voltage[5] 					= (temperatureRawData.Controller_TS2_RawData * STM32_ADC_GAIN_ERROR * EXTERNAL_REF_VOLTAGE / 4095);
+			temperature_ADC_Voltage[5] 					= (temperatureRawData.Controller_TS2_RawData * STM32_ADC_GAIN_ERROR * TL413_ReferenceVoltage / 4095);
 			temperature_ADC_Voltage[5]					*= (temperature_ADC_Voltage[5] <= 350) ? 0.99 : 1;
 			temperatureResistance[5]					= getResistanceFromVolt(temperature_ADC_Voltage[5]);
 			temperatureInCelsius->controller_TS2_Temp	= getTemperatureFromResistance(temperatureResistance[5]);
@@ -511,7 +511,7 @@ static void tmperatureOffsetAndGainCalibration(Struct_Tempearature_In_Celsius * 
 		else if(counter == 2)
 		{
 			temperatureRawData.Controller_TS3_RawData 	= HAL_ADC_GetValue(&hadc1);
-			temperature_ADC_Voltage[6] 					= (temperatureRawData.Controller_TS3_RawData * STM32_ADC_GAIN_ERROR * EXTERNAL_REF_VOLTAGE / 4095);
+			temperature_ADC_Voltage[6] 					= (temperatureRawData.Controller_TS3_RawData * STM32_ADC_GAIN_ERROR * TL413_ReferenceVoltage / 4095);
 			temperature_ADC_Voltage[6]					*= (temperature_ADC_Voltage[6] <= 350) ? 0.99 : 1;
 			temperatureResistance[6]					= getResistanceFromVolt(temperature_ADC_Voltage[6]);
 			temperatureInCelsius->controller_TS3_Temp	= getTemperatureFromResistance_NCU18XH(temperatureResistance[6]);
