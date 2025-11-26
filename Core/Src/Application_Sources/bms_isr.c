@@ -1003,15 +1003,6 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 		}
 		/*****IWDG timer reload section end here*****/
 
-		if((SD_CardProcessStatus == 1) && (IWDG_RelodeTimeAccumulator >= 30000) && (SD_CardFailureUpdateTo_EEPROM_Status == 0))
-		{
-			skip_SD_CardAccess = 1;
-			SD_CardFailureUpdateTo_EEPROM_Status = 1;
-
-			runtimeParamterUpdate((Struct_EEPROM_Runtime_Parameter_Data *)&EEPROM_RuntimeParameter);
-		}
-		/*****IWDG timer reload section end here*****/
-
 	    /****************RTC time update section start***************/
 	    HAL_RTC_GetTime(&hrtc, (RTC_TimeTypeDef *)&RTC_Time, RTC_FORMAT_BIN);
 	    HAL_RTC_GetDate(&hrtc, (RTC_DateTypeDef *)&RTC_Date, RTC_FORMAT_BIN);
@@ -1042,6 +1033,8 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 		{
 			CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameTimeoutAccumulator +=
 					(CAN_Based_ConfigUpdate.CAN_BasedConfigUpdateFrameTimeoutAccumulator == -1) ? 1: 100;
+
+			CAN_Based_ConfigUpdate.AFE_RefreshAccumulator += (CAN_Based_ConfigUpdate.AFE_RefreshAccumulator == -1) ? 1 : 100;
 
 			SF_LED_Toggle();
 		}
