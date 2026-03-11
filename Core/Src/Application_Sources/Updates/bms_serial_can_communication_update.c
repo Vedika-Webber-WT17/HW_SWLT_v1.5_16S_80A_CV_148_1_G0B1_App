@@ -472,7 +472,7 @@ void update_BMS_ConfigurationThrough_CAN(void)
 #if(BMS_CURRENT_CAPACITY == CURRENT_CONTACTOR)
 			if(((tempUserConfig.SCD_Threshold > 150) || (tempUserConfig.SCD_Threshold < 5)) && (tempUserConfig.CRC_8_Data_1 == CRC8(CRC_8_Buffer, 7)))
 #elif (BMS_CURRENT_CAPACITY == CURRENT_100A)
-			if(((tempUserConfig.SCD_Threshold > 32) || (tempUserConfig.SCD_Threshold < 5)) && (tempUserConfig.CRC_8_Data_1 == CRC8(CRC_8_Buffer, 7)))
+			if(((tempUserConfig.SCD_Threshold > 40) || (tempUserConfig.SCD_Threshold < 10)) && (tempUserConfig.CRC_8_Data_1 == CRC8(CRC_8_Buffer, 7)))
 #elif (BMS_CURRENT_CAPACITY == CURRENT_75A)
 			if(((tempUserConfig.SCD_Threshold > 24) || (tempUserConfig.SCD_Threshold < 4)) && (tempUserConfig.CRC_8_Data_1 == CRC8(CRC_8_Buffer, 7)))
 #elif (BMS_CURRENT_CAPACITY == CURRENT_60A)
@@ -548,8 +548,8 @@ void update_BMS_ConfigurationThrough_CAN(void)
 			if( (tempUserConfig.OCD_1_Threshold > 350) || (tempUserConfig.OCD_1_Threshold < 1) || (tempUserConfig.OCD_1_TriggerDelay > 255) || (tempUserConfig.OCD_1_TriggerDelay < 1) || (tempUserConfig.OCD_2_Threshold > 700) ||
 				(tempUserConfig.OCD_2_Threshold < 20) || (tempUserConfig.OCC_2_Threshold > 350) || (tempUserConfig.OCC_2_Threshold < 20) || (tempUserConfig.OCC_1_Threshold > 250) || (tempUserConfig.OCC_1_Threshold < 1))
 #elif (BMS_CURRENT_CAPACITY == CURRENT_100A)
-			if( (tempUserConfig.OCD_1_Threshold > 110) || (tempUserConfig.OCD_1_Threshold < 1) || (tempUserConfig.OCD_1_TriggerDelay > 255) || (tempUserConfig.OCD_1_TriggerDelay < 1) || (tempUserConfig.OCD_2_Threshold > 240) ||
-				(tempUserConfig.OCD_2_Threshold < 16) || (tempUserConfig.OCC_2_Threshold > 240) || (tempUserConfig.OCC_2_Threshold < 16) || (tempUserConfig.OCC_1_Threshold > 110) || (tempUserConfig.OCC_1_Threshold < 1))
+			if( (tempUserConfig.OCD_1_Threshold > 125) || (tempUserConfig.OCD_1_Threshold < 1) || (tempUserConfig.OCD_1_TriggerDelay > 255) || (tempUserConfig.OCD_1_TriggerDelay < 1) || (tempUserConfig.OCD_2_Threshold > 300) ||
+				(tempUserConfig.OCD_2_Threshold < 20) || (tempUserConfig.OCC_2_Threshold > 300) || (tempUserConfig.OCC_2_Threshold < 20) || (tempUserConfig.OCC_1_Threshold > 125) || (tempUserConfig.OCC_1_Threshold < 1))
 #elif (BMS_CURRENT_CAPACITY == CURRENT_75A)
 			if( (tempUserConfig.OCD_1_Threshold > 90) || (tempUserConfig.OCD_1_Threshold < 1) || (tempUserConfig.OCD_1_TriggerDelay > 255) || (tempUserConfig.OCD_1_TriggerDelay < 1) || (tempUserConfig.OCD_2_Threshold > 208) ||
 				(tempUserConfig.OCD_2_Threshold < 16) || (tempUserConfig.OCC_2_Threshold > 160) || (tempUserConfig.OCC_2_Threshold < 16) || (tempUserConfig.OCC_1_Threshold > 90) || (tempUserConfig.OCC_1_Threshold < 1))

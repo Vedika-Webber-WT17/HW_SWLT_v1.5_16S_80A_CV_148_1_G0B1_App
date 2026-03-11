@@ -44,7 +44,7 @@
 /*Macros for configuration update parameter end*/
 
 #define CC_GAIN					BMS_CURRENT_GAIN
-#define CAPACITY_GAIN			9628213.742
+#define CAPACITY_GAIN			20436109.1398
 
 #define PROTECTION_RECOVERY		90
 

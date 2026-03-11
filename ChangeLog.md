@@ -169,3 +169,25 @@
 
 3\. Temperature sensor reference voltage is changed from macro to variable.
 
+## HW:59, SW:6.4.0.6.S, CV:0.23.42.0.0
+
+1\. BMS config type is changed from 75A to 100 A.
+
+2\. Sense resistor is changed from 250 uOhm to 100 uOhm.
+
+3\. OCC L2 trigger threshold is changed from 96 A to 120 A.
+
+4\. OCD L2 trigger threshold is changed from 120 A to 150 A.
+
+5\. SCD trigger threshold is changed from 320 A to 400 A.
+
+6\. SCD config range is set from 10 A to 400 A.
+
+7\. OCC L1 config range is set from 1 A to 125 A.
+
+8\. OCD L1 config range is set from 1 A to 125 A.
+
+9\. OCC L2 config range is set from 20 A to 300 A.
+
+10\. OCD L1 config range is set from 20 A to 300 A.
+

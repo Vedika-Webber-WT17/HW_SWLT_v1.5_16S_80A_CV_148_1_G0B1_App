@@ -10,19 +10,19 @@
 #define BMS_CONFIG_H_
 
 /******************BMS Version Info******************/
-#define BMS_HW_VERSION							45				/*2 Byte*/
+#define BMS_HW_VERSION							59				/*2 Byte*/
 
 #define BMS_SW_VERSION_MAJOR					6				/*1 Byte*/
-#define BMS_SW_VERSION_MINOR					3				/*1 Byte*/
+#define BMS_SW_VERSION_MINOR					4				/*1 Byte*/
 #define BMS_SW_VERSION_PATCH					0				/*2 Byte*/	/*Bug Fix Count*/
 #define BMS_SW_VERSION_FEATURE					6				/*1 Byte*/
 #define BMS_SW_VERSION_STATUS					'S'				/*1 Byte*/	/*s: Stable, D: Developing Stage*/
 
 #define CLIENT_UNQ_NUMBER						0 								/*2 Byte, Each client has a unique number assigned by Webber*/
-#define BMS_SERIES								13 								/*1 Byte*/
-#define BMS_SOFTWARE_UPDATE						41								/*2 Byte*/
+#define BMS_SERIES								23 								/*1 Byte*/
+#define BMS_SOFTWARE_UPDATE						42								/*2 Byte*/
 #define BMS_CONFIG_MODIFY_COUNT					0 								/*1 Byte*/
-#define BMS_FIRMWARE_MINOR_UPDATE				4								/*1 Byte*/
+#define BMS_FIRMWARE_MINOR_UPDATE				0								/*1 Byte*/
 
 /******************Battery Pack Config******************/
 #define BMS_MAX_CELL_CAPACITY					16
@@ -43,7 +43,7 @@
 #define CURRENT_45A								3
 #define CURRENT_100A							4
 
-#define BMS_CURRENT_CAPACITY					CURRENT_75A
+#define BMS_CURRENT_CAPACITY					CURRENT_100A
 
 /******************Cell Over Voltage Macros******************/
 #define	COV_FAULT_THRESHOLD						4245							/*In mVolt*/	/*LFP = 3645, NMC = 4245*/
@@ -228,8 +228,8 @@
 /***************************BMS voltage and current Config***************************/
 #define BMS_USER_AMP                            10                             	/*In mAmp*/
 #define BMS_USER_VOLT                           10                             	/*in mVolt*/
-#define BMS_SENS_RESISTOR_VALUE                 4                              	/* 1/x mOhm format*/
-#define BMS_CURRENT_GAIN						32.28110212
+#define BMS_SENS_RESISTOR_VALUE                 10                              	/* 1/x mOhm format*/
+#define BMS_CURRENT_GAIN						68.5173952
 #define USER_SCD_THRESHOLD						2
 
 /*------------------ Macros below are not needed to be changed for every project ------------------*/
