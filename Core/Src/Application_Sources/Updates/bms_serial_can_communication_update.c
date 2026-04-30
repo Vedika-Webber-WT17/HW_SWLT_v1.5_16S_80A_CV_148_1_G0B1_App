@@ -1030,8 +1030,8 @@ static int16_t send_BMS_BroadcastMessageThrough_CAN(void)
 	CAN_Tx_Data[1] = temperatureInCelsius.BQ_HDQ_Temp;
 	CAN_Tx_Data[2] = temperatureInCelsius.BQ_TS1_Temp;
 	CAN_Tx_Data[3] = temperatureInCelsius.BQ_TS3_Temp;
-	CAN_Tx_Data[4] = temperatureInCelsius.controller_TS1_Temp;
-	CAN_Tx_Data[5] = temperatureInCelsius.controller_TS2_Temp;
+	CAN_Tx_Data[4] = 0x00;//temperatureInCelsius.controller_TS1_Temp;
+	CAN_Tx_Data[5] = 0x00;//temperatureInCelsius.controller_TS2_Temp;
 	CAN_Tx_Data[6] = temperatureInCelsius.BQ_InternalTemp;
 	CAN_Tx_Data[7] = temperatureInCelsius.controller_TS3_Temp;
 
