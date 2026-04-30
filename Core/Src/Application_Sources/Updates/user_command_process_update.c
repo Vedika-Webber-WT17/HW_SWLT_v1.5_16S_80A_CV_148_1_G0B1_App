@@ -1366,8 +1366,8 @@ int16_t sendRuntimeDataToSerialMonitor(int32_t loopSpeed)
 		USART_Command_TX_Buffer[2] = temperatureInCelsius.BQ_HDQ_Temp;
 		USART_Command_TX_Buffer[3] = temperatureInCelsius.BQ_TS1_Temp;
 		USART_Command_TX_Buffer[4] = temperatureInCelsius.BQ_TS3_Temp;
-		USART_Command_TX_Buffer[5] = temperatureInCelsius.controller_TS1_Temp;
-		USART_Command_TX_Buffer[6] = temperatureInCelsius.controller_TS2_Temp;
+		USART_Command_TX_Buffer[5] = 0x00;//temperatureInCelsius.controller_TS1_Temp;
+		USART_Command_TX_Buffer[6] = 0x00;//temperatureInCelsius.controller_TS2_Temp;
 		USART_Command_TX_Buffer[7] = temperatureInCelsius.BQ_InternalTemp;
 		USART_Command_TX_Buffer[8] = temperatureInCelsius.controller_TS3_Temp;
 		USART_Command_TX_Buffer[9] 	= '+';

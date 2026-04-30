@@ -191,3 +191,8 @@
 
 10\. OCD L1 config range is set from 20 A to 300 A.
 
+## HW:59, SW:6.4.0.6.S, CV:148.1.42.0.0
+
+1. Firmware reference is taken from CV:67.8.27.0.3
+2. All values are changed according to reference firmware.
+3. No. of temp. sensors set to 4.
